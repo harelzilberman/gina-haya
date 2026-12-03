@@ -206,6 +206,9 @@ export default function App() {
           <Route path="/delete-account" element={<DeleteAccountPage />} />
           <Route path="/pricing" element={<PricingPage />} />
           <Route path="/shop" element={<ShopPage />} />
+          {/* No product sub-pages are public; any /shop/... deep link (e.g. an old
+              physical-product URL) lands on the shop itself. */}
+          <Route path="/shop/*" element={<Navigate to="/shop" replace />} />
           <Route path="/help" element={<HelpPage />} />
           <Route path="/about" element={<AboutPage />} />
           <Route path="/app" element={<AppPage />} />

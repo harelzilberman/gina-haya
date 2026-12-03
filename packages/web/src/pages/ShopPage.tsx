@@ -7,7 +7,7 @@ import { api } from '../api/client';
 import BIODYNAMIC_RAW from '../../../shared/data/biodynamic-products.json';
 import { EN_HEADING } from '../styles/fonts';
 import { getLimits, TIER_PRICING } from '@gina-haya/shared';
-import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
+import { WEB_CHECKOUT_ENABLED, SHOW_PHYSICAL_PRODUCTS } from '../config/checkout';
 import { GooglePlayButton, PlayCheckoutNotice } from '../components/ui/GooglePlayButton';
 
 const GP_L     = getLimits('gardener_pro');
@@ -599,7 +599,7 @@ export function ShopPage() {
       )}
 
       {/* Waitlist modal (shared by wood + biodynamic products) */}
-      {waitlistProduct && (
+      {SHOW_PHYSICAL_PRODUCTS && waitlistProduct && (
         <>
           {/* Backdrop doubles as the flex centering container so the modal
               always has breathing room above and below, even on short viewports.
@@ -1073,7 +1073,8 @@ export function ShopPage() {
             </div>
           </div>
 
-          {/* Coming soon */}
+          {/* Coming soon (physical items) — hidden unless SHOW_PHYSICAL_PRODUCTS */}
+          {SHOW_PHYSICAL_PRODUCTS && (
           <div style={{ marginBottom: '48px' }}>
             <h2 style={{ fontFamily: FRANK, fontSize: '20px', color: MUTED, fontWeight: 700, margin: '0 0 16px' }}>
               🔜 בקרוב בחנות
@@ -1103,8 +1104,11 @@ export function ShopPage() {
               ))}
             </div>
           </div>
+          )}
         </div>
 
+        {/* ── Physical products (wood workshop + Vitalis biodynamic) — hidden unless SHOW_PHYSICAL_PRODUCTS ── */}
+        {SHOW_PHYSICAL_PRODUCTS && (<>
         {/* ── Physical products: הנגרייה ── */}
         <div style={{
           maxWidth: '900px', margin: '0 auto',
@@ -1388,6 +1392,7 @@ export function ShopPage() {
             })}
           </div>
         </div>
+        </>)}
 
         {/* ── Bottom banner ── */}
         <div style={{ maxWidth: '900px', margin: '0 auto', padding: '0 20px 80px', animation: 'shopFadeIn 0.5s ease 0.2s both' }}>

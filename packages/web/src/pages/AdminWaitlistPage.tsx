@@ -121,7 +121,7 @@ export function AdminWaitlistPage() {
             type="text"
             value={filterCategory}
             onChange={e => setFilterCategory(e.target.value)}
-            placeholder="wood / biodynamic / ..."
+            placeholder="קטגוריה..."
           />
         </div>
         <div>
