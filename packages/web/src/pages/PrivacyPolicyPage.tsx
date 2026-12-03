@@ -1,12 +1,23 @@
+import type { ReactNode } from 'react';
+
 const NAVY  = '#1B2A4A';
 const SAGE  = '#4A9C68';
 const CREAM = '#FDF6EC';
 
 const CONTACT_EMAIL = 'gina.haya.contact@gmail.com';
-const LAST_UPDATED_HE = '18 בנובמבר 2026';
-const LAST_UPDATED_EN = 'November 18, 2026';
+const LAST_UPDATED_HE = '3 בדצמבר 2026';
+const LAST_UPDATED_EN = 'December 3, 2026';
+const DODO_PRIVACY_URL = 'https://dodopayments.com/legal/privacy-policy';
 
-interface Section { title: string; body: string | string[] }
+interface Section { title: string; body: ReactNode | ReactNode[] }
+
+function DodoPrivacyLink({ children }: { children: ReactNode }) {
+  return (
+    <a href={DODO_PRIVACY_URL} target="_blank" rel="noopener noreferrer" style={{ color: SAGE, textDecoration: 'underline' }}>
+      {children}
+    </a>
+  );
+}
 
 const HE_SECTIONS: Section[] = [
   {
@@ -18,7 +29,10 @@ const HE_SECTIONS: Section[] = [
       'דוחות ניתוח ומעקב — תוצאות הניתוחים, מצב הצמח לאורך זמן והשוואות בין בדיקות.',
       'הודעות שיחה עם צ\'ופצ\'ו — נשמרות לשמירת המשכיות השיחה; מעובדות ע"י ממשק Anthropic\'s Claude API, שהוא ספק שירות ה-AI שלנו.',
       'מיקום מקורב — אופציונלי, ברשותך בלבד; משמש לנתוני מזג אוויר מקומי ולוח ביודינמי. לא נשמרת היסטוריית מיקומים.',
-      'מצב מנוי/רכישה — רכישת מנויים וחבילות דוחות מתבצעת כיום אך ורק באמצעות אפליקציית גינה חיה לאנדרואיד, והתשלום מעובד על ידי Google Play (Google LLC) בהתאם לתנאי השימוש ולמדיניות הפרטיות של Google Play. אנו מקבלים ושומרים את סטטוס המנוי והרכישה בלבד; גינה חיה אינה מקבלת ואינה שומרת את פרטי כרטיס האשראי שלך.',
+      'רכישות — ניתן לרכוש מנויים וחבילות דוחות באפליקציית גינה חיה לאנדרואיד, שבה התשלום מעובד על ידי Google Play (Google LLC) בהתאם לתנאי השימוש ולמדיניות הפרטיות של Google Play, או באתר, שבו Dodo Payments משמשת כמשווק (Reseller) וכ"סוחר הרשומה" (Merchant of Record) ומעבדת את התשלום, המסים והחשבוניות.',
+      <>
+        ברכישה באתר, Dodo Payments מקבלת את שם הרוכש, כתובת הדוא"ל, מדינת החיוב, המיקוד ואמצעי התשלום, ומעבדת אותם בהתאם לתנאים ול<DodoPrivacyLink>מדיניות הפרטיות של Dodo Payments</DodoPrivacyLink>. גינה חיה שומרת רק את סטטוס המנוי והרכישה ואת מזהי הלקוח והמנוי ב-Dodo Payments; גינה חיה אינה מקבלת ואינה שומרת בשום מקרה את פרטי כרטיס האשראי שלך.
+      </>,
       'מונים בסיסיים (כגון מספר ניתוחי AI שנוצלו) — לאכיפת מגבלות תוכנית.',
       'דוחות קריסה — כאשר האפליקציה נתקלת בשגיאה שלא טופלה, נאסף דוח טכני לצורך תיקון התקלה. ראה סעיף "דיווח על קריסות" למטה.',
     ],
@@ -29,7 +43,7 @@ const HE_SECTIONS: Section[] = [
   },
   {
     title: 'ספקי שירות',
-    body: 'אנחנו עובדים עם ספקי השירות הבאים, שמעבדים נתונים מטעמנו ולפי הוראותינו בלבד: Supabase (אחסון מסד נתונים, אימות זהות ואחסון תמונות), Anthropic (עיבוד AI — שיחות עם צ\'ופצ\'ו ותמונות צמחים הנשלחות לניתוח), Railway (אחסון שרת), Google Play מבית Google LLC (עיבוד התשלומים עבור מנויים וחבילות דוחות הנרכשים באפליקציה), Resend (דוא"ל תפעולי — הודעות חשבון ושירות), Sentry (דוחות קריסה ואבחון שגיאות). חלק מספקי השירות מעבדים נתונים מחוץ לישראל; ההעברה נעשית לצורך אספקת השירות בלבד.',
+    body: 'אנחנו עובדים עם ספקי השירות הבאים, שמעבדים נתונים מטעמנו ולפי הוראותינו בלבד: Supabase (אחסון מסד נתונים, אימות זהות ואחסון תמונות), Anthropic (עיבוד AI — שיחות עם צ\'ופצ\'ו ותמונות צמחים הנשלחות לניתוח), Railway (אחסון שרת), Google Play מבית Google LLC (עיבוד התשלומים עבור מנויים וחבילות דוחות הנרכשים באפליקציה), Dodo Payments (משווק וסוחר הרשומה ברכישות באתר), Resend (דוא"ל תפעולי — הודעות חשבון ושירות), Sentry (דוחות קריסה ואבחון שגיאות). חלק מספקי השירות מעבדים נתונים מחוץ לישראל; ההעברה נעשית לצורך אספקת השירות בלבד.',
   },
   {
     title: 'דיווח על קריסות',
@@ -67,7 +81,10 @@ const EN_SECTIONS: Section[] = [
       'Analysis and tracking records — analysis results, plant health over time, and comparisons between check-ins.',
       'Chat messages with Chupchu (צ\'ופצ\'ו) — stored to provide conversation continuity; processed by Anthropic\'s Claude API as our AI service provider.',
       'Location (approximate) — optional, with your permission; used for local weather and biodynamic calendar data. No location history is stored.',
-      'Purchase/subscription state — subscriptions and report packs can currently be purchased only through the Gina Haya Android app, and payments are processed by Google Play (Google LLC) under Google Play’s terms of service and privacy policy. We receive and store subscription and purchase status only; Gina Haya does not receive or store your payment card details.',
+      'Purchases — subscriptions and report packs can be purchased in the Gina Haya Android app, where payments are processed by Google Play (Google LLC) under Google Play’s terms of service and privacy policy, or on our website, where Dodo Payments acts as the reseller and Merchant of Record and processes the payment, taxes and invoices.',
+      <>
+        For website purchases, Dodo Payments receives the buyer’s name, email address, billing country and postal code, and payment details, and processes them under Dodo Payments’ own terms and <DodoPrivacyLink>privacy policy</DodoPrivacyLink>. Gina Haya stores only subscription and purchase status and the Dodo Payments customer and subscription IDs; Gina Haya never receives or stores your payment card details.
+      </>,
       'Basic usage counters (e.g. number of AI analyses used) — for enforcing plan limits.',
       'Crash reports — when the app encounters an unhandled error, a technical report is collected so we can fix the fault. See the "Crash reporting" section below.',
     ],
@@ -78,7 +95,7 @@ const EN_SECTIONS: Section[] = [
   },
   {
     title: 'Service providers',
-    body: 'We work with the following service providers, who process data on our behalf and on our instructions only: Supabase (database storage, authentication and image storage), Anthropic (AI processing — Chupchu conversations and plant photos submitted for analysis), Railway (server hosting), Google Play, operated by Google LLC (payment processing for subscriptions and report packs purchased in the app), Resend (transactional email — account and service notifications), Sentry (crash reports and error diagnostics). Some service providers process data outside Israel; any such transfer is made solely to provide the service.',
+    body: 'We work with the following service providers, who process data on our behalf and on our instructions only: Supabase (database storage, authentication and image storage), Anthropic (AI processing — Chupchu conversations and plant photos submitted for analysis), Railway (server hosting), Google Play, operated by Google LLC (payment processing for subscriptions and report packs purchased in the app), Dodo Payments (reseller and Merchant of Record for website purchases), Resend (transactional email — account and service notifications), Sentry (crash reports and error diagnostics). Some service providers process data outside Israel; any such transfer is made solely to provide the service.',
   },
   {
     title: 'Crash reporting',
