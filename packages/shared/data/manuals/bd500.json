@@ -66,12 +66,31 @@
           "minWaterLiters": 4,
           "roundGramsTo": 0.5,
           "roundLitersTo": 0.5,
-          "defaultAreaM2": 50
+          "defaultAreaM2": 50,
+          "bucketLiters": 10
         },
         "note": {
-          "he": "בגינה קטנה מכינים לפחות מנה מינימלית — צריך מספיק מים כדי שתיווצר מערבולת.",
-          "en": "Small gardens still need a minimum batch — there must be enough water to form a vortex."
-        }
+          "he": "בגינה קטנה מכינים לפחות 5 גרם ב-4 ליטר ומרססים את כל הכמות — צריך מספיק מים כדי שתיווצר מערבולת. מערבבים שעה שלמה, גם כשהמנה קטנה.",
+          "en": "In a small garden make at least 5 g in 4 L and spray all of it — there must be enough water to form a vortex. Stir a full hour, even for a small batch."
+        },
+        "rateNote": {
+          "he": "הכמות באפליקציה (250 גרם להקטר) נדיבה בכוונה, כדי שגם בגינה קטנה יהיה מספיק לכסות הכול.",
+          "en": "The app's rate (250 g/ha) is deliberately generous, so even a small garden gets full coverage."
+        },
+        "sources": [
+          {
+            "name": "BioDynamie Services",
+            "rate": { "he": "100 גרם להקטר, ב-30–35 ליטר מים לפחות", "en": "100 g/ha in at least 30–35 L of water" }
+          },
+          {
+            "name": "Biodynamic Association (UK)",
+            "rate": { "he": "20 גרם ב-10–15 ליטר מים לאקר", "en": "20 g in 10–15 L of water per acre" }
+          },
+          {
+            "name": "Josephine Porter Institute (JPI)",
+            "rate": { "he": "1–3 יחידות לאקר", "en": "1–3 units per acre" }
+          }
+        ]
       }
     },
     {
@@ -85,8 +104,8 @@
         "en": "Now the magic: stir for one hour. A deep vortex, a moment of chaos, then a vortex the other way."
       },
       "body": {
-        "he": "ערבבו במעגל מהדופן פנימה עד שנפתח בור עמוק במרכז. אז הפכו כיוון בבת אחת, תנו למים להישבר לכאוס, ובנו מערבולת חדשה.",
-        "en": "Stir in circles from the rim inward until a deep crater opens in the middle. Then reverse at once, let the water break into chaos, and build a new vortex."
+        "he": "ערבבו במעגל מהדופן פנימה עד שנפתח בור עמוק במרכז. אז הפכו כיוון בבת אחת, תנו למים להישבר לכאוס, ובנו מערבולת חדשה. מערבבים שעה שלמה, גם כשהמנה קטנה.",
+        "en": "Stir in circles from the rim inward until a deep crater opens in the middle. Then reverse at once, let the water break into chaos, and build a new vortex. Stir the full hour, even for a small batch."
       },
       "clip": "bd500-stir",
       "widget": {

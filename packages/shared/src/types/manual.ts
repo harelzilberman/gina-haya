@@ -40,6 +40,14 @@ export interface Bd500DoseParams {
   roundLitersTo: number;
   /** Default garden area shown in the input. */
   defaultAreaM2: number;
+  /** Above this many liters, also show the batch as N buckets of this size. */
+  bucketLiters?: number;
+}
+
+/** A published dose recommendation the app's rate was checked against. */
+export interface ManualDoseSource {
+  name: string;
+  rate: LocalizedText;
 }
 
 export interface ManualCalculatorWidget {
@@ -47,6 +55,9 @@ export interface ManualCalculatorWidget {
   kind: 'bd500-dose';
   params: Bd500DoseParams;
   note?: LocalizedText;
+  /** Why the app's rate differs from the sources (e.g. deliberately generous). */
+  rateNote?: LocalizedText;
+  sources?: ManualDoseSource[];
 }
 
 export interface ManualTimingCheckWidget {

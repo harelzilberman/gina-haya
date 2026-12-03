@@ -243,6 +243,9 @@
 }
 .mp-calc-out strong { display: block; font-size: 24px; color: #f6d48a; }
 .mp-calc-out span { font-size: 12px; color: rgba(239, 230, 207, 0.6); }
+.mp-sources { margin-top: 10px; font-size: 13px; color: rgba(239, 230, 207, 0.7); }
+.mp-sources summary { cursor: pointer; color: #f3b84a; }
+.mp-sources ul { margin: 8px 0 0; padding-inline-start: 18px; line-height: 1.6; }
 .mp-note { margin: 10px 0 0; font-size: 12.5px; color: rgba(239, 230, 207, 0.55); line-height: 1.5; }
 
 .mp-verdict {

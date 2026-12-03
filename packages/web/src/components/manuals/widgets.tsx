@@ -9,6 +9,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
+import { computeBd500Dose } from '@gina-haya/shared';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
@@ -237,22 +238,21 @@ function TimerWidget({ widget, lang }: { widget: ManualTimerWidget; lang: Lang }
 
 // ── Calculator ───────────────────────────────────────────────────────────────
 
-function roundTo(value: number, step: number): number {
-  return step > 0 ? Math.round(value / step) * step : value;
+function fmtAmount(n: number, lang: Lang): string {
+  return n.toLocaleString(lang === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: n < 10 ? 1 : 0 });
 }
 
 function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; lang: Lang }) {
   const p = widget.params;
   const [area, setArea] = useState<string>(String(p.defaultAreaM2));
-  const a = Math.max(0, Number(area) || 0);
-  const grams  = Math.max(p.minGrams, roundTo(a * p.gramsPerM2, p.roundGramsTo));
-  const liters = Math.max(p.minWaterLiters, roundTo(a * p.waterLitersPerM2, p.roundLitersTo));
-  const nf = (n: number) => n.toLocaleString(lang === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: 1 });
+  const dose = computeBd500Dose(Number(area), p);
+  const he = lang === 'he';
+  const bucket = p.bucketLiters ?? 10;
   return (
     <div className="mp-widget">
-      <h4>{lang === 'he' ? 'מחשבון כמויות' : 'Dose calculator'}</h4>
+      <h4>{he ? 'מחשבון כמויות' : 'Dose calculator'}</h4>
       <div className="mp-calc-row">
-        <label htmlFor="mp-area">{lang === 'he' ? 'שטח הגינה (מ"ר)' : 'Garden area (m²)'}</label>
+        <label htmlFor="mp-area">{he ? 'שטח הגינה (מ"ר)' : 'Garden area (m²)'}</label>
         <input
           id="mp-area"
           className="mp-input"
@@ -264,10 +264,42 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
         />
       </div>
       <div className="mp-calc-out">
-        <div><strong>{nf(grams)}</strong><span>{lang === 'he' ? 'גרם פרפרט' : 'grams of prep'}</span></div>
-        <div><strong>{nf(liters)}</strong><span>{lang === 'he' ? 'ליטר מים' : 'liters of water'}</span></div>
+        <div>
+          <strong>{fmtAmount(dose.grams, lang)}</strong>
+          <span>{he ? 'גרם פרפרט 500' : 'grams of BD 500'}</span>
+        </div>
+        <div>
+          <strong>{fmtAmount(dose.liters, lang)}</strong>
+          <span>
+            {he ? 'ליטר מים' : 'liters of water'}
+            {dose.buckets && (he
+              ? ` · כ-${dose.buckets} דליים של ${bucket} ליטר`
+              : ` · about ${dose.buckets} buckets of ${bucket} L`)}
+          </span>
+        </div>
       </div>
+      {dose.isMinimumBatch && (
+        <p className="mp-note">
+          {he
+            ? `זו המנה המינימלית — מספיקה לעד ${fmtAmount(dose.minimumBatchCoversM2, lang)} מ"ר. מרססים את כל הכמות.`
+            : `This is the minimum batch — enough for up to ${fmtAmount(dose.minimumBatchCoversM2, lang)} m². Spray all of it.`}
+        </p>
+      )}
+      <p className="mp-note">{he ? 'ערבוב: שעה שלמה, בכל גודל של מנה.' : 'Stirring: a full hour, whatever the batch size.'}</p>
       {widget.note && <p className="mp-note">{widget.note[lang]}</p>}
+      {(widget.rateNote || widget.sources?.length) && (
+        <details className="mp-sources">
+          <summary>{he ? 'מאיפה המספרים?' : 'Where do these numbers come from?'}</summary>
+          {widget.rateNote && <p className="mp-note">{widget.rateNote[lang]}</p>}
+          {widget.sources?.length ? (
+            <ul>
+              {widget.sources.map(src => (
+                <li key={src.name}><bdi>{src.name}</bdi>: {src.rate[lang]}</li>
+              ))}
+            </ul>
+          ) : null}
+        </details>
+      )}
     </div>
   );
 }
