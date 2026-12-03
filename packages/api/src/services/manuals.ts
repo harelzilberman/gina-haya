@@ -1,0 +1,167 @@
+import fs from 'fs';
+import path from 'path';
+import {
+  normalizePrepCode,
+  addDaysISO,
+  type Manual,
+  type ManualIndexEntry,
+  type ManualListItem,
+  type ResolvedManual,
+  type PrepEvent,
+} from '@gina-haya/shared';
+import { db } from '../db/client';
+
+// ── Guided manuals: data loading + URL resolution ────────────────────────────
+//
+// Source of truth: packages/shared/data/manuals/ (index.json + <slug>.json),
+// the same single-source pattern as articles.json. Read from disk once per
+// process: src/services and dist/services sit at the same depth, so the
+// relative path works under tsx and in the Docker build (which copies
+// packages/shared whole).
+
+const MANUALS_DIR = path.resolve(__dirname, '../../../shared/data/manuals');
+
+let cache: { index: ManualIndexEntry[]; bySlug: Map<string, Manual> } | null = null;
+
+function load() {
+  if (cache) return cache;
+  const index = JSON.parse(fs.readFileSync(path.join(MANUALS_DIR, 'index.json'), 'utf8')) as ManualIndexEntry[];
+  const bySlug = new Map<string, Manual>();
+  for (const entry of index) {
+    const file = path.join(MANUALS_DIR, `${entry.slug}.json`);
+    try {
+      const manual = JSON.parse(fs.readFileSync(file, 'utf8')) as Manual;
+      if (manual.steps.length !== entry.stepCount) {
+        console.warn(`[manuals] index.json says ${entry.slug} has ${entry.stepCount} steps; the manual has ${manual.steps.length}`);
+      }
+      bySlug.set(entry.slug, manual);
+    } catch (err: any) {
+      console.error(`[manuals] cannot load ${file}:`, err?.message);
+    }
+  }
+  cache = { index: [...index].sort((a, b) => a.order - b.order).filter(e => bySlug.has(e.slug)), bySlug };
+  return cache;
+}
+
+export function isAdminEmail(email: string | null | undefined): boolean {
+  return !!process.env.ADMIN_EMAIL && !!email && email === process.env.ADMIN_EMAIL;
+}
+
+/** All manuals in index order (drafts included) — for Chupchu's tool description. */
+export function allManualIndexEntries(): Array<ManualIndexEntry & { needsReview: boolean }> {
+  const { index, bySlug } = load();
+  return index.map(e => ({ ...e, needsReview: bySlug.get(e.slug)!.needsReview }));
+}
+
+/** Any manual by slug, drafts included — callers gate needsReview themselves. */
+export function findManual(slug: string): Manual | null {
+  return load().bySlug.get(slug) ?? null;
+}
+
+/** A manual the viewer may see (drafts: admin only), else null. */
+export function getManualFor(slug: string, viewerEmail: string | null | undefined): Manual | null {
+  const manual = findManual(slug);
+  if (!manual) return null;
+  if (manual.needsReview && !isAdminEmail(viewerEmail)) return null;
+  return manual;
+}
+
+// ── Storage URLs ─────────────────────────────────────────────────────────────
+// Public bucket "manuals": clips/<clipId>.mp4 + clips/<clipId>.jpg (poster),
+// voice/<lang>/<slug>/<stepId>-<hash>.mp3 (paths stored in the manual JSON).
+
+function storageBase(): string {
+  const override = process.env.MANUALS_STORAGE_URL?.replace(/\/$/, '');
+  if (override) return override;
+  const supabase = (process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+  return `${supabase}/storage/v1/object/public/manuals`;
+}
+
+export function manualAssetUrl(storagePath: string): string {
+  return `${storageBase()}/${storagePath.replace(/^\//, '')}`;
+}
+
+export const clipUrl   = (clipId: string) => manualAssetUrl(`clips/${clipId}.mp4`);
+export const posterUrl = (clipId: string) => manualAssetUrl(`clips/${clipId}.jpg`);
+
+export function listManualsFor(viewerEmail: string | null | undefined): ManualListItem[] {
+  const { index, bySlug } = load();
+  const admin = isAdminEmail(viewerEmail);
+  return index
+    .filter(e => admin || !bySlug.get(e.slug)!.needsReview)
+    .map(e => {
+      const m = bySlug.get(e.slug)!;
+      return {
+        ...e,
+        summary: m.summary,
+        needsReview: m.needsReview,
+        prepCode: m.prepCode ?? null,
+        posterUrl: m.steps[0] ? posterUrl(m.steps[0].clip) : null,
+      };
+    });
+}
+
+export function resolveManual(manual: Manual): ResolvedManual {
+  return {
+    ...manual,
+    steps: manual.steps.map(({ voice, ...step }) => ({
+      ...step,
+      clipUrl: clipUrl(step.clip),
+      posterUrl: posterUrl(step.clip),
+      voiceUrl: {
+        ...(voice?.he ? { he: manualAssetUrl(voice.he) } : {}),
+        ...(voice?.en ? { en: manualAssetUrl(voice.en) } : {}),
+      },
+    })),
+  };
+}
+
+// ── Prep history (applied + scheduled) for the cooldown rules ────────────────
+
+/** source_action of a garden_tasks row created from a manual. */
+export const manualTaskSource = (slug: string) => `manual:${slug}`;
+
+/**
+ * A garden's BD prep events: applications logged in garden_timeline
+ * (event_type 'bd_prep', the same rows Chupchu's log_bd_prep writes and
+ * get_bd_prep_history reads) plus the user's pending / done biodynamic prep
+ * tasks (garden_tasks has no garden_id, so tasks are per user).
+ */
+export async function getPrepHistory(gardenId: string, userId: string, aroundDate: string): Promise<PrepEvent[]> {
+  const from = addDaysISO(aroundDate, -400);
+  const to   = addDaysISO(aroundDate, 400);
+
+  const [timeline, tasks] = await Promise.all([
+    db.from('garden_timeline')
+      .select('prep_name, event_date')
+      .eq('garden_id', gardenId)
+      .eq('event_type', 'bd_prep')
+      .is('deleted_at', null)
+      .gte('event_date', from)
+      .lte('event_date', to),
+    db.from('garden_tasks')
+      .select('title, date, source_action, status')
+      .eq('user_id', userId)
+      .eq('type', 'biodynamic')
+      .in('status', ['pending', 'done'])
+      .gte('date', from)
+      .lte('date', to),
+  ]);
+  if (timeline.error) throw timeline.error;
+  if (tasks.error) throw tasks.error;
+
+  const events: PrepEvent[] = [];
+  for (const row of timeline.data ?? []) {
+    const code = normalizePrepCode(row.prep_name);
+    if (code && row.event_date) events.push({ prepCode: code, date: String(row.event_date).slice(0, 10), source: 'applied' });
+  }
+  for (const row of tasks.data ?? []) {
+    const src = String(row.source_action ?? '');
+    const fromManual = src.startsWith('manual:') ? load().bySlug.get(src.slice(7))?.prepCode ?? null : null;
+    const code = fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
+    if (code && row.date) {
+      events.push({ prepCode: code, date: String(row.date).slice(0, 10), source: row.status === 'done' ? 'applied' : 'scheduled' });
+    }
+  }
+  return events;
+}

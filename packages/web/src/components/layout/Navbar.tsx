@@ -310,6 +310,7 @@ export function Navbar() {
               items={[
                 { label: isHebrew ? 'אנציקלופדיה' : 'Encyclopedia', to: '/plants'   },
                 { label: isHebrew ? 'מאמרים'      : 'Articles',     to: '/articles' },
+                { label: isHebrew ? 'מדריכים'     : 'Manuals',      to: '/manuals'  },
                 { label: isHebrew ? 'סרטונים'     : 'Videos',       to: '/guides'   },
               ]}
             />
@@ -509,6 +510,7 @@ export function Navbar() {
               <div style={mobileSection}>{isHebrew ? 'קרא/צפה' : 'Read/Watch'}</div>
               <Link to="/plants"   onClick={() => setMobileOpen(false)} style={mobileSub}>{isHebrew ? 'אנציקלופדיה'  : 'Encyclopedia'}</Link>
               <Link to="/articles" onClick={() => setMobileOpen(false)} style={mobileSub}>{isHebrew ? 'מאמרים'       : 'Articles'}</Link>
+              <Link to="/manuals"  onClick={() => setMobileOpen(false)} style={mobileSub}>{isHebrew ? 'מדריכים'      : 'Manuals'}</Link>
               <Link to="/guides"   onClick={() => setMobileOpen(false)} style={mobileSub}>{isHebrew ? 'סרטונים'      : 'Videos'}</Link>
               <div style={mobileSection}>{isHebrew ? 'עוד' : 'More'}</div>
               <Link to="/shop"     onClick={() => setMobileOpen(false)} style={mobileSub}>{isHebrew ? 'חנות'          : 'Store'}</Link>

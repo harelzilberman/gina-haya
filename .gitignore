@@ -21,3 +21,7 @@ calendar_variants_output.json
 # Compiled Python
 __pycache__/
 *.pyc
+
+# Remotion renders (manual-studio, remotion)
+packages/manual-studio/out/
+packages/remotion/out/

@@ -15,6 +15,8 @@ import { TrackerPage } from './pages/TrackerPage';
 import { GuidesPage } from './pages/GuidesPage';
 import { ArticlesPage } from './pages/ArticlesPage';
 import { ArticlePage } from './pages/ArticlePage';
+import { ManualsPage } from './pages/ManualsPage';
+import { ManualPage } from './pages/ManualPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { PrivacyPolicyPage } from './pages/PrivacyPolicyPage';
 import { DeleteAccountPage } from './pages/DeleteAccountPage';
@@ -268,6 +270,8 @@ export default function App() {
           <Route path="/tasks" element={<TasksRedirect />} />
           <Route path="/articles" element={<ArticlesPage />} />
           <Route path="/articles/:slug" element={<ArticlePage />} />
+          <Route path="/manuals" element={<ManualsPage />} />
+          <Route path="/manuals/:slug" element={<ManualPage />} />
 
 
           <Route path="/admin/templates" element={<AdminTemplatesPage />} />

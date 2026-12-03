@@ -1,0 +1,190 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { ResolvedManual } from '@gina-haya/shared';
+import { ManualWidgetView } from './widgets';
+import './manuals.css';
+
+type Lang = 'he' | 'en';
+
+const MUTE_KEY = 'manuals.voiceMuted';
+const CHUPCHU_AVATAR = '/chupchu_head.jpg';
+const SWIPE_MIN_PX = 50;
+
+function readMuted(): boolean {
+  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+}
+function writeMuted(v: boolean) {
+  try { localStorage.setItem(MUTE_KEY, v ? '1' : '0'); } catch { /* private mode */ }
+}
+
+interface Props {
+  manual: ResolvedManual;
+  lang: Lang;
+  /** 0-based */
+  step: number;
+  onStepChange: (step: number) => void;
+}
+
+/**
+ * Story-style player: a looping muted clip per step, Chupchu's line (voice
+ * when available), live text and the step's widget. Advances only when the
+ * gardener taps / swipes / presses an arrow key.
+ */
+export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
+  const isRTL = lang === 'he';
+  const total = manual.steps.length;
+  const current = manual.steps[Math.min(Math.max(step, 0), total - 1)];
+  const next = manual.steps[step + 1];
+
+  const [muted, setMuted] = useState<boolean>(readMuted);
+  const [speaking, setSpeaking] = useState(false);
+  const [clipFailed, setClipFailed] = useState(false);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const go = useCallback((delta: number) => {
+    const target = step + delta;
+    if (target >= 0 && target < total) onStepChange(target);
+  }, [step, total, onStepChange]);
+
+  // ── Voice: auto-play per step (browsers may block until the first tap) ────
+  useEffect(() => {
+    audioRef.current?.pause();
+    audioRef.current = null;
+    setSpeaking(false);
+    const url = current.voiceUrl[lang];
+    if (!url || muted) return;
+    const audio = new Audio(url);
+    audioRef.current = audio;
+    audio.onplay  = () => setSpeaking(true);
+    audio.onended = () => setSpeaking(false);
+    audio.onpause = () => setSpeaking(false);
+    audio.play().catch(() => setSpeaking(false));
+    return () => { audio.pause(); };
+  }, [current, lang, muted]);
+
+  useEffect(() => { setClipFailed(false); }, [current.clipUrl]);
+
+  const toggleMute = () => {
+    setMuted(m => { writeMuted(!m); return !m; });
+  };
+
+  // ── Keyboard: arrows follow reading direction ─────────────────────────────
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === 'ArrowRight') go(isRTL ? -1 : 1);
+      else if (e.key === 'ArrowLeft') go(isRTL ? 1 : -1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go, isRTL]);
+
+  // ── Swipe on the clip: RTL → swipe right for next; LTR → swipe left ───────
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const onTouchStart = (e: React.TouchEvent) => {
+    const t = e.touches[0];
+    touchStart.current = { x: t.clientX, y: t.clientY };
+  };
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const s = touchStart.current;
+    touchStart.current = null;
+    if (!s) return;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - s.x;
+    const dy = t.clientY - s.y;
+    if (Math.abs(dx) < SWIPE_MIN_PX || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const forward = isRTL ? dx > 0 : dx < 0;
+    go(forward ? 1 : -1);
+  };
+
+  const nextLabel = step === total - 1
+    ? (lang === 'he' ? 'סיום' : 'Finish')
+    : (lang === 'he' ? 'הבא' : 'Next');
+  const prevLabel = lang === 'he' ? 'הקודם' : 'Back';
+  // Arrows point in the reading direction
+  const fwdArrow = isRTL ? '←' : '→';
+  const backArrow = isRTL ? '→' : '←';
+
+  return (
+    <div className="mp-card" dir={isRTL ? 'rtl' : 'ltr'}>
+      <div className="mp-head">
+        <div className="mp-progress" role="tablist" aria-label={lang === 'he' ? 'שלבים' : 'Steps'}>
+          {manual.steps.map((s, i) => (
+            <button
+              key={s.id}
+              role="tab"
+              aria-selected={i === step}
+              aria-label={`${i + 1}. ${s.title[lang]}`}
+              className={i < step ? 'is-done' : i === step ? 'is-current' : ''}
+              onClick={() => onStepChange(i)}
+            />
+          ))}
+        </div>
+        <div className="mp-titlebar">
+          <Link to="/manuals" className="mp-iconbtn" aria-label={lang === 'he' ? 'לכל המדריכים' : 'All manuals'}>✕</Link>
+          <span className="mp-title">{manual.title[lang]} · {step + 1}/{total}</span>
+          {manual.needsReview && <span className="mp-badge-draft">{lang === 'he' ? 'טיוטה – דורש בדיקה' : 'Draft – needs review'}</span>}
+          <button
+            className="mp-iconbtn"
+            onClick={toggleMute}
+            aria-pressed={muted}
+            aria-label={muted ? (lang === 'he' ? 'הפעלת קול' : 'Unmute voice') : (lang === 'he' ? 'השתקת קול' : 'Mute voice')}
+          >
+            {muted ? '🔇' : '🔊'}
+          </button>
+        </div>
+      </div>
+
+      <div className="mp-stage" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+        {clipFailed ? (
+          <>
+            <div className="mp-stage-fallback" aria-hidden>🌱</div>
+            <img className="mp-poster" src={current.posterUrl} alt="" onError={e => { e.currentTarget.style.display = 'none'; }} />
+          </>
+        ) : (
+          <video
+            key={current.clipUrl}
+            src={current.clipUrl}
+            poster={current.posterUrl}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="auto"
+            onError={() => setClipFailed(true)}
+            aria-hidden
+          />
+        )}
+        {/* Warm the next step's clip */}
+        {next && <video key={`pre-${next.clipUrl}`} src={next.clipUrl} preload="auto" muted playsInline style={{ display: 'none' }} aria-hidden />}
+      </div>
+
+      <div className="mp-body">
+        <h2 className="mp-step-title">{current.title[lang]}</h2>
+        <div className="mp-chupchu">
+          <img
+            className={`mp-avatar ${speaking ? 'is-speaking' : ''}`}
+            src={CHUPCHU_AVATAR}
+            alt={lang === 'he' ? "צ'ופצ'ו" : 'Chupchu'}
+            onClick={() => { if (audioRef.current) { audioRef.current.currentTime = 0; void audioRef.current.play().catch(() => {}); } }}
+          />
+          <div className="mp-bubble">{current.chupchuLine[lang]}</div>
+        </div>
+        {current.body && <p className="mp-text-body">{current.body[lang]}</p>}
+        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} />}
+      </div>
+
+      <div className="mp-nav">
+        <button className="mp-btn is-ghost" onClick={() => go(-1)} disabled={step === 0}>
+          {backArrow} {prevLabel}
+        </button>
+        {step < total - 1 ? (
+          <button className="mp-btn" onClick={() => go(1)}>{nextLabel} {fwdArrow}</button>
+        ) : (
+          <Link to="/manuals" className="mp-btn" style={{ textDecoration: 'none', textAlign: 'center' }}>{nextLabel} ✦</Link>
+        )}
+      </div>
+    </div>
+  );
+}

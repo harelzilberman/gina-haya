@@ -12,6 +12,7 @@ import { getVariantRawRows, type CalendarLocation, type RawCalendarRow } from '.
 import type { ChupChuMessage, ChupChuContext } from '@gina-haya/shared';
 import { todayIn, startOfTodayIsrael, startOfCurrentMonthIsrael, localTodayISO, addDaysISO, resolveVariant, isValidIanaTimeZone } from '@gina-haya/shared';
 import { getGardenZoneById, getUserHomeZone } from '../utils/zone';
+import { isAdminEmail } from '../services/manuals';
 import { getRecentCompletedTasks } from '../db/queries/tasks';
 import { getLimits } from '../config/tiers';
 import { checkVisionQuota, recordVisionUse, checkAndRecordVisionUse, recordFreeRetryVisionUse, buildVisionQuotaError } from '../services/visionQuota';
@@ -1813,6 +1814,7 @@ chupChuRouter.post('/chat', async (req: any, res) => {
         monDailySummaryEn:      calendarDay.mon_daily_summary_en ?? null,
       } : null,
       userLanguage: lang as 'he' | 'en',
+      viewerIsAdmin: isAdminEmail(req.user?.email),
       weather: weather ?? null,
     };
 

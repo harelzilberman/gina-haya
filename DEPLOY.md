@@ -132,6 +132,15 @@ Billing in the Android app is separate and unchanged.
    (Cloudflare Pages). After paying, Dodo returns the user to `/billing?status=success`
    (plans) or `/shop?status=success` (packs).
 
+### Guided manuals — clips and voice (local, after a manual changes)
+
+Manual data ships with the API (`packages/shared/data/manuals/`). Clips, posters and
+voice lines live in the public Supabase Storage bucket `manuals`, produced locally by
+`packages/manual-studio` (render → voice → upload; see its README). That package is
+never built by Cloudflare Pages or Railway. Optional: to skip installing its Remotion
+dependencies on Cloudflare, the install step can be narrowed to
+`npx pnpm@9.15.0 install --no-frozen-lockfile --filter @gina-haya/web...`.
+
 ### 5. Resend — transactional email
 
 1. In the Resend dashboard → Domains → Add `gina-haya.com`.

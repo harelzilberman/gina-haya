@@ -105,6 +105,7 @@ import { waitlistRouter }      from './routes/waitlist';
 import adminWaitlistRouter      from './routes/adminWaitlist';
 import { recognitionsRouter }  from './routes/recognitions';
 import { geoRouter }          from './routes/geo';
+import { manualsRouter }      from './routes/manuals';
 import { startCronJobs } from './services/cronJobs';
 import { startCatalogRefresh } from './services/dodo/catalog';
 
@@ -131,6 +132,7 @@ app.use('/api/waitlist',         waitlistRouter);
 app.use('/api/admin/waitlist',   adminWaitlistRouter);
 app.use('/api/recognitions',     recognitionsRouter);
 app.use('/api/geo',              geoRouter);
+app.use('/api/manuals',          manualsRouter);
 
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });

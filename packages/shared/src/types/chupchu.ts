@@ -50,6 +50,8 @@ export interface ChupChuContext {
     monDailySummaryEn?: string | null;
   } | null;
   userLanguage: 'he' | 'en';
+  /** The signed-in user is ADMIN_EMAIL (sees draft guided manuals). */
+  viewerIsAdmin?: boolean;
   gardenMap?: {
     hasMap: boolean;
     northAngle: number;

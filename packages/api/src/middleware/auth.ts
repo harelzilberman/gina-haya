@@ -42,3 +42,27 @@ export async function verifyToken(
 
   next();
 }
+
+/**
+ * Like verifyToken, but never rejects: a valid Bearer token sets req.user,
+ * anything else continues anonymously (public endpoints that show more to
+ * signed-in users or the admin).
+ */
+export async function optionalAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): Promise<void> {
+  const authHeader = req.headers.authorization;
+  if (authHeader?.startsWith('Bearer ')) {
+    try {
+      const { data, error } = await supabase.auth.getUser(authHeader.slice(7));
+      if (!error && data.user) {
+        req.user = { id: data.user.id, email: data.user.email ?? '' };
+      }
+    } catch {
+      // anonymous
+    }
+  }
+  next();
+}

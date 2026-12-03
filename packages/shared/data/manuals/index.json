@@ -1,0 +1,13 @@
+[
+  {
+    "slug": "bd500",
+    "title": {
+      "he": "ריסוס פרפרט 500",
+      "en": "Spraying BD 500"
+    },
+    "category": "bd-preps",
+    "stepCount": 6,
+    "estimatedMinutes": 90,
+    "order": 1
+  }
+]

@@ -7,6 +7,7 @@ import { logApiUsage } from './apiUsage';
 import { resolveGardenId } from '../utils/garden';
 import { todayIn, isValidIanaTimeZone } from '@gina-haya/shared';
 import { findVariantRawRows } from '../db/queries/calendar';
+import { allManualIndexEntries, findManual } from './manuals';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_HEADERS = {
@@ -452,6 +453,18 @@ type ToolWithCache = Omit<Anthropic.Messages.Tool, 'cache_control'> & {
   cache_control?: CacheControlExtended | null;
 };
 
+// Guided manuals (מדריכים מודרכים) Chupchu can point to. Built once from
+// packages/shared/data/manuals/index.json, so the tool definitions stay
+// byte-stable for prompt caching. Drafts are listed too; the handler hides
+// them from everyone but the admin.
+const OPEN_MANUAL_DESCRIPTION = [
+  'Returns the link to a guided step-by-step manual (מדריך מודרך: short animated steps with Chupchu, timers and calculators). ',
+  'Call it when the user asks HOW to do something one of these manuals covers (e.g. "איך מרססים 500?"). ',
+  'Then answer briefly (2–3 sentences) and offer the returned link as a markdown link. If the result says the manual is unavailable, just answer normally without a link.\n',
+  'Manuals:\n',
+  ...allManualIndexEntries().map(m => `- ${m.slug}: ${m.title.he} / ${m.title.en} (${m.stepCount} steps, ~${m.estimatedMinutes} min)\n`),
+].join('');
+
 const CHUPCHU_TOOLS: ToolWithCache[] = [
   {
     name: 'get_today_calendar',
@@ -620,6 +633,18 @@ const CHUPCHU_TOOLS: ToolWithCache[] = [
     },
   },
   {
+    name: 'open_manual',
+    description: OPEN_MANUAL_DESCRIPTION,
+    input_schema: {
+      type: 'object',
+      properties: {
+        slug:   { type: 'string', description: 'Manual slug from the list in this description, e.g. "bd500".' },
+        stepId: { type: 'string', description: 'Optional step id to open the manual at (e.g. "stir").' },
+      },
+      required: ['slug'],
+    },
+  },
+  {
     name: 'create_tasks',
     description: 'REQUIRED: Call this tool every time you recommend a garden action — watering, pruning, fertilizing, planting, spraying, BD prep, or any specific task. You MUST call this in the same response where you describe the action. Do NOT wait for user confirmation. The user confirms via a UI button after you call the tool. If you suggest any garden action list — call create_tasks immediately.',
     input_schema: {
@@ -663,7 +688,7 @@ const CHUPCHU_TOOLS: ToolWithCache[] = [
       },
       required: ['tasks'],
     },
-    // cache_control on the LAST tool caches all 13 tool definitions as a single block
+    // cache_control on the LAST tool caches all 14 tool definitions as a single block
     // (~1,150 tokens off uncached input per call once warm).
     cache_control: { type: 'ephemeral', ttl: '1h' },
   },
@@ -779,6 +804,27 @@ function handleToolCall(
       return text.length > 4000
         ? text.substring(0, 4000) + '\n\n[המאמר קוצר לשמירת מקום]'
         : text;
+    }
+
+    case 'open_manual': {
+      const slug   = String(input.slug ?? '').trim();
+      const manual = findManual(slug);
+      const isHe   = context.userLanguage === 'he';
+      if (!manual || (manual.needsReview && !context.viewerIsAdmin)) {
+        return JSON.stringify({ available: false, note: 'This manual is not available to this user yet. Answer without a manual link.' });
+      }
+      const stepIdx = input.stepId ? manual.steps.findIndex(s => s.id === String(input.stepId)) : -1;
+      const path = `/manuals/${manual.slug}?step=${stepIdx >= 0 ? stepIdx + 1 : 1}`;
+      const base = (process.env.WEB_BASE_URL || 'https://www.gina-haya.com').replace(/\/+$/, '');
+      return JSON.stringify({
+        available: true,
+        title: isHe ? manual.title.he : manual.title.en,
+        url: `${base}${path}`,
+        path,
+        estimatedMinutes: manual.estimatedMinutes,
+        steps: manual.steps.map(s => (isHe ? s.title.he : s.title.en)),
+        draft: manual.needsReview,
+      });
     }
 
     default:
