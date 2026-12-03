@@ -4,6 +4,7 @@ import { EN_HEADING } from '../../styles/fonts';
 import { getLimits, TIER_PRICING, TIER_ORDER, type TierLimits } from '@gina-haya/shared';
 import { WEB_CHECKOUT_ENABLED } from '../../config/checkout';
 import { GooglePlayButton } from '../ui/GooglePlayButton';
+import { AppAltLink } from '../ui/WebCheckoutExtras';
 
 const EARTH = '#050d0a';
 const GOLD  = '#00e5c3';
@@ -205,6 +206,7 @@ export function UpgradeModal({ isOpen, onClose, limitType, currentTier = 'free',
                 {secondaryLabel}
               </button>
             )}
+            <div style={{ textAlign: 'center' }}><AppAltLink /></div>
             </>)}
 
             {/* Dismiss */}

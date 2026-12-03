@@ -9,7 +9,8 @@
 - [ ] Calendar data seeded (`pnpm db:seed-calendar-placeholder`)
 - [ ] Plants data seeded (`pnpm db:seed-plants`)
 - [ ] Google OAuth configured with production domain (`https://gina-haya.com`)
-- [ ] Lemon Squeezy webhook configured with production URL (`https://api.gina-haya.com/api/billing/lemon/webhook`)
+- [ ] Migration `046_dodo_payments.sql` run on the production DB
+- [ ] Dodo Payments webhook configured with production URL (`https://api.gina-haya.com/api/billing/dodo/webhook`)
 - [ ] Resend domain verified (`gina-haya.com`)
 - [ ] Custom domain configured in Cloudflare Pages
 
@@ -27,6 +28,7 @@
 | `VITE_SUPABASE_ANON_KEY` | Supabase publishable key |
 | `VITE_ADMIN_EMAIL` | Admin account email |
 | `VITE_GOOGLE_CLIENT_ID` | Google OAuth client ID |
+| `VITE_WEB_CHECKOUT_ENABLED` | `true` shows website Subscribe / Buy buttons (Dodo Payments); anything else shows the Google Play buttons |
 
 ### Railway (API backend)
 
@@ -39,14 +41,11 @@
 | `SUPABASE_SERVICE_ROLE_KEY` | Supabase service role key (server-side only) |
 | `JWT_SECRET` | Secret for signing JWTs |
 | `RESEND_API_KEY` | Resend API key for transactional email |
-| `LEMONSQUEEZY_API_KEY` | Lemon Squeezy API key (checkouts, subscription changes) |
-| `LEMONSQUEEZY_STORE_ID` | Lemon Squeezy store ID |
-| `LEMONSQUEEZY_WEBHOOK_SECRET` | Signing secret of the Lemon Squeezy webhook (verifies `X-Signature`) |
-| `LEMONSQUEEZY_VARIANT_GARDENER_PRO_MONTHLY` / `_YEARLY` | Variant IDs for the Grower plan (`gardener_pro`) |
-| `LEMONSQUEEZY_VARIANT_ADVANCED_MONTHLY` / `_YEARLY` | Variant IDs for the Gardener plan (`advanced`) |
-| `LEMONSQUEEZY_VARIANT_PROFESSIONAL_MONTHLY` / `_YEARLY` | Variant IDs for the Professional plan |
-| `LEMONSQUEEZY_VARIANT_ANALYSIS_PACK_3` / `_6` / `_12` | Variant IDs for the AI-analysis credit packs (shop) |
-| `LEMONSQUEEZY_VARIANT_TRACKER_PACK_3` / `_6` / `_12` | Variant IDs for the tracker credit packs (shop) |
+| `WEB_CHECKOUT_ENABLED` | `true` allows new website checkouts / plan changes (Dodo); anything else → 503 `web_checkout_disabled` |
+| `DODO_PAYMENTS_API_KEY` | Dodo Payments API key |
+| `DODO_PAYMENTS_WEBHOOK_SECRET` | Signing secret of the Dodo webhook endpoint (Standard Webhooks) |
+| `DODO_PAYMENTS_ENVIRONMENT` | `test_mode` or `live_mode` |
+| `WEB_BASE_URL` | Optional. Website base for checkout return URLs (default `https://www.gina-haya.com`) |
 | `APP_URL` | `https://gina-haya.com` |
 
 ---
@@ -109,24 +108,29 @@ Setup:
 7. DNS: `gina-haya.com` DNS is hosted on Cloudflare (nameservers were changed at the registrar, JetServer, to Cloudflare's).
 8. `gina-haya.com` redirects to `www.gina-haya.com` via a Cloudflare redirect rule (Rules → Redirect Rules).
 
-### 4. Lemon Squeezy — payments and webhook
+### 4. Dodo Payments — website payments and webhook
 
-Plans (`POST /api/billing/checkout`) and shop credit packs (`POST /api/shop/checkout`)
-are sold through Lemon Squeezy checkouts. Without `LEMONSQUEEZY_API_KEY` and
-`LEMONSQUEEZY_STORE_ID` both endpoints answer `503 payments not configured`; a
-missing variant variable makes that one plan or pack unavailable.
+Dodo Payments is the Merchant of Record for purchases made on the WEBSITE (plans via
+`POST /api/billing/checkout`, report packs via `POST /api/shop/checkout`). Google Play
+Billing in the Android app is separate and unchanged.
 
-1. In Lemon Squeezy → Settings → API: create an API key → Railway `LEMONSQUEEZY_API_KEY`;
-   copy the store ID → `LEMONSQUEEZY_STORE_ID`.
-2. Copy each product's variant ID into the matching `LEMONSQUEEZY_VARIANT_*` variable (table above).
-3. Settings → Webhooks → add endpoint:
-   - URL: `https://api.gina-haya.com/api/billing/lemon/webhook`
-   - Signing secret: any strong value; set the same value in Railway as `LEMONSQUEEZY_WEBHOOK_SECRET`.
-   - Events handled by the API: `order_created` (credit packs), `subscription_created`,
-     `subscription_updated`, `subscription_resumed`, `subscription_cancelled`,
-     `subscription_expired`, `subscription_payment_success`.
-4. After a successful checkout Lemon Squeezy returns the user to `/billing?status=success`
-   (plans) or `/shop?status=success` (credit packs).
+1. Run `packages/api/src/db/migrations/046_dodo_payments.sql` in the Supabase SQL Editor.
+2. In Dodo, the 12 products must exist with these names (matched case-insensitively;
+   any dash type): `Grower – Monthly`, `Grower – Yearly`, `Gardener – Monthly`,
+   `Gardener – Yearly`, `Professional – Monthly`, `Professional – Yearly`,
+   `Analysis And Full Report – 3 Pack` / `6 Pack` / `12 Pack`,
+   `Tracker Report – 3 Pack` / `6 Pack` / `12 Pack`. Product IDs are looked up by name
+   on API startup and every 6 h; if any is missing, the log lists it and both checkout
+   endpoints answer `503 payments_unavailable` (the rest of the API is unaffected).
+3. Developer → Webhooks → add endpoint `https://api.gina-haya.com/api/billing/dodo/webhook`;
+   copy its signing secret to Railway `DODO_PAYMENTS_WEBHOOK_SECRET`. Events handled:
+   `payment.succeeded`, `payment.failed`, `refund.succeeded`, `subscription.active`,
+   `subscription.renewed`, `subscription.plan_changed`, `subscription.updated`,
+   `subscription.on_hold`, `subscription.failed`, `subscription.past_due`,
+   `subscription.paused`, `subscription.cancelled`, `subscription.expired`.
+4. Turn it on with `WEB_CHECKOUT_ENABLED=true` (Railway) and `VITE_WEB_CHECKOUT_ENABLED=true`
+   (Cloudflare Pages). After paying, Dodo returns the user to `/billing?status=success`
+   (plans) or `/shop?status=success` (packs).
 
 ### 5. Resend — transactional email
 
@@ -155,9 +159,10 @@ Run these manually after every production deploy:
 - [ ] Sign in with Google → redirects to `/calendar`
 - [ ] `/calendar` → today's biodynamic score visible
 - [ ] `/moosh` → chat sends a message, Moosh responds
-- [ ] Upgrade flow → Lemon Squeezy checkout opens; after paying, `/billing?status=success` shows the new plan
-- [ ] Shop → buy a credit pack → Lemon Squeezy checkout opens; `/shop?status=success` shows the credits
-- [ ] Railway logs show `[lemon/webhook] event=…` for those purchases (no `Invalid signature`)
+- [ ] Railway logs show `[dodo/catalog] all 12 products mapped`
+- [ ] (web checkout on) Upgrade flow → Dodo checkout opens; after paying, `/billing?status=success` shows the new plan
+- [ ] (web checkout on) Shop → buy a credit pack → Dodo checkout opens; `/shop?status=success` shows the credits
+- [ ] Railway logs show `[dodo/webhook] …` lines for those purchases (no `verification failed`)
 - [ ] Daily tip email → verify test send in Resend dashboard
 
 ---
@@ -165,7 +170,7 @@ Run these manually after every production deploy:
 ## Possible later cleanup
 
 - `users.stripe_customer_id` (migration 035) is no longer read or written by any code (Stripe was
-  replaced by Lemon Squeezy). It can be dropped in a future migration.
+  replaced by Lemon Squeezy, now Dodo Payments). It can be dropped in a future migration.
 
 ## Rollback
 

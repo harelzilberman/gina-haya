@@ -5,6 +5,7 @@ import { EN_HEADING } from '../../styles/fonts';
 import { getLimits, isPaidTier as isPaidTierFn, TIER_PRICING } from '@gina-haya/shared';
 import { WEB_CHECKOUT_ENABLED } from '../../config/checkout';
 import { GooglePlayButton } from '../ui/GooglePlayButton';
+import { AppAltLink } from '../ui/WebCheckoutExtras';
 
 const FREE_L   = getLimits('free');
 const GP_L     = getLimits('gardener_pro');
@@ -103,6 +104,9 @@ export function RateLimitBanner({ tier }: Props) {
         >
           {isHe ? 'שדרג עכשיו 🌿' : 'Upgrade now 🌿'}
         </button>
+      )}
+      {showUpgrade && WEB_CHECKOUT_ENABLED && (
+        <div style={{ marginTop: '8px' }}><AppAltLink /></div>
       )}
       {/* suppress unused warning */}
       {void t}

@@ -1,12 +1,11 @@
+import { PLAY_SUBSCRIPTION_SKUS } from '@gina-haya/shared';
+
 /**
  * Google Play subscription product IDs -> internal tier keys.
+ * Defined once in @gina-haya/shared (billingProducts.ts) next to the web products.
  * These must match the product IDs configured in Google Play Console.
  */
-export const PLAY_PRODUCT_TO_TIER: Record<string, string> = {
-  gardener_pro_sub: 'gardener_pro',
-  advanced_sub:     'advanced',
-  professional_sub: 'professional',
-};
+export const PLAY_PRODUCT_TO_TIER: Record<string, string> = PLAY_SUBSCRIPTION_SKUS;
 
 /** The Flutter app's package name registered in Google Play Console. */
 export const PLAY_PACKAGE_NAME = 'com.ginahaya.gina_haya';

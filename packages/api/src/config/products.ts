@@ -1,12 +1,7 @@
-export type ProductId =
-  | 'analysis_pack_3'
-  | 'analysis_pack_6'
-  | 'analysis_pack_12'
-  | 'tracker_pack_3'
-  | 'tracker_pack_6'
-  | 'tracker_pack_12';
+import { WEB_PRODUCTS, type PackProductId, type PackType } from '@gina-haya/shared';
 
-export type ProductType = 'analysis' | 'tracker';
+export type ProductId = PackProductId;
+export type ProductType = PackType;
 
 export interface Product {
   id: ProductId;
@@ -16,11 +11,18 @@ export interface Product {
   type: ProductType;
 }
 
-export const PRODUCTS: Record<ProductId, Product> = {
-  analysis_pack_3:  { id: 'analysis_pack_3',  name: 'חבילת 3 ניתוחים',  price: 12, quantity: 3,  type: 'analysis' },
-  analysis_pack_6:  { id: 'analysis_pack_6',  name: 'חבילת 6 ניתוחים',  price: 18, quantity: 6,  type: 'analysis' },
-  analysis_pack_12: { id: 'analysis_pack_12', name: 'חבילת 12 ניתוחים', price: 27, quantity: 12, type: 'analysis' },
-  tracker_pack_3:   { id: 'tracker_pack_3',   name: 'חבילת 3 מעקבים',   price: 12, quantity: 3,  type: 'tracker'  },
-  tracker_pack_6:   { id: 'tracker_pack_6',   name: 'חבילת 6 מעקבים',   price: 18, quantity: 6,  type: 'tracker'  },
-  tracker_pack_12:  { id: 'tracker_pack_12',  name: 'חבילת 12 מעקבים',  price: 27, quantity: 12, type: 'tracker'  },
-};
+/** ILS prices shown in the shop (tax inclusive). Credits come from @gina-haya/shared. */
+const PACK_PRICE_ILS: Record<number, number> = { 3: 12, 6: 18, 12: 27 };
+const PACK_NAME_HE: Record<ProductType, string> = { analysis: 'ניתוחים', tracker: 'מעקבים' };
+
+export const PRODUCTS = Object.fromEntries(
+  WEB_PRODUCTS.flatMap(p => p.entitlement.kind === 'pack'
+    ? [[p.entitlement.productId, {
+        id:       p.entitlement.productId,
+        name:     `חבילת ${p.entitlement.credits} ${PACK_NAME_HE[p.entitlement.packType]}`,
+        price:    PACK_PRICE_ILS[p.entitlement.credits],
+        quantity: p.entitlement.credits,
+        type:     p.entitlement.packType,
+      } satisfies Product]]
+    : []),
+) as Record<ProductId, Product>;

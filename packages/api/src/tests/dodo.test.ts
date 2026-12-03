@@ -1,0 +1,517 @@
+/**
+ * Unit tests for Dodo Payments (website payments).
+ * Self-contained — mocked Dodo SDK, in-memory store, dummy env, no network.
+ *
+ * Run with:
+ *   cd packages/api && npx tsx src/tests/dodo.test.ts
+ */
+
+// Dummy env BEFORE any import that reads it (dotenv never overrides set values).
+process.env.SUPABASE_URL              = 'http://127.0.0.1:9';
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'dummy-service-role';
+process.env.DODO_PAYMENTS_API_KEY     = 'dummy-api-key';
+process.env.DODO_PAYMENTS_ENVIRONMENT = 'test_mode';
+process.env.DODO_PAYMENTS_WEBHOOK_SECRET = '';
+process.env.RESEND_API_KEY            = '';
+
+import crypto from 'crypto';
+import DodoPayments from 'dodopayments';
+import { WEB_PRODUCTS, normalizeProductName, subscriptionKey, packKey, PLAY_SUBSCRIPTION_SKUS } from '@gina-haya/shared';
+import { buildCatalog, isCatalogComplete, lookup, type CatalogLookup } from '../services/dodo/catalog';
+import { verifyDodoWebhook } from '../services/dodo/client';
+import { handleDodoWebhook, processDodoEvent, type WebhookDeps } from '../services/dodo/webhook';
+import { changeDodoPlan } from '../services/dodo/changePlan';
+import { dodoGrantsAccess, tierOnGrant, tierOnLoss, higherTier } from '../services/dodo/access';
+import type { BillingStore, DodoSubRow, DodoSubUpsert, PackPurchase } from '../services/dodo/store';
+import { classifyPlanChange, isPendingDue, PENDING_DUE_TOLERANCE_MS } from '../services/planChange';
+import { PLAY_PRODUCT_TO_TIER } from '../config/playProducts';
+import { PRODUCTS } from '../config/products';
+
+// ── harness ──────────────────────────────────────────────────────────────────
+let passed = 0;
+let failed = 0;
+function assert(cond: boolean, label: string): void {
+  if (cond) { console.log(`  PASS: ${label}`); passed++; }
+  else { console.error(`  FAIL: ${label}`); failed++; }
+}
+function eq<T>(actual: T, expected: T, label: string): void {
+  assert(JSON.stringify(actual) === JSON.stringify(expected),
+    `${label} — got ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`);
+}
+async function section(name: string, fn: () => Promise<void> | void): Promise<void> {
+  console.log(`\n${name}`);
+  try { await fn(); } catch (err: any) { console.error(`  FAIL: ${name} threw: ${err?.stack ?? err}`); failed++; }
+}
+
+// ── fixtures ─────────────────────────────────────────────────────────────────
+/** Dodo listing with the dashboard's names (en dash), plus noise. */
+function dodoListing(): Array<{ product_id: string; name: string }> {
+  return [
+    ...WEB_PRODUCTS.map((p, i) => ({ product_id: `pdt_${i}`, name: p.dodoName })),
+    { product_id: 'pdt_other', name: 'Some Other Product' },
+  ];
+}
+const CATALOG = buildCatalog(dodoListing());
+const LOOKUP: CatalogLookup = lookup(CATALOG);
+const pid = (key: Parameters<CatalogLookup['productIdForKey']>[0]) => LOOKUP.productIdForKey(key)!;
+
+const DAY = 24 * 60 * 60 * 1000;
+const future = (days = 20) => new Date(Date.now() + days * DAY).toISOString();
+const past   = (days = 2)  => new Date(Date.now() - days * DAY).toISOString();
+
+class MemStore implements BillingStore {
+  webhooks = new Map<string, { type: string; processed: boolean }>();
+  users = new Map<string, { tier: string; dodoCustomer: string | null }>();
+  subs = new Map<string, DodoSubRow>();
+  playTier = new Map<string, string>();
+  purchases = new Map<string, PackPurchase>();
+  credits = new Map<string, { total: number; used: number }>();
+  tierWrites: Array<[string, string]> = [];
+
+  async claimWebhook(id: string, type: string) {
+    if (this.webhooks.has(id)) return false;
+    this.webhooks.set(id, { type, processed: false });
+    return true;
+  }
+  async markWebhookProcessed(id: string) { this.webhooks.get(id)!.processed = true; }
+  async releaseWebhook(id: string) { this.webhooks.delete(id); }
+  async userExists(id: string) { return this.users.has(id); }
+  async findUserByDodoCustomer(c: string) {
+    for (const [id, u] of this.users) if (u.dodoCustomer === c) return id;
+    for (const s of this.subs.values()) if (s.dodo_customer_id === c && s.user_id) return s.user_id;
+    return null;
+  }
+  async rememberDodoCustomer(id: string, c: string) {
+    const u = this.users.get(id); if (u && !u.dodoCustomer) u.dodoCustomer = c;
+  }
+  async getUserDodoCustomer(id: string) { return this.users.get(id)?.dodoCustomer ?? null; }
+  async getDodoSubscription(subId: string) { return this.subs.get(subId) ?? null; }
+  async getLiveDodoSubscription(userId: string) {
+    return [...this.subs.values()].find(s => s.user_id === userId && dodoGrantsAccess(s)) ?? null;
+  }
+  async upsertDodoSubscription(row: DodoSubUpsert) {
+    const prev = this.subs.get(row.purchase_token) ?? {
+      user_id: null, purchase_token: row.purchase_token, platform: 'dodo', product_id: null, base_plan_id: null,
+      status: null, expires_at: null, cancel_at_period_end: false, dodo_customer_id: null,
+      dodo_subscription_id: null, dodo_product_id: null, pending_tier: null, pending_interval: null,
+      pending_effective_at: null, pending_in_provider: false,
+    };
+    this.subs.set(row.purchase_token, { ...prev, ...row, platform: 'dodo' });
+  }
+  async getActivePlayTier(id: string) { return this.playTier.get(id) ?? null; }
+  async getUserTier(id: string) { return this.users.get(id)?.tier ?? null; }
+  async setUserTier(id: string, tier: string) { this.users.get(id)!.tier = tier; this.tierWrites.push([id, tier]); }
+  async getPurchaseByPayment(p: string) { return this.purchases.get(p) ?? null; }
+  async insertPackPurchase(p: { userId: string; productId: string; paymentId: string }) {
+    if (this.purchases.has(p.paymentId)) throw new Error('duplicate key');
+    this.purchases.set(p.paymentId, { user_id: p.userId, product_id: p.productId, status: 'completed' });
+  }
+  async markPurchaseRefunded(p: string) { this.purchases.get(p)!.status = 'refunded'; }
+  async grantPackCredits(userId: string, productId: string) {
+    const prod = PRODUCTS[productId as keyof typeof PRODUCTS];
+    const k = `${userId}:${prod.type}`;
+    const c = this.credits.get(k) ?? { total: 0, used: 0 };
+    c.total += prod.quantity;
+    this.credits.set(k, c);
+  }
+  async revokeUnusedCredits(userId: string, type: string, qty: number) {
+    const c = this.credits.get(`${userId}:${type}`);
+    if (!c) return 0;
+    const remove = Math.min(qty, Math.max(0, c.total - c.used));
+    c.total -= remove;
+    return remove;
+  }
+  credit(userId: string, type: string) { return this.credits.get(`${userId}:${type}`) ?? { total: 0, used: 0 }; }
+}
+
+function newStore(): MemStore {
+  const s = new MemStore();
+  s.users.set('u1', { tier: 'free', dodoCustomer: null });
+  s.users.set('u2', { tier: 'free', dodoCustomer: 'cus_2' });
+  return s;
+}
+
+function deps(store: MemStore, extra: Partial<WebhookDeps> = {}): WebhookDeps {
+  return { store, catalog: LOOKUP, ...extra };
+}
+
+function subEvent(type: string, over: Record<string, unknown> = {}) {
+  return {
+    type,
+    data: {
+      subscription_id: 'sub_1',
+      product_id: pid(subscriptionKey('advanced', 'monthly')),
+      status: 'active',
+      next_billing_date: future(),
+      cancel_at_next_billing_date: false,
+      customer: { customer_id: 'cus_1', email: 'a@b.c', name: 'A' },
+      metadata: { user_id: 'u1', kind: 'subscription', key: subscriptionKey('advanced', 'monthly') },
+      ...over,
+    },
+  };
+}
+
+function packPayment(over: Record<string, unknown> = {}) {
+  return {
+    type: 'payment.succeeded',
+    data: {
+      payment_id: 'pay_1',
+      subscription_ids: [],
+      total_amount: 1800,
+      currency: 'ILS',
+      customer: { customer_id: 'cus_1', email: 'a@b.c', name: 'A' },
+      metadata: { user_id: 'u1', kind: 'pack', key: packKey('analysis', 6) },
+      product_cart: [{ product_id: pid(packKey('analysis', 6)), quantity: 1 }],
+      ...over,
+    },
+  };
+}
+
+// ── Standard Webhooks signing (same scheme the SDK verifies) ─────────────────
+const SECRET = 'whsec_' + Buffer.from('test-signing-secret-0123456789abcdef').toString('base64');
+function sign(id: string, ts: number, body: string, secret = SECRET): string {
+  const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64');
+  return 'v1,' + crypto.createHmac('sha256', key).update(`${id}.${ts}.${body}`).digest('base64');
+}
+function signedRequest(event: object, id = 'msg_1', ts = Math.floor(Date.now() / 1000), secret = SECRET) {
+  const rawBody = JSON.stringify(event);
+  return {
+    rawBody,
+    headers: { 'webhook-id': id, 'webhook-timestamp': String(ts), 'webhook-signature': sign(id, ts, rawBody, secret) },
+  };
+}
+
+// ── mocked SDK (subscriptions only) ──────────────────────────────────────────
+function mockClient(initial: { product_id: string; next_billing_date: string }, opts: { refuseSchedule?: boolean } = {}) {
+  const calls: Array<{ method: string; args: any[] }> = [];
+  const state: any = { ...initial, status: 'active', scheduled_change: null };
+  const subscriptions = {
+    async changePlan(id: string, body: any) {
+      calls.push({ method: 'changePlan', args: [id, body] });
+      if (body.effective_at === 'next_billing_date') {
+        if (opts.refuseSchedule) {
+          throw DodoPayments.APIError.generate(422, { message: 'scheduling not supported' }, 'scheduling not supported', new Headers());
+        }
+        state.scheduled_change = { id: 'sc_1', product_id: body.product_id, effective_at: state.next_billing_date, addons: [], created_at: '' };
+      } else {
+        state.product_id = body.product_id;
+      }
+      return {};
+    },
+    async retrieve(id: string) { calls.push({ method: 'retrieve', args: [id] }); return { ...state }; },
+    async cancelChangePlan(id: string) { calls.push({ method: 'cancelChangePlan', args: [id] }); state.scheduled_change = null; },
+  };
+  return { client: { subscriptions } as any, calls, state };
+}
+
+function liveSub(over: Partial<DodoSubRow> = {}): DodoSubRow {
+  return {
+    user_id: 'u1', purchase_token: 'sub_1', platform: 'dodo', product_id: 'advanced', base_plan_id: 'monthly',
+    status: 'active', expires_at: future(), cancel_at_period_end: false, dodo_customer_id: 'cus_1',
+    dodo_subscription_id: 'sub_1', dodo_product_id: pid(subscriptionKey('advanced', 'monthly')),
+    pending_tier: null, pending_interval: null, pending_effective_at: null, pending_in_provider: false,
+    ...over,
+  };
+}
+
+// ═════════════════════════════════════════════════════════════════════════════
+(async () => {
+
+await section('1. Product-name normalisation', () => {
+  const target = normalizeProductName('Grower – Monthly');
+  eq(normalizeProductName('grower - monthly'), target, 'hyphen + lower case');
+  eq(normalizeProductName('GROWER —  Monthly'), target, 'em dash + double space');
+  eq(normalizeProductName('  Grower‐Monthly '), target, 'unicode hyphen, no spaces, padding');
+  eq(normalizeProductName('Grower − Monthly'), target, 'minus sign');
+  assert(normalizeProductName('Grower – Yearly') !== target, 'different interval does not match');
+  eq(normalizeProductName('Analysis   And Full Report – 12 Pack'), 'analysis and full report-12 pack', 'inner whitespace collapsed');
+});
+
+await section('2. Catalog mapping', () => {
+  eq(WEB_PRODUCTS.length, 12, '12 web products defined');
+  assert(isCatalogComplete(CATALOG), 'all 12 found with the dashboard names');
+  eq(CATALOG.missing, [], 'nothing missing');
+  eq(LOOKUP.keyForProductId('pdt_other'), undefined, 'unrelated product ignored');
+
+  // Names typed differently in Dodo still map.
+  const sloppy = WEB_PRODUCTS.map((p, i) => ({ product_id: `x_${i}`, name: p.dodoName.replace('–', '-').toUpperCase() }));
+  const c2 = buildCatalog(sloppy);
+  assert(isCatalogComplete(c2), 'hyphen + upper-case names still map');
+  eq(lookup(c2).productIdForKey(subscriptionKey('professional', 'yearly')),
+     `x_${WEB_PRODUCTS.findIndex(p => p.key === 'sub:professional:yearly')}`, 'Professional – Yearly id');
+
+  // Missing products are listed by name.
+  const partial = dodoListing().filter(p => p.name !== 'Tracker Report – 6 Pack' && p.name !== 'Gardener – Yearly');
+  const c3 = buildCatalog(partial);
+  assert(!isCatalogComplete(c3), 'incomplete when products are missing');
+  eq(c3.missing.sort(), ['Gardener – Yearly', 'Tracker Report – 6 Pack'], 'missing names reported');
+  eq(lookup(c3).productIdForKey(packKey('analysis', 3)), pid(packKey('analysis', 3)), 'present products still map');
+});
+
+await section('3. Shared entitlement map', () => {
+  eq(PLAY_PRODUCT_TO_TIER, PLAY_SUBSCRIPTION_SKUS, 'Play SKUs come from @gina-haya/shared');
+  eq(PRODUCTS.tracker_pack_12.quantity, 12, 'tracker 12-pack = 12 credits');
+  eq(PRODUCTS.analysis_pack_3.type, 'analysis', 'analysis 3-pack type');
+  const grower = WEB_PRODUCTS.find(p => p.dodoName === 'Grower – Monthly')!;
+  eq(grower.entitlement, { kind: 'subscription', tier: 'gardener_pro', interval: 'monthly' }, 'Grower = gardener_pro');
+  eq(WEB_PRODUCTS.find(p => p.dodoName === 'Gardener – Yearly')!.entitlement, { kind: 'subscription', tier: 'advanced', interval: 'yearly' }, 'Gardener = advanced');
+});
+
+await section('4. Webhook signature (SDK Standard Webhooks)', async () => {
+  const store = newStore();
+  const d = { ...deps(store), secret: SECRET, verify: verifyDodoWebhook };
+  const ok = await handleDodoWebhook(signedRequest(packPayment(), 'msg_ok'), d);
+  eq(ok.status, 200, 'valid signature accepted');
+
+  const bad = signedRequest(packPayment(), 'msg_bad');
+  bad.headers['webhook-signature'] = sign('msg_bad', Number(bad.headers['webhook-timestamp']), bad.rawBody, 'whsec_' + Buffer.from('wrong-secret').toString('base64'));
+  eq((await handleDodoWebhook(bad, d)).status, 401, 'wrong secret → 401');
+
+  const tampered = signedRequest(packPayment(), 'msg_t');
+  tampered.rawBody = tampered.rawBody.replace('pay_1', 'pay_X');
+  eq((await handleDodoWebhook(tampered, d)).status, 401, 'tampered body → 401');
+
+  const old = signedRequest(packPayment({ payment_id: 'pay_old' }), 'msg_old', Math.floor(Date.now() / 1000) - 6 * 60);
+  eq((await handleDodoWebhook(old, d)).status, 401, 'timestamp 6 min old → 401');
+
+  const missing = signedRequest(packPayment(), 'msg_m');
+  delete (missing.headers as any)['webhook-signature'];
+  eq((await handleDodoWebhook(missing, d)).status, 401, 'missing signature → 401');
+
+  eq((await handleDodoWebhook(signedRequest(packPayment(), 'msg_ns'), { ...d, secret: null })).status, 503, 'no secret configured → 503');
+  eq(store.webhooks.size, 1, 'rejected deliveries never claimed');
+});
+
+await section('5. Idempotency', async () => {
+  const store = newStore();
+  const d = { ...deps(store), secret: SECRET, verify: verifyDodoWebhook };
+  const req = signedRequest(packPayment(), 'msg_dup');
+  const r1 = await handleDodoWebhook(req, d);
+  const r2 = await handleDodoWebhook(req, d);
+  eq([r1.status, r2.status], [200, 200], 'both deliveries acknowledged');
+  eq(r2.body.duplicate, true, 'second marked duplicate');
+  eq(store.credit('u1', 'analysis').total, 6, 'credits granted exactly once');
+  assert(store.webhooks.get('msg_dup')!.processed, 'webhook marked processed');
+
+  // Same payment under a different webhook-id: still one grant.
+  await handleDodoWebhook(signedRequest(packPayment(), 'msg_dup2'), d);
+  eq(store.credit('u1', 'analysis').total, 6, 'same payment id never granted twice');
+
+  // A failing handler releases its claim so Dodo's retry is processed.
+  const failing = newStore();
+  failing.grantPackCredits = async () => { throw new Error('db down'); };
+  const df = { ...deps(failing), secret: SECRET, verify: verifyDodoWebhook };
+  const rf = await handleDodoWebhook(signedRequest(packPayment(), 'msg_fail'), df);
+  eq(rf.status, 500, 'processing error → 500 (Dodo retries)');
+  assert(!failing.webhooks.has('msg_fail'), 'claim released after failure');
+});
+
+await section('6. payment.succeeded / payment.failed', async () => {
+  const store = newStore();
+  eq(await processDodoEvent(packPayment(), deps(store)), 'pack_granted', 'pack granted');
+  eq(store.credit('u1', 'analysis').total, 6, '6 analysis credits');
+  eq(store.purchases.get('pay_1')!.product_id, 'analysis_pack_6', 'purchase recorded');
+  eq(store.users.get('u1')!.dodoCustomer, 'cus_1', 'customer id remembered');
+
+  const viaCart = packPayment({ payment_id: 'pay_2', metadata: {}, product_cart: [{ product_id: pid(packKey('tracker', 3)), quantity: 1 }], customer: { customer_id: 'cus_2' } });
+  eq(await processDodoEvent(viaCart, deps(store)), 'pack_granted', 'pack from product_cart + customer fallback');
+  eq(store.credit('u2', 'tracker').total, 3, 'u2 got 3 tracker credits');
+
+  eq(await processDodoEvent(packPayment({ payment_id: 'pay_3', subscription_ids: ['sub_1'] }), deps(store)), 'payment_ignored', 'subscription payment ignored');
+  eq(await processDodoEvent({ type: 'payment.failed', data: { payment_id: 'pay_f', subscription_ids: [] } }, deps(store)), 'payment_failed_logged', 'payment.failed logged');
+  eq(await processDodoEvent({ type: 'dispute.opened', data: {} }, deps(store)), 'ignored', 'unknown event ignored');
+  eq(await processDodoEvent(packPayment({ payment_id: 'pay_4', metadata: { user_id: 'nobody' }, customer: { customer_id: 'cus_none' } }), deps(store)), 'user_unresolved', 'unresolvable user');
+});
+
+await section('7. subscription.active / renewed / plan_changed', async () => {
+  const store = newStore();
+  eq(await processDodoEvent(subEvent('subscription.active'), deps(store)), 'tier_granted', 'active grants');
+  eq(store.users.get('u1')!.tier, 'advanced', 'tier = advanced (Gardener)');
+  const row = store.subs.get('sub_1')!;
+  eq([row.platform, row.product_id, row.base_plan_id, row.status, row.dodo_customer_id], ['dodo', 'advanced', 'monthly', 'active', 'cus_1'], 'row stored');
+
+  const nextEnd = future(50);
+  await processDodoEvent(subEvent('subscription.renewed', { next_billing_date: nextEnd }), deps(store));
+  eq(store.subs.get('sub_1')!.expires_at, nextEnd, 'renewal moves period end');
+
+  await processDodoEvent(subEvent('subscription.plan_changed', { product_id: pid(subscriptionKey('professional', 'yearly')) }), deps(store));
+  eq(store.users.get('u1')!.tier, 'professional', 'plan_changed applies the new product (not frozen metadata)');
+  eq(store.subs.get('sub_1')!.base_plan_id, 'yearly', 'interval follows product');
+
+  eq(await processDodoEvent(subEvent('subscription.active', { product_id: 'pdt_unknown' }), deps(store)), 'unknown_product', 'unknown product not granted');
+
+  const owner = newStore();
+  owner.users.get('u1')!.tier = 'owner';
+  await processDodoEvent(subEvent('subscription.active'), deps(owner));
+  eq(owner.users.get('u1')!.tier, 'owner', 'owner tier never changed');
+});
+
+await section('8. on_hold / failed / cancelled / expired', async () => {
+  const store = newStore();
+  await processDodoEvent(subEvent('subscription.active'), deps(store));
+
+  eq(await processDodoEvent(subEvent('subscription.on_hold', { status: 'on_hold' }), deps(store)), 'tier_kept', 'on_hold keeps access in period');
+  eq([store.users.get('u1')!.tier, store.subs.get('sub_1')!.status], ['advanced', 'on_hold'], 'status flagged, tier kept');
+
+  eq(await processDodoEvent(subEvent('subscription.failed', { status: 'failed' }), deps(store)), 'tier_kept', 'failed keeps access in period');
+
+  eq(await processDodoEvent(subEvent('subscription.on_hold', { status: 'on_hold', next_billing_date: past() }), deps(store)), 'tier_dropped', 'on_hold after period end drops');
+  eq(store.users.get('u1')!.tier, 'free', '→ free');
+
+  const c = newStore();
+  await processDodoEvent(subEvent('subscription.active'), deps(c));
+  eq(await processDodoEvent(subEvent('subscription.cancelled', { status: 'cancelled' }), deps(c)), 'tier_kept', 'cancelled keeps access until period end');
+  eq(c.users.get('u1')!.tier, 'advanced', 'still advanced');
+  eq(await processDodoEvent(subEvent('subscription.cancelled', { status: 'cancelled', next_billing_date: past() }), deps(c)), 'tier_dropped', 'cancelled past period end drops');
+  eq(c.users.get('u1')!.tier, 'free', '→ free');
+
+  const e = newStore();
+  await processDodoEvent(subEvent('subscription.active'), deps(e));
+  eq(await processDodoEvent(subEvent('subscription.expired', { status: 'expired' }), deps(e)), 'tier_dropped', 'expired drops');
+  eq(e.users.get('u1')!.tier, 'free', '→ free');
+
+  const upd = newStore();
+  await processDodoEvent(subEvent('subscription.active'), deps(upd));
+  await processDodoEvent(subEvent('subscription.updated', { cancel_at_next_billing_date: true }), deps(upd));
+  eq(upd.subs.get('sub_1')!.cancel_at_period_end, true, 'subscription.updated syncs cancel_at_period_end');
+});
+
+await section('9. refund.succeeded', async () => {
+  const store = newStore();
+  await processDodoEvent(packPayment(), deps(store));
+  eq(await processDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'r1', payment_id: 'pay_1', is_partial: false } }, deps(store)), 'refund_credits_removed', 'pack refund');
+  eq(store.credit('u1', 'analysis').total, 0, 'unused credits removed');
+  eq(store.purchases.get('pay_1')!.status, 'refunded', 'purchase marked refunded');
+  eq(await processDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'r1b', payment_id: 'pay_1', is_partial: false } }, deps(store)), 'refund_duplicate', 'second refund event no effect');
+
+  const used = newStore();
+  const alerts: string[] = [];
+  await processDodoEvent(packPayment(), deps(used));
+  used.credits.get('u1:analysis')!.used = 4;
+  await processDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'r2', payment_id: 'pay_1', is_partial: false } }, deps(used, { alert: async s => { alerts.push(s); } }));
+  eq(used.credit('u1', 'analysis'), { total: 4, used: 4 }, 'only the 2 unused credits removed');
+  eq(alerts, ['dodo_refund_partial_revoke'], 'operator alerted about used credits');
+
+  const subAlerts: string[] = [];
+  eq(await processDodoEvent({ type: 'refund.succeeded', data: { refund_id: 'r3', payment_id: 'pay_sub' } }, deps(store, { alert: async s => { subAlerts.push(s); } })), 'refund_manual_review', 'subscription refund → manual review');
+  eq(subAlerts, ['dodo_refund_review'], 'alert sent');
+});
+
+await section('10. Plan change: upgrade vs downgrade', async () => {
+  eq(classifyPlanChange('advanced', 'monthly', 'professional', 'monthly'), 'upgrade', 'higher tier = upgrade');
+  eq(classifyPlanChange('advanced', 'monthly', 'advanced', 'yearly'), 'upgrade', 'monthly→yearly = upgrade');
+  eq(classifyPlanChange('advanced', 'yearly', 'gardener_pro', 'yearly'), 'downgrade', 'lower tier = downgrade');
+  eq(classifyPlanChange('advanced', 'yearly', 'advanced', 'monthly'), 'downgrade', 'yearly→monthly = downgrade');
+  eq(classifyPlanChange('advanced', 'monthly', 'advanced', 'monthly'), 'same', 'same plan');
+
+  // Upgrade: immediate, prorated now.
+  const store = newStore();
+  store.users.get('u1')!.tier = 'advanced';
+  const up = mockClient({ product_id: pid(subscriptionKey('advanced', 'monthly')), next_billing_date: future() });
+  const r = await changeDodoPlan({ client: up.client, store, catalog: LOOKUP }, 'u1', liveSub(), 'professional', 'monthly');
+  eq([r.status, r.body.effective], [200, 'now'], 'upgrade effective now');
+  const call = up.calls.find(c => c.method === 'changePlan')!.args[1];
+  eq([call.proration_billing_mode, call.effective_at, call.product_id], ['prorated_immediately', 'immediately', pid(subscriptionKey('professional', 'monthly'))], 'Dodo called with prorated_immediately');
+  eq(store.users.get('u1')!.tier, 'professional', 'tier upgraded');
+
+  // Downgrade: scheduled in Dodo for period end; access unchanged.
+  const ds = newStore();
+  ds.users.get('u1')!.tier = 'advanced';
+  await ds.upsertDodoSubscription(liveSub());
+  const down = mockClient({ product_id: pid(subscriptionKey('advanced', 'monthly')), next_billing_date: liveSub().expires_at! });
+  const rd = await changeDodoPlan({ client: down.client, store: ds, catalog: LOOKUP }, 'u1', liveSub(), 'gardener_pro', 'monthly');
+  eq([rd.status, rd.body.effective], [200, 'period_end'], 'downgrade at period end');
+  const dcall = down.calls.find(c => c.method === 'changePlan')!.args[1];
+  eq([dcall.effective_at, dcall.proration_billing_mode], ['next_billing_date', 'full_immediately'], 'scheduled for next_billing_date');
+  eq(ds.users.get('u1')!.tier, 'advanced', 'access kept until period end');
+  eq([ds.subs.get('sub_1')!.pending_tier, ds.subs.get('sub_1')!.pending_in_provider], ['gardener_pro', true], 'pending stored (scheduled in Dodo)');
+
+  // When Dodo applies it at renewal, the webhook shows the new product → tier switches, pending clears.
+  await processDodoEvent(subEvent('subscription.renewed', { product_id: pid(subscriptionKey('gardener_pro', 'monthly')), next_billing_date: future(30) }), deps(ds));
+  eq(ds.users.get('u1')!.tier, 'gardener_pro', 'downgrade applied on renewal');
+  eq(ds.subs.get('sub_1')!.pending_tier, null, 'pending cleared');
+
+  // Dodo refuses to schedule → local pending, applied on the renewal webhook.
+  const ls = newStore();
+  ls.users.get('u1')!.tier = 'advanced';
+  await ls.upsertDodoSubscription(liveSub());
+  const refuse = mockClient({ product_id: pid(subscriptionKey('advanced', 'monthly')), next_billing_date: liveSub().expires_at! }, { refuseSchedule: true });
+  const rl = await changeDodoPlan({ client: refuse.client, store: ls, catalog: LOOKUP }, 'u1', liveSub(), 'gardener_pro', 'monthly');
+  eq(rl.body.effective, 'period_end', 'still period_end');
+  eq(ls.subs.get('sub_1')!.pending_in_provider, false, 'stored as local pending');
+  ls.subs.get('sub_1')!.pending_effective_at = past(0.01);
+  const applied: string[] = [];
+  await processDodoEvent(subEvent('subscription.renewed', { next_billing_date: future(30) }),
+    deps(ls, { applyLocalPending: async (_s, p) => { applied.push(p); } }));
+  eq(applied, [pid(subscriptionKey('gardener_pro', 'monthly'))], 'local pending applied via Dodo change-plan at renewal');
+  eq(ls.users.get('u1')!.tier, 'gardener_pro', 'tier switched at renewal');
+  eq(ls.subs.get('sub_1')!.pending_tier, null, 'pending cleared');
+
+  // Same plan with a scheduled downgrade = cancel the downgrade.
+  const cs = newStore();
+  await cs.upsertDodoSubscription(liveSub({ pending_tier: 'gardener_pro', pending_interval: 'monthly', pending_effective_at: future(), pending_in_provider: true }));
+  const cancel = mockClient({ product_id: pid(subscriptionKey('advanced', 'monthly')), next_billing_date: future() });
+  const rc = await changeDodoPlan({ client: cancel.client, store: cs, catalog: LOOKUP }, 'u1', cs.subs.get('sub_1')!, 'advanced', 'monthly');
+  eq(rc.status, 200, 'same plan with pending → 200');
+  assert(cancel.calls.some(c => c.method === 'cancelChangePlan'), 'Dodo scheduled change cancelled');
+  eq(cs.subs.get('sub_1')!.pending_tier, null, 'pending cleared');
+
+  eq((await changeDodoPlan({ client: cancel.client, store: cs, catalog: LOOKUP }, 'u1', liveSub(), 'advanced', 'monthly')).status, 400, 'same plan, nothing pending → 400');
+
+  eq(isPendingDue(new Date(Date.now() + PENDING_DUE_TOLERANCE_MS / 2).toISOString()), true, 'pending due within tolerance');
+});
+
+await section('11. Play / Dodo isolation', async () => {
+  // Pure rules
+  eq(higherTier('gardener_pro', 'professional'), 'professional', 'higherTier');
+  eq(tierOnGrant('free', 'gardener_pro', 'professional'), 'professional', 'Dodo grant never lowers a higher Play tier');
+  eq(tierOnLoss('advanced', 'gardener_pro'), 'gardener_pro', 'Dodo loss falls back to the Play tier');
+  eq(tierOnLoss('advanced', null), 'free', 'no other provider → free');
+  eq(tierOnLoss('owner', null), 'owner', 'owner never downgraded');
+  assert(dodoGrantsAccess({ status: 'cancelled', expires_at: future() }), 'cancelled Dodo row grants until period end');
+  assert(!dodoGrantsAccess({ status: 'expired', expires_at: future() }), 'expired Dodo row grants nothing');
+
+  // Dodo expiry with an active Play subscription → Play tier, not free.
+  const store = newStore();
+  store.playTier.set('u1', 'gardener_pro');
+  await processDodoEvent(subEvent('subscription.active'), deps(store));
+  eq(store.users.get('u1')!.tier, 'advanced', 'higher Dodo tier granted');
+  await processDodoEvent(subEvent('subscription.expired', { status: 'expired' }), deps(store));
+  eq(store.users.get('u1')!.tier, 'gardener_pro', 'Dodo expiry keeps the Play tier');
+
+  // Dodo expiry never touches a tier that did not come from Dodo.
+  const s2 = newStore();
+  await processDodoEvent(subEvent('subscription.active', { product_id: pid(subscriptionKey('gardener_pro', 'monthly')) }), deps(s2));
+  s2.users.get('u1')!.tier = 'professional'; // e.g. granted by Play afterwards
+  s2.playTier.set('u1', 'professional');
+  await processDodoEvent(subEvent('subscription.expired', { status: 'expired', product_id: pid(subscriptionKey('gardener_pro', 'monthly')) }), deps(s2));
+  eq(s2.users.get('u1')!.tier, 'professional', 'Play-granted tier untouched by Dodo expiry');
+
+  // Play reconcile only ever selects / updates google_play rows.
+  const { db } = await import('../db/client');
+  const { reconcilePlaySubs } = await import('../services/reconcilePlaySubs');
+  const filters: Array<[string, unknown]> = [];
+  const original = db.from.bind(db);
+  (db as any).from = (table: string) => {
+    const q: any = {
+      select: () => q,
+      eq: (col: string, val: unknown) => { filters.push([col, val]); return q; },
+      or: () => q,
+      then: (resolve: any) => resolve({ data: [], error: null }),
+    };
+    assert(table === 'user_subscriptions', `reconcile reads ${table}`);
+    return q;
+  };
+  try {
+    const result = await reconcilePlaySubs({ apply: true, staleOnly: true });
+    eq(result.changed, 0, 'no rows → nothing changed');
+  } finally {
+    (db as any).from = original;
+  }
+  assert(filters.some(([c, v]) => c === 'platform' && v === 'google_play'), 'reconcile query filtered to platform = google_play');
+  assert(!filters.some(([c, v]) => c === 'platform' && v === 'dodo'), 'reconcile never selects dodo rows');
+});
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed > 0 ? 1 : 0);
+})();

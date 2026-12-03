@@ -23,6 +23,8 @@ import {
   PLAY_PRODUCT_TO_TIER,
 } from '../config/playProducts';
 import { acknowledgeIfNeeded } from './playAck';
+import { supabaseBillingStore } from './dodo/store';
+import { PLAY_PLATFORM, tierOnGrant } from './dodo/access';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -102,7 +104,9 @@ export async function reconcilePlaySubs(opts: {
   let query = db
     .from('user_subscriptions')
     .select('id, user_id, purchase_token, product_id, status, expires_at, raw_notification')
-    .eq('platform', 'google_play');
+    // Isolation: Play reconcile reads and writes ONLY google_play rows. Dodo rows
+    // (platform 'dodo') are never selected, so they can never be changed here.
+    .eq('platform', PLAY_PLATFORM);
 
   if (opts.token) {
     query = query.eq('purchase_token', opts.token);
@@ -279,7 +283,8 @@ export async function reconcilePlaySubs(opts: {
           raw_notification: freshSub,
           updated_at:       new Date().toISOString(),
         })
-        .eq('id', r.row.id);
+        .eq('id', r.row.id)
+        .eq('platform', PLAY_PLATFORM);
 
       if (updateError) {
         needsReview.push({ ...r, needsReview: `DB update failed: ${updateError.message}` });
@@ -294,8 +299,14 @@ export async function reconcilePlaySubs(opts: {
       const freshState = freshSub.subscriptionState as string | undefined;
       const tier = r.row.product_id ? PLAY_PRODUCT_TO_TIER[r.row.product_id] : undefined;
       if (r.row.status === 'pending' && isActiveState(freshState) && tier && r.row.product_id) {
+        // Never lower a tier granted by a live website (Dodo) subscription.
+        const [{ data: curRow }, liveDodo] = await Promise.all([
+          db.from('users').select('subscription_tier').eq('id', r.row.user_id!).maybeSingle(),
+          supabaseBillingStore.getLiveDodoSubscription(r.row.user_id!),
+        ]);
+        const grantTier = tierOnGrant(curRow?.subscription_tier, tier, liveDodo?.product_id ?? null);
         const { data: tierRows, error: tierErr } = await db.from('users')
-          .update({ subscription_tier: tier, updated_at: new Date().toISOString() })
+          .update({ subscription_tier: grantTier, updated_at: new Date().toISOString() })
           .eq('id', r.row.user_id!)
           .select('id');
         if (tierErr || !tierRows || tierRows.length === 0) {

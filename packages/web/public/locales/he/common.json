@@ -48,5 +48,45 @@
     "ctaSmall": "השיגו באפליקציה",
     "ctaStore": "Google Play",
     "ariaLabel": "השיגו באפליקציית גינה חיה ב-Google Play (נפתח בלשונית חדשה)"
+  },
+  "webCheckout": {
+    "providerNote": "התשלום מעובד באופן מאובטח על ידי Dodo Payments, המשווק שלנו וה-Merchant of Record.",
+    "orInApp": "או השיגו באפליקציה",
+    "subscribe": "הרשמה למנוי",
+    "buy": "לרכישה",
+    "redirecting": "פותחים תשלום מאובטח…",
+    "errors": {
+      "hasPlaySubscription": "יש לך כבר מנוי דרך Google Play. ניהול ושינוי המנוי נעשים ב-Google Play.",
+      "unavailable": "התשלום באתר אינו זמין כרגע. נסו שוב מאוחר יותר, או רכשו באפליקציה.",
+      "generic": "משהו השתבש. נסו שוב."
+    },
+    "success": {
+      "polling": "מאשרים את התשלום…",
+      "confirmed": "התשלום אושר — תוכנית {{name}} פעילה. תודה!",
+      "pending": "התשלום התקבל, התוכנית שלך תתעדכן בעוד דקה.",
+      "packConfirmed": "התשלום אושר — הקרדיטים נוספו לחשבון. תודה!",
+      "packPending": "התשלום התקבל, הקרדיטים יופיעו בעוד דקה.",
+      "upgradeSettling": "השדרוג שלך מאושר כעת ויחול בעוד דקה."
+    },
+    "billing": {
+      "billedThrough": "חיוב דרך",
+      "providerWebsite": "האתר",
+      "providerPlay": "Google Play",
+      "interval_monthly": "חודשי",
+      "interval_yearly": "שנתי",
+      "renewsOn": "מתחדש ב-{{date}}",
+      "endsOn": "מסתיים ב-{{date}} — הגישה המלאה נשמרת עד אז",
+      "changePlanTitle": "שינוי תוכנית",
+      "changePlanDesc": "שדרוג חל מיד ומשלמים רק את ההפרש היחסי. מעבר לתוכנית זולה יותר מתחיל בסוף תקופת התשלום הנוכחית.",
+      "upgrade": "שדרוג",
+      "downgrade": "מעבר לתוכנית זולה יותר",
+      "managePaymentTitle": "פרטי תשלום וחשבוניות",
+      "managePaymentDesc": "עדכון אמצעי התשלום והורדת חשבוניות.",
+      "managePayment": "ניהול פרטי התשלום",
+      "portalError": "לא הצלחנו לפתוח את פורטל התשלום. נסו שוב.",
+      "playManagedTitle": "מנוהל ב-Google Play",
+      "playManagedDesc": "התוכנית נרכשה באפליקציית גינה חיה ולכן מנוהלת ב-Google Play. לשינוי או לביטול, פתחו את המינויים שלכם ב-Google Play.",
+      "playManagedLink": "למינויים ב-Google Play"
+    }
   }
 }

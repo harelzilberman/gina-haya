@@ -2,7 +2,10 @@ import { Router, type IRouter } from 'express';
 import { db } from '../db/client';
 import { verifyToken } from '../middleware/auth';
 import { PRODUCTS, type ProductId } from '../config/products';
+import { webProductForPackId } from '@gina-haya/shared';
 import { isWebCheckoutEnabled, sendWebCheckoutDisabled } from '../config/webCheckout';
+import { dodoReady, sendPaymentsUnavailable, createDodoCheckout, webBaseUrl } from '../services/dodo/checkout';
+import { supabaseBillingStore } from '../services/dodo/store';
 
 export const shopRouter: IRouter = Router();
 
@@ -29,7 +32,7 @@ async function fetchCredits(userId: string) {
 }
 
 // Grants credits to a user for a given product and quantity multiplier.
-// Exported so the Lemon Squeezy webhook handler can call it directly.
+// Exported so the Dodo webhook (services/dodo/store.ts) can call it directly.
 export async function grantCredits(userId: string, productId: ProductId, quantity: number): Promise<void> {
   const product = PRODUCTS[productId];
   if (!product) throw new Error(`Unknown productId: ${productId}`);
@@ -87,84 +90,40 @@ shopRouter.get('/credits', async (req: any, res) => {
 });
 
 // ── POST /api/shop/checkout ────────────────────────────────────────────────────
-// Creates a Lemon Squeezy checkout for a single credit pack.
-// LS does not support multi-item carts; callers must invoke once per product.
+// Creates a Dodo checkout for ONE credit pack → { checkoutUrl }.
+// Credits are granted by the payment.succeeded webhook, never here.
 shopRouter.post('/checkout', async (req: any, res) => {
   if (!isWebCheckoutEnabled()) {
     sendWebCheckoutDisabled(res);
     return;
   }
   try {
-    const apiKey   = process.env.LEMONSQUEEZY_API_KEY;
-    const storeId  = process.env.LEMONSQUEEZY_STORE_ID;
-    if (!apiKey || !storeId) {
-      res.status(503).json({ error: 'payments not configured' });
-      return;
-    }
-
     const { productId } = req.body as { productId?: string };
-    if (!productId || !PRODUCTS[productId as ProductId]) {
+    const product = webProductForPackId(productId);
+    if (!product || !PRODUCTS[productId as ProductId]) {
       res.status(400).json({ error: 'Invalid productId' });
       return;
     }
 
-    const variantEnvKey = `LEMONSQUEEZY_VARIANT_${productId.toUpperCase()}`;
-    const variantId = process.env[variantEnvKey];
-    if (!variantId) {
-      res.status(503).json({ error: 'payments not configured for this product' });
+    const ready = await dodoReady();
+    if (!ready) {
+      sendPaymentsUnavailable(res);
       return;
     }
 
-    const origin = req.headers.origin ?? 'https://gina-haya.com';
-
-    const lsRes = await fetch('https://api.lemonsqueezy.com/v1/checkouts', {
-      method:  'POST',
-      headers: {
-        'Accept':        'application/vnd.api+json',
-        'Content-Type':  'application/vnd.api+json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        data: {
-          type: 'checkouts',
-          relationships: {
-            store:   { data: { type: 'stores',   id: storeId } },
-            variant: { data: { type: 'variants',  id: variantId } },
-          },
-          attributes: {
-            checkout_data: {
-              email:  req.user.email,
-              custom: {
-                user_id:    req.user.id,
-                kind:       'credits',
-                product_id: productId,
-              },
-            },
-            product_options: {
-              redirect_url: `${origin}/shop?status=success`,
-            },
-          },
-        },
-      }),
+    const userId: string = req.user.id;
+    const checkoutUrl = await createDodoCheckout(ready.client, {
+      productId:  ready.catalog.productIdForKey(product.key)!,
+      userId,
+      email:      req.user.email,
+      customerId: await supabaseBillingStore.getUserDodoCustomer(userId),
+      kind:       'pack',
+      key:        product.key,
+      returnUrl:  `${webBaseUrl()}/shop?status=success`,
     });
-
-    const body = await lsRes.json() as any;
-    if (!lsRes.ok) {
-      console.error('[POST /api/shop/checkout] LS error:', lsRes.status, JSON.stringify(body));
-      res.status(502).json({ error: 'Checkout creation failed' });
-      return;
-    }
-
-    const checkoutUrl: string | undefined = body?.data?.attributes?.url;
-    if (!checkoutUrl) {
-      console.error('[POST /api/shop/checkout] No checkout URL in LS response:', body);
-      res.status(502).json({ error: 'Checkout creation failed' });
-      return;
-    }
-
     res.json({ checkoutUrl });
   } catch (err: any) {
-    console.error('[POST /api/shop/checkout]', err);
-    res.status(500).json({ error: err.message });
+    console.error('[POST /api/shop/checkout]', err?.message ?? err);
+    res.status(502).json({ error: 'checkout_failed' });
   }
 });

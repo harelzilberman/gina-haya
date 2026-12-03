@@ -8,6 +8,14 @@ import { api } from '../api/client';
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
 import { GooglePlayButton } from '../components/ui/GooglePlayButton';
+import { AppAltLink } from '../components/ui/WebCheckoutExtras';
+import { useUpgradeModalStore } from '../stores/upgradeModalStore';
+import {
+  pollBillingStatus,
+  readPendingCheckout,
+  clearPendingCheckout,
+  type BillingStatus,
+} from '../utils/webCheckout';
 
 const EARTH  = '#050d0a';
 const GOLD   = '#00e5c3';
@@ -47,6 +55,8 @@ const cardStyle = (highlight?: boolean): React.CSSProperties => ({
 
 export function BillingPage() {
   const { t, i18n } = useTranslation('billing');
+  const { t: tc } = useTranslation('common');
+  const openUpgradeModal = useUpgradeModalStore(s => s.open);
   const isHe = i18n.language === 'he';
   const [searchParams] = useSearchParams();
   const status = searchParams.get('status');
@@ -62,11 +72,15 @@ export function BillingPage() {
   const [pendingTier,       setPendingTier]       = useState<string | null>(null);
   const [pendingAt,         setPendingAt]         = useState<string | null>(null);
 
+  // Website checkout state (only used while WEB_CHECKOUT_ENABLED is on)
+  const [billing,      setBilling]      = useState<BillingStatus | null>(null);
+  const [portalBusy,   setPortalBusy]   = useState(false);
+  const [portalError,  setPortalError]  = useState<string | null>(null);
+
   // Polling state for post-payment tier refresh
   const [polling,      setPolling]      = useState(status === 'success');
   const [pollTimedOut, setPollTimedOut] = useState(false);
-  const pollRef   = useRef<ReturnType<typeof setInterval> | null>(null);
-  const pollCount = useRef(0);
+  const pollCancelled = useRef(false);
 
   // Scroll to cancellation section when navigated here via #cancel-subscription
   useEffect(() => {
@@ -96,45 +110,61 @@ export function BillingPage() {
       return;
     }
 
-    // Poll loadProfile() every 2 s, up to 6 tries, until tier is non-free
-    pollRef.current = setInterval(async () => {
-      pollCount.current += 1;
+    // Back from the Dodo checkout: poll /api/billing/status (every 2 s, up to ~20 s)
+    // until the webhook has granted the plan that was bought.
+    if (!session?.access_token) return;
+    const pending = readPendingCheckout();
+    const target = pending?.kind === 'subscription' ? pending.target : null;
+    pollCancelled.current = false;
+    pollBillingStatus(
+      session.access_token,
+      s => (target ? s.tier === target : s.tier !== 'free'),
+      () => pollCancelled.current,
+    ).then(async confirmed => {
+      if (pollCancelled.current) return;
       await loadProfile();
+      if (confirmed) setBilling(confirmed);
+      clearPendingCheckout();
+      setPolling(false);
+      setPollTimedOut(!confirmed);
+      clearParam();
+    });
 
-      const currentTier = useAuthStore.getState().profile?.subscription_tier ?? 'free';
-      if (currentTier !== 'free') {
-        clearInterval(pollRef.current!);
-        setPolling(false);
-        clearParam();
-        return;
-      }
-
-      if (pollCount.current >= 6) {
-        clearInterval(pollRef.current!);
-        setPolling(false);
-        setPollTimedOut(true);
-        clearParam();
-      }
-    }, 2000);
-
-    return () => { if (pollRef.current) clearInterval(pollRef.current); };
+    return () => { pollCancelled.current = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [session?.access_token]);
 
-  // Fetch billing status to get the Lemon Squeezy customer portal URL
+  // Billing status: pending downgrade, and (website checkout on) provider,
+  // renewal / end date and payment-portal availability.
   useEffect(() => {
     if (!session?.access_token || tier === 'free') return;
-    api.get<{ portalUrl?: string | null; pendingTier?: string | null; pendingEffectiveAt?: string | null }>(
-      '/api/billing/status', session.access_token,
-    )
+    api.get<BillingStatus & { portalUrl?: string | null }>('/api/billing/status', session.access_token)
       .then(data => {
         if (data.portalUrl) setPortalUrl(data.portalUrl);
         setPendingTier(data.pendingTier ?? null);
         setPendingAt(data.pendingEffectiveAt ?? null);
+        setBilling(data);
       })
       .catch(() => { /* non-fatal */ });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.access_token, tier]);
+
+  const openPortal = async () => {
+    if (!session?.access_token || portalBusy) return;
+    setPortalBusy(true);
+    setPortalError(null);
+    try {
+      const { url } = await api.get<{ url: string }>('/api/billing/portal', session.access_token);
+      window.location.href = url;
+    } catch {
+      setPortalError(tc('webCheckout.billing.portalError'));
+      setPortalBusy(false);
+    }
+  };
+
+  const isDodoSub = WEB_CHECKOUT_ENABLED && billing?.provider === 'dodo';
+  const isPlaySub = WEB_CHECKOUT_ENABLED && billing?.provider === 'google_play';
+  const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(isHe ? 'he-IL' : 'en-US');
 
   const handleCancel = async () => {
     if (!session?.access_token || cancelling) return;
@@ -219,7 +249,7 @@ export function BillingPage() {
               fontSize:        '14px',
               color:           `${PARCH}CC`,
             }}>
-              {t('status.pollTimedOut')}
+              {WEB_CHECKOUT_ENABLED ? tc('webCheckout.success.pending') : t('status.pollTimedOut')}
             </div>
           )}
           {!polling && !pollTimedOut && tier !== 'free' && status === 'success' && (
@@ -231,7 +261,19 @@ export function BillingPage() {
               fontSize:        '14px',
               color:           SAGE,
             }}>
-              {t('status.success', { name: tierName })}
+              {WEB_CHECKOUT_ENABLED ? tc('webCheckout.success.confirmed', { name: tierName }) : t('status.success', { name: tierName })}
+            </div>
+          )}
+          {WEB_CHECKOUT_ENABLED && status === 'upgradeSettling' && (
+            <div style={{
+              ...cardStyle(),
+              border:          '1px solid rgba(0,229,195,0.25)',
+              backgroundColor: 'rgba(0,229,195,0.07)',
+              fontFamily:      EN_HEADING,
+              fontSize:        '14px',
+              color:           GOLD,
+            }}>
+              {tc('webCheckout.success.upgradeSettling')}
             </div>
           )}
           {status === 'upgraded' && (
@@ -308,6 +350,29 @@ export function BillingPage() {
                 {monthlyPrice ? `₪${monthlyPrice}${t('perMonth')}` : t('free')}
               </span>
             </div>
+            {(isDodoSub || isPlaySub) && billing && (
+              <div style={{
+                display: 'flex', flexWrap: 'wrap', gap: '6px 16px', margin: '-6px 0 16px',
+                fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}AA`,
+              }}>
+                <span>
+                  {tc('webCheckout.billing.billedThrough')}{' '}
+                  <strong style={{ color: PARCH }}>
+                    {isDodoSub ? tc('webCheckout.billing.providerWebsite') : tc('webCheckout.billing.providerPlay')}
+                  </strong>
+                  {billing.interval === 'monthly' || billing.interval === 'yearly'
+                    ? ` · ${tc(`webCheckout.billing.interval_${billing.interval}`)}`
+                    : ''}
+                </span>
+                {billing.currentPeriodEnd && (
+                  <span>
+                    {billing.cancelAtPeriodEnd || billing.status === 'cancelled'
+                      ? tc('webCheckout.billing.endsOn', { date: fmtDate(billing.currentPeriodEnd) })
+                      : tc('webCheckout.billing.renewsOn', { date: fmtDate(billing.currentPeriodEnd) })}
+                  </span>
+                )}
+              </div>
+            )}
             <ul style={{ display: 'flex', flexDirection: 'column', gap: '8px', margin: 0, padding: 0, listStyle: 'none' }}>
               {features.map(f => (
                 <li key={f} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px', fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}CC` }}>
@@ -318,8 +383,70 @@ export function BillingPage() {
             </ul>
           </div>
 
+          {/* Website subscriber: change plan (upgrade now / downgrade at period end) */}
+          {isDodoSub && (
+            <div style={cardStyle()}>
+              <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '18px', color: PARCH, margin: '0 0 6px' }}>
+                {tc('webCheckout.billing.changePlanTitle')}
+              </h3>
+              <p style={{ fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}66`, margin: '0 0 16px', lineHeight: 1.6 }}>
+                {tc('webCheckout.billing.changePlanDesc')}
+              </p>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                {nextTier && (
+                  <button
+                    onClick={() => openUpgradeModal('billing_page', billing?.interval === 'yearly' ? 'annual' : 'monthly', nextTier)}
+                    style={{
+                      flex: '1 1 160px', padding: '12px', borderRadius: '8px', border: 'none',
+                      backgroundColor: GOLD, color: EARTH, cursor: 'pointer',
+                      fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '15px',
+                    }}
+                  >
+                    {tc('webCheckout.billing.upgrade')}
+                  </button>
+                )}
+                {tier !== 'gardener_pro' && (
+                  <button
+                    onClick={() => openUpgradeModal('billing_page', billing?.interval === 'yearly' ? 'annual' : 'monthly', null)}
+                    style={{
+                      flex: '1 1 160px', padding: '12px', borderRadius: '8px',
+                      border: `1px solid ${GOLD}55`, backgroundColor: 'transparent', color: GOLD, cursor: 'pointer',
+                      fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '15px',
+                    }}
+                  >
+                    {tc('webCheckout.billing.downgrade')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Google Play subscriber: managed in Google Play */}
+          {isPlaySub && billing && (
+            <div style={cardStyle()}>
+              <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '16px', color: PARCH, margin: '0 0 6px' }}>
+                {tc('webCheckout.billing.playManagedTitle')}
+              </h3>
+              <p style={{ fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}88`, margin: '0 0 14px', lineHeight: 1.6 }}>
+                {tc('webCheckout.billing.playManagedDesc')}
+              </p>
+              <a
+                href={billing.playManageUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{
+                  display: 'inline-block', padding: '10px 20px', borderRadius: '8px',
+                  border: `1px solid ${GOLD}55`, color: GOLD, textDecoration: 'none',
+                  fontFamily: EN_HEADING, fontSize: '13px', fontWeight: 500,
+                }}
+              >
+                {tc('webCheckout.billing.playManagedLink')}
+              </a>
+            </div>
+          )}
+
           {/* Upgrade */}
-          {nextTier && (
+          {nextTier && !isDodoSub && !isPlaySub && (
             <div style={cardStyle()}>
               <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '18px', color: PARCH, margin: '0 0 6px' }}>
                 {t('upgradeTitle', { name: nextName })}
@@ -351,10 +478,42 @@ export function BillingPage() {
                 {t('upgradeCta')}
               </button>
               )}
+              {WEB_CHECKOUT_ENABLED && (
+                <div style={{ marginTop: '10px', textAlign: 'center' }}><AppAltLink /></div>
+              )}
             </div>
           )}
 
-          {/* Manage subscription (Lemon Squeezy portal) */}
+          {/* Website subscriber: payment method & invoices (Dodo customer portal) */}
+          {isDodoSub && billing?.canManagePayment && (
+            <div style={cardStyle()}>
+              <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '16px', color: PARCH, margin: '0 0 6px' }}>
+                {tc('webCheckout.billing.managePaymentTitle')}
+              </h3>
+              <p style={{ fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}66`, margin: '0 0 14px' }}>
+                {tc('webCheckout.billing.managePaymentDesc')}
+              </p>
+              {portalError && (
+                <p role="alert" style={{ fontFamily: EN_HEADING, fontSize: '13px', color: '#f87171', margin: '0 0 10px' }}>
+                  {portalError}
+                </p>
+              )}
+              <button
+                onClick={openPortal}
+                disabled={portalBusy}
+                style={{
+                  padding: '10px 20px', borderRadius: '8px',
+                  border: `1px solid ${GOLD}55`, backgroundColor: 'transparent', color: GOLD,
+                  fontFamily: EN_HEADING, fontSize: '13px', fontWeight: 500,
+                  cursor: portalBusy ? 'default' : 'pointer', opacity: portalBusy ? 0.7 : 1,
+                }}
+              >
+                {portalBusy ? '...' : tc('webCheckout.billing.managePayment')}
+              </button>
+            </div>
+          )}
+
+          {/* Manage subscription (legacy portal URL from /api/billing/status; not returned for Dodo — see the payment-details card) */}
           {portalUrl && (
             <div style={cardStyle()}>
               <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '16px', color: PARCH, margin: '0 0 6px' }}>
@@ -389,7 +548,8 @@ export function BillingPage() {
           )}
 
           {/* Cancel */}
-          {tier !== 'free' && !cancelledAt && (
+          {tier !== 'free' && !cancelledAt &&
+            (!WEB_CHECKOUT_ENABLED || (isDodoSub && !billing?.cancelAtPeriodEnd)) && (
             <div id="cancel-subscription" style={cardStyle()}>
               <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '16px', color: PARCH, margin: '0 0 6px' }}>
                 {t('cancel.title')}

@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { CheckoutModal, type CartItem } from '../components/shop/CheckoutModal';
-import { useCredits, type Credits } from '../hooks/useCredits';
+import { useCredits } from '../hooks/useCredits';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../api/client';
 import BIODYNAMIC_RAW from '../../../shared/data/biodynamic-products.json';
@@ -9,6 +8,14 @@ import { EN_HEADING } from '../styles/fonts';
 import { getLimits, TIER_PRICING } from '@gina-haya/shared';
 import { WEB_CHECKOUT_ENABLED, SHOW_PHYSICAL_PRODUCTS } from '../config/checkout';
 import { GooglePlayButton, PlayCheckoutNotice } from '../components/ui/GooglePlayButton';
+import { CheckoutFooter, useCheckoutErrorText } from '../components/ui/WebCheckoutExtras';
+import {
+  startPackCheckout,
+  pollBillingStatus,
+  readPendingCheckout,
+  clearPendingCheckout,
+} from '../utils/webCheckout';
+import { useTranslation } from 'react-i18next';
 
 const GP_L     = getLimits('gardener_pro');
 const GP_PRICE = TIER_PRICING.gardener_pro;
@@ -199,177 +206,18 @@ interface WaitlistProduct {
   category: string;
 }
 
-// ── Cart Drawer ────────────────────────────────────────────────────────────
-
-function CartDrawer({
-  cart,
-  onRemove,
-  onCheckout,
-  onClose,
-}: {
-  cart: CartItem[];
-  onRemove: (id: ProductId) => void;
-  onCheckout: () => void;
-  onClose: () => void;
-}) {
-  const total = cart.reduce((s, i) => s + i.price, 0);
-  const showNudge = total >= 18;
-
-  return (
-    <>
-      {/* Backdrop */}
-      <div
-        onClick={onClose}
-        style={{
-          position: 'fixed', inset: 0, zIndex: 300,
-          backgroundColor: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(2px)',
-        }}
-      />
-      {/* Drawer */}
-      <div
-        dir="rtl"
-        style={{
-          position: 'fixed', top: 0, bottom: 0, right: 0, zIndex: 301,
-          width: 'min(340px, 90vw)',
-          backgroundColor: '#1B3D22',
-          borderInlineStart: `1px solid rgba(200,169,81,0.15)`,
-          display: 'flex', flexDirection: 'column',
-          animation: 'drawerIn 0.25s ease both',
-          boxShadow: '-20px 0 60px rgba(0,0,0,0.5)',
-        }}
-      >
-        {/* Header */}
-        <div style={{
-          padding: '20px 20px 16px',
-          borderBottom: `1px solid rgba(200,169,81,0.1)`,
-          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-          flexShrink: 0,
-        }}>
-          <h2 style={{ fontFamily: FRANK, fontSize: '18px', color: GOLD, margin: 0 }}>
-            🛒 הסל שלך
-          </h2>
-          <button
-            onClick={onClose}
-            style={{ background: 'none', border: 'none', color: `${PARCH}50`, cursor: 'pointer', fontSize: '18px' }}
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Items */}
-        <div style={{ flex: 1, overflowY: 'auto', padding: '16px 20px' }}>
-          {cart.length === 0 ? (
-            <p style={{ fontFamily: EN_HEADING, fontSize: '14px', color: `${PARCH}50`, textAlign: 'center', marginTop: '40px' }}>
-              הסל ריק
-            </p>
-          ) : (
-            cart.map(item => (
-              <div
-                key={item.productId}
-                style={{
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                  padding: '12px 0',
-                  borderBottom: `1px solid rgba(200,169,81,0.07)`,
-                  gap: '12px',
-                }}
-              >
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontFamily: EN_HEADING, fontSize: '14px', color: PARCH, marginBottom: '2px' }}>
-                    {item.name}
-                  </div>
-                  <div style={{ fontFamily: FRANK, fontSize: '15px', color: GOLD, fontWeight: 700 }}>
-                    ₪{item.price % 1 === 0 ? item.price : item.price.toFixed(1)}
-                  </div>
-                </div>
-                <button
-                  onClick={() => onRemove(item.productId)}
-                  style={{
-                    background: 'none', border: 'none', cursor: 'pointer',
-                    color: `${PARCH}40`, fontSize: '14px', padding: '4px',
-                    transition: 'color 0.15s', flexShrink: 0,
-                  }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLElement).style.color = '#E06060'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLElement).style.color = `${PARCH}40`; }}
-                >
-                  ✕
-                </button>
-              </div>
-            ))
-          )}
-        </div>
-
-        {/* Footer */}
-        <div style={{
-          padding: '16px 20px',
-          borderTop: `1px solid rgba(200,169,81,0.1)`,
-          flexShrink: 0,
-        }}>
-          {/* Cart nudge: shown when total >= 18 */}
-          {showNudge && (
-            <div style={{
-              marginBottom: '12px',
-              padding: '10px 12px',
-              border: `1px dashed rgba(200,169,81,0.35)`,
-              borderRadius: '8px',
-              fontFamily: EN_HEADING, fontSize: '12px', color: MUTED,
-              lineHeight: 1.55,
-            }}>
-              בעגלה: ₪{total % 1 === 0 ? total : total.toFixed(1)} · בסכום הזה, חודש{' '}
-              <span style={{ color: GOLD }}>גנן ביתי</span> כבר כולל הכל —{' '}
-              <Link
-                to="/pricing"
-                onClick={onClose}
-                style={{ color: GOLD, textDecoration: 'underline', textUnderlineOffset: '2px' }}
-              >
-                להחליף למנוי? →
-              </Link>
-            </div>
-          )}
-
-          <div style={{
-            display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-            marginBottom: '14px',
-          }}>
-            <span style={{ fontFamily: FRANK, fontSize: '16px', color: PARCH }}>סה"כ</span>
-            <span style={{ fontFamily: FRANK, fontSize: '22px', color: GOLD, fontWeight: 700 }}>
-              ₪{total % 1 === 0 ? total : total.toFixed(1)}
-            </span>
-          </div>
-          <button
-            onClick={onCheckout}
-            disabled={cart.length === 0}
-            style={{
-              width: '100%', padding: '13px',
-              backgroundColor: cart.length > 0 ? GOLD : `rgba(200,169,81,0.3)`,
-              color: EARTH, border: 'none', borderRadius: '10px',
-              fontFamily: FRANK, fontSize: '16px', fontWeight: 700,
-              cursor: cart.length > 0 ? 'pointer' : 'not-allowed',
-              transition: 'filter 0.2s',
-            }}
-            onMouseEnter={e => { if (cart.length > 0) (e.currentTarget as HTMLElement).style.filter = 'brightness(1.1)'; }}
-            onMouseLeave={e => { (e.currentTarget as HTMLElement).style.filter = 'none'; }}
-          >
-            לתשלום →
-          </button>
-        </div>
-      </div>
-    </>
-  );
-}
-
 // ── Product card ────────────────────────────────────────────────────────────
 
 function ProductCard({
   product,
-  inCart,
-  onAdd,
-  onRemove,
+  buying,
+  onBuy,
 }: {
   product: ProductDef;
-  inCart: boolean;
-  onAdd: () => void;
-  onRemove: () => void;
+  buying: boolean;
+  onBuy: () => void;
 }) {
+  const { t } = useTranslation('common');
   const isBadge = !!product.badge;
   return (
     <div
@@ -379,22 +227,20 @@ function ProductCard({
         background: isBadge
           ? 'linear-gradient(145deg, rgba(10,42,18,0.98) 0%, rgba(15,51,25,0.95) 100%)'
           : 'rgba(10,42,18,0.6)',
-        border: inCart
+        border: isBadge
           ? `2px solid ${GOLD}`
-          : isBadge
-            ? `2px solid ${GOLD}`
-            : `1px solid rgba(200,169,81,0.15)`,
+          : `1px solid rgba(200,169,81,0.15)`,
         borderRadius: '14px',
         padding: isBadge ? '26px 20px' : '22px 20px',
         display: 'flex', flexDirection: 'column', gap: '14px',
         boxShadow: isBadge
           ? `0 8px 32px rgba(200,169,81,0.18)`
           : '0 2px 12px rgba(0,0,0,0.15)',
-        transform: isBadge && !inCart ? 'scale(1.03)' : undefined,
+        transform: isBadge ? 'scale(1.03)' : undefined,
         transformOrigin: 'center top',
       }}
     >
-      {isBadge && !inCart && (
+      {isBadge && (
         <div style={{
           position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)',
           background: GOLD, color: EARTH,
@@ -402,16 +248,6 @@ function ProductCard({
           padding: '3px 12px', borderRadius: '99px', whiteSpace: 'nowrap',
         }}>
           {product.badge}
-        </div>
-      )}
-      {inCart && (
-        <div style={{
-          position: 'absolute', top: -11, left: '50%', transform: 'translateX(-50%)',
-          background: SAGE, color: EARTH,
-          fontFamily: FRANK, fontSize: '10px', fontWeight: 700,
-          padding: '3px 12px', borderRadius: '99px', whiteSpace: 'nowrap',
-        }}>
-          ✓ בסל
         </div>
       )}
       <div>
@@ -427,13 +263,9 @@ function ProductCard({
       </div>
       {!WEB_CHECKOUT_ENABLED ? (
         <GooglePlayButton fullWidth />
-      ) : inCart ? (
-        <button className="shop-remove-btn" onClick={onRemove}>
-          הסר מהסל ✕
-        </button>
       ) : (
-        <button className="shop-add-btn" onClick={onAdd}>
-          הוסף לסל 🛒
+        <button className="shop-add-btn" onClick={onBuy} disabled={buying} style={{ opacity: buying ? 0.7 : 1 }}>
+          {buying ? t('webCheckout.redirecting') : `${t('webCheckout.buy')} · ${product.priceStr}`}
         </button>
       )}
     </div>
@@ -442,7 +274,8 @@ function ProductCard({
 
 // ── Main page ───────────────────────────────────────────────────────────────
 
-const CART_STORAGE_KEY = 'gina-haya-shop-cart';
+/** localStorage key of the cart an older version of this page kept. */
+const LEGACY_CART_STORAGE_KEY = 'gina-haya-shop-cart';
 
 export function ShopPage() {
   const { user } = useAuthStore();
@@ -450,28 +283,39 @@ export function ShopPage() {
   const [searchParams] = useSearchParams();
   const status = searchParams.get('status');
 
-  // ── Cart — persisted to localStorage so it survives the Lemon Squeezy checkout redirect ──
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(CART_STORAGE_KEY);
-      return saved ? (JSON.parse(saved) as CartItem[]) : [];
-    } catch {
-      return [];
+  // ── Website checkout (Dodo): one pack = one checkout ──
+  const { session } = useAuthStore();
+  const { t: tCommon } = useTranslation('common');
+  const checkoutErrorText = useCheckoutErrorText();
+  const [buying, setBuying]               = useState<ProductId | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  // The cart was removed; forget any cart saved by an older version of this page.
+  useEffect(() => { try { localStorage.removeItem(LEGACY_CART_STORAGE_KEY); } catch { /* ignore */ } }, []);
+
+  async function buyPack(product: ProductDef) {
+    if (!WEB_CHECKOUT_ENABLED || buying) return;
+    if (!session?.access_token) {
+      window.location.href = '/login?next=/shop';
+      return;
     }
-  });
+    setBuying(product.id);
+    setCheckoutError(null);
+    const result = await startPackCheckout(session.access_token, product.id);
+    if (result.type === 'error') {
+      setCheckoutError(checkoutErrorText(result.code));
+      setBuying(null);
+    }
+    // 'redirect': the browser is leaving for the Dodo checkout page
+  }
 
-  useEffect(() => {
-    localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cart));
-  }, [cart]);
-
-  const [drawerOpen, setDrawerOpen]     = useState(false);
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-
-  // ── Post-payment banner (shown when the user returns from Lemon Squeezy to /shop?status=success) ──
-  const [paymentBanner, setPaymentBanner] = useState<'pending' | 'done' | null>(
+  // ── Post-payment banner (back from Dodo at /shop?status=success) ──
+  // Polls /api/billing/status for up to ~20 s until the pack purchase has been
+  // recorded by the webhook, then refreshes the credits.
+  const [paymentBanner, setPaymentBanner] = useState<'pending' | 'done' | 'timeout' | null>(
     status === 'success' ? 'pending' : null
   );
-  const bannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollCancelled = useRef(false);
 
   useEffect(() => {
     function clearStatusParam() {
@@ -484,46 +328,26 @@ export function ShopPage() {
       if (status) clearStatusParam();
       return;
     }
-
     clearStatusParam();
+    if (!session?.access_token) return;
 
-    // Clear cart — payment was confirmed
-    localStorage.removeItem(CART_STORAGE_KEY);
-    setCart([]);
-
-    // After a brief delay (webhook fires ~1–2 s after payment),
-    // refresh credits and show success.
-    bannerTimerRef.current = setTimeout(async () => {
+    const pending = readPendingCheckout();
+    const since = pending?.kind === 'pack' ? new Date(pending.startedAt).getTime() - 60_000 : 0;
+    pollCancelled.current = false;
+    pollBillingStatus(
+      session.access_token,
+      s => !!s.latestPackPurchaseAt && new Date(s.latestPackPurchaseAt).getTime() >= since,
+      () => pollCancelled.current,
+    ).then(async confirmed => {
+      if (pollCancelled.current) return;
       await refreshCredits();
-      setPaymentBanner('done');
-    }, 3000);
-
-    return () => {
-      if (bannerTimerRef.current) clearTimeout(bannerTimerRef.current);
-    };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const cartCount = cart.length;
-
-  function addToCart(product: ProductDef) {
-    setCart(prev => {
-      if (prev.find(i => i.productId === product.id)) return prev;
-      return [...prev, { productId: product.id, name: product.name, price: product.price }];
+      clearPendingCheckout();
+      setPaymentBanner(confirmed ? 'done' : 'timeout');
     });
-  }
 
-  function removeFromCart(productId: ProductId) {
-    setCart(prev => prev.filter(i => i.productId !== productId));
-  }
-
-  function handleCheckoutSuccess(_newCredits: Credits) {
-    // Called only by the mock /purchase path (dev mode).
-    // In the Lemon Squeezy path the user is redirected away; success is handled via ?status=success above.
-    refreshCredits();
-    setCart([]);
-    setDrawerOpen(false);
-  }
+    return () => { pollCancelled.current = true; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.access_token]);
 
   const hasAnyCredits = credits.analysis.available > 0 || credits.tracker.available > 0 || credits.garden.available > 0;
 
@@ -580,23 +404,6 @@ export function ShopPage() {
   return (
     <>
       <style>{PAGE_CSS}</style>
-
-      {WEB_CHECKOUT_ENABLED && drawerOpen && (
-        <CartDrawer
-          cart={cart}
-          onRemove={removeFromCart}
-          onCheckout={() => { setDrawerOpen(false); setCheckoutOpen(true); }}
-          onClose={() => setDrawerOpen(false)}
-        />
-      )}
-
-      {WEB_CHECKOUT_ENABLED && checkoutOpen && (
-        <CheckoutModal
-          cart={cart}
-          onClose={() => setCheckoutOpen(false)}
-          onSuccess={handleCheckoutSuccess}
-        />
-      )}
 
       {/* Waitlist modal (shared by wood + biodynamic products) */}
       {SHOW_PHYSICAL_PRODUCTS && waitlistProduct && (
@@ -771,7 +578,7 @@ export function ShopPage() {
               display: 'flex', alignItems: 'center', gap: '10px',
             }}>
               <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
-              מעדכן את הקרדיטים שלך...
+              {tCommon('webCheckout.success.polling')}
               <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
             </div>
           </div>
@@ -785,7 +592,33 @@ export function ShopPage() {
               padding: '14px 20px',
               fontFamily: FRANK, fontSize: '15px', color: '#8FBF7F',
             }}>
-              🎉 הרכישה הושלמה! הקרדיטים שלך עודכנו.
+              🎉 {tCommon('webCheckout.success.packConfirmed')}
+            </div>
+          </div>
+        )}
+        {paymentBanner === 'timeout' && (
+          <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
+            <div style={{
+              backgroundColor: 'rgba(200,169,81,0.08)',
+              border: '1px solid rgba(200,169,81,0.3)',
+              borderRadius: '10px',
+              padding: '14px 20px',
+              fontFamily: FRANK, fontSize: '15px', color: GOLD,
+            }}>
+              {tCommon('webCheckout.success.packPending')}
+            </div>
+          </div>
+        )}
+        {WEB_CHECKOUT_ENABLED && checkoutError && (
+          <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
+            <div role="alert" style={{
+              backgroundColor: 'rgba(224,96,96,0.1)',
+              border: '1px solid rgba(224,96,96,0.35)',
+              borderRadius: '10px',
+              padding: '14px 20px',
+              fontFamily: EN_HEADING, fontSize: '14px', color: '#E06060',
+            }}>
+              {checkoutError}
             </div>
           </div>
         )}
@@ -969,9 +802,8 @@ export function ShopPage() {
                 <ProductCard
                   key={p.id}
                   product={p}
-                  inCart={WEB_CHECKOUT_ENABLED && !!cart.find(i => i.productId === p.id)}
-                  onAdd={() => addToCart(p)}
-                  onRemove={() => removeFromCart(p.id)}
+                  buying={buying === p.id}
+                  onBuy={() => buyPack(p)}
                 />
               ))}
             </div>
@@ -1065,12 +897,12 @@ export function ShopPage() {
                 <ProductCard
                   key={p.id}
                   product={p}
-                  inCart={WEB_CHECKOUT_ENABLED && !!cart.find(i => i.productId === p.id)}
-                  onAdd={() => addToCart(p)}
-                  onRemove={() => removeFromCart(p.id)}
+                  buying={buying === p.id}
+                  onBuy={() => buyPack(p)}
                 />
               ))}
             </div>
+            {WEB_CHECKOUT_ENABLED && <CheckoutFooter style={{ marginTop: '20px' }} />}
           </div>
 
           {/* Coming soon (physical items) — hidden unless SHOW_PHYSICAL_PRODUCTS */}
@@ -1429,35 +1261,6 @@ export function ShopPage() {
         </div>
       </div>
 
-      {/* ── Floating cart button ── */}
-      {WEB_CHECKOUT_ENABLED && cartCount > 0 && (
-        <button
-          onClick={() => setDrawerOpen(true)}
-          style={{
-            position: 'fixed', bottom: '88px', left: '20px', zIndex: 200,
-            width: '56px', height: '56px', borderRadius: '50%',
-            backgroundColor: GOLD, color: EARTH,
-            border: 'none', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            fontSize: '22px',
-            boxShadow: `0 8px 24px rgba(200,169,81,0.4)`,
-            transition: 'filter 0.2s, transform 0.2s',
-          }}
-          onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'scale(1.08)'; }}
-          onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = 'scale(1)'; }}
-        >
-          🛒
-          <span style={{
-            position: 'absolute', top: -4, right: -4,
-            width: '20px', height: '20px', borderRadius: '50%',
-            backgroundColor: '#E06060', color: '#fff',
-            fontFamily: EN_HEADING, fontSize: '11px', fontWeight: 700,
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-          }}>
-            {cartCount}
-          </span>
-        </button>
-      )}
     </>
   );
 }

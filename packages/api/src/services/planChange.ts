@@ -1,5 +1,5 @@
-// Pure helpers for Lemon Squeezy plan changes — no I/O.
-// Unit-tested in src/tests/lemonsqueezy.test.ts.
+// Pure helpers for web (Dodo Payments) plan changes — no I/O.
+// Unit-tested in src/tests/dodo.test.ts.
 import { TIER_ORDER } from '@gina-haya/shared';
 
 export type BillingInterval = 'monthly' | 'yearly';

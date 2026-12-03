@@ -12,6 +12,7 @@ import { MIN_PASSWORD_LENGTH, mapAuthError } from '../utils/authErrors';
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
 import { GooglePlayButton } from '../components/ui/GooglePlayButton';
+import { AppAltLink } from '../components/ui/WebCheckoutExtras';
 import { canUpgrade } from '@gina-haya/shared';
 import { useGardenLocation } from '../hooks/useGardenLocation';
 import { GardenLocationModal } from '../components/garden/GardenLocationModal';
@@ -542,6 +543,9 @@ export function SettingsPage() {
                 {isHe ? 'לחנות' : 'Shop'}
               </button>
             </div>
+            {canUpgrade(tier) && WEB_CHECKOUT_ENABLED && (
+              <div style={{ marginTop: '8px', textAlign: 'center' }}><AppAltLink /></div>
+            )}
             {tier !== 'free' && (
               <button
                 onClick={() => navigate('/billing#cancel-subscription')}

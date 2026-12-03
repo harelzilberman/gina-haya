@@ -2,7 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { db } from '../db/client';
 import { getLimits, TIER_LIMITS, type TierLimits } from '../config/tiers';
 import { sendGrantFailureAlert } from '../services/email';
-import { LS_ACTIVE_STATUSES } from '../routes/billing';
+import { DODO_PLATFORM, PLAY_PLATFORM, dodoGrantsAccess } from '../services/dodo/access';
 
 declare global {
   namespace Express {
@@ -66,16 +66,18 @@ export async function attachTier(req: Request, res: Response, next: NextFunction
 
     let tier: string = data?.subscription_tier ?? 'free';
 
-    // Safety net: check Google Play and Lemon Squeezy subscriptions for silent expiry.
+    // Safety net: check Google Play and website (Dodo) subscriptions for silent expiry.
+    // Each check only acts on its own provider's rows, and never removes a tier the
+    // other provider still grants.
     // Only runs for paid tiers.
     if (!FREE_TIERS.has(tier)) {
       try {
         // Fetch both platform subscriptions in parallel (one query each).
-        const [{ data: playSub }, { data: lsSub }] = await Promise.all([
+        const [{ data: playSub }, { data: dodoSub }] = await Promise.all([
           db.from('user_subscriptions')
             .select('expires_at, status')
             .eq('user_id', userId)
-            .eq('platform', 'google_play')
+            .eq('platform', PLAY_PLATFORM)
             // A pending (unsettled) purchase never granted a tier, so it must not
             // drive the expiry safety net for a tier held via an earlier purchase.
             .neq('status', 'pending')
@@ -83,24 +85,19 @@ export async function attachTier(req: Request, res: Response, next: NextFunction
             .limit(1)
             .maybeSingle(),
           db.from('user_subscriptions')
-            .select('expires_at, status')
+            .select('expires_at, status, product_id')
             .eq('user_id', userId)
-            .eq('platform', 'lemonsqueezy')
+            .eq('platform', DODO_PLATFORM)
             .order('created_at', { ascending: false })
             .limit(1)
             .maybeSingle(),
         ]);
 
         const now = new Date();
-        const lsExpiresAt  = lsSub?.expires_at ? new Date(lsSub.expires_at) : null;
 
-        // LS counts as valid access when:
-        //   - status is active / on_trial / past_due, OR
-        //   - status is cancelled but ends_at hasn't passed yet.
-        const hasActiveLS = lsSub !== null && (
-          LS_ACTIVE_STATUSES.has(lsSub.status) ||
-          (lsSub.status === 'cancelled' && lsExpiresAt !== null && lsExpiresAt > now)
-        );
+        // Dodo counts as valid access when status is active, or on_hold / past_due /
+        // failed / cancelled while the paid period has not ended (see access.ts).
+        const hasActiveDodo = dodoGrantsAccess(dodoSub, now);
 
         // ── 1. Google Play expiry check ──────────────────────────────────────
         if (playSub?.expires_at) {
@@ -110,19 +107,19 @@ export async function attachTier(req: Request, res: Response, next: NextFunction
             playSub.status !== 'active' && playSub.status !== 'grace_period';
 
           if (expiredMoreThan24hAgo && notActive) {
-            if (hasActiveLS) {
-              // User's paid tier is valid via Lemon Squeezy — don't downgrade based on a
-              // stale google_play row (e.g. an old test subscription).
+            if (hasActiveDodo) {
+              // User's paid tier is valid via the website (Dodo) — don't downgrade based on
+              // a stale google_play row (e.g. an old test subscription).
               console.warn(
                 `[attachTier] safety-net: skipping google_play downgrade for user=${userId} ` +
-                `— active Lemon Squeezy subscription found (expires_at=${lsSub?.expires_at ?? 'null'})`
+                `— active Dodo subscription found (expires_at=${dodoSub?.expires_at ?? 'null'})`
               );
             } else {
               // Row status is already terminal (expired/cancelled/paused); the tier column
               // was not updated — inline downgrade to recover from the missed write.
               console.warn(
                 `[attachTier] safety-net: downgrading user=${userId} to free ` +
-                `— google_play sub expired+inactive, no active Lemon Squeezy sub`
+                `— google_play sub expired+inactive, no active Dodo sub`
               );
               await db.from('users').update({
                 subscription_tier: 'free',
@@ -148,15 +145,12 @@ export async function attachTier(req: Request, res: Response, next: NextFunction
           }
         }
 
-        // ── 2. Lemon Squeezy expiry downgrade ────────────────────────────────
-        // If the most recent LS row is cancelled-past-ends_at, expired, or unpaid,
-        // and there's no valid Play sub, downgrade to free.
+        // ── 2. Dodo (website) expiry downgrade ───────────────────────────────
+        // If the most recent Dodo row no longer grants access (expired, or cancelled /
+        // on_hold past its period end), the tier came from it, and there is no valid
+        // Play sub, downgrade to free. Missed-webhook recovery only.
         if (!FREE_TIERS.has(tier)) {
-          const lsExpiredOrCancelled = lsSub !== null && (
-            (lsSub.status === 'cancelled' && lsExpiresAt !== null && lsExpiresAt <= now) ||
-            lsSub.status === 'expired' ||
-            lsSub.status === 'unpaid'
-          );
+          const dodoEnded = dodoSub !== null && !hasActiveDodo;
 
           const hasActivePlay = playSub !== null && (
             playSub.status === 'active' || playSub.status === 'grace_period'
@@ -164,10 +158,10 @@ export async function attachTier(req: Request, res: Response, next: NextFunction
             !playSub.expires_at || new Date(playSub.expires_at) > now
           );
 
-          if (lsExpiredOrCancelled && !hasActivePlay) {
+          if (dodoEnded && dodoSub!.product_id === tier && !hasActivePlay) {
             console.warn(
               `[attachTier] safety-net: downgrading user=${userId} to free ` +
-              `— Lemon Squeezy subscription ended (status=${lsSub!.status} expires_at=${lsSub!.expires_at})`
+              `— Dodo subscription ended (status=${dodoSub!.status} expires_at=${dodoSub!.expires_at})`
             );
             await db.from('users').update({
               subscription_tier: 'free',

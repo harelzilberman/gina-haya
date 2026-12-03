@@ -25,9 +25,9 @@ const allowedOrigins = process.env.NODE_ENV === 'development'
 
 console.log(`[CORS] NODE_ENV=${process.env.NODE_ENV ?? 'unset'}, allowed origins:`, allowedOrigins);
 
-// Lemon Squeezy webhook needs the raw Buffer for HMAC-SHA256 signature verification.
-// This must be registered BEFORE express.json() so the body isn't consumed first.
-app.use('/api/billing/lemon/webhook', express.raw({ type: () => true, limit: '1mb' }));
+// The Dodo Payments webhook needs the raw body for Standard Webhooks signature
+// verification. This must be registered BEFORE express.json() so the body isn't consumed first.
+app.use('/api/billing/dodo/webhook', express.raw({ type: () => true, limit: '1mb' }));
 
 // 2 MB ceiling: post-compression images peak at ~600 KB base64; anything
 // larger than 2 MB is suspicious and benefits from early rejection.
@@ -104,6 +104,7 @@ import adminWaitlistRouter      from './routes/adminWaitlist';
 import { recognitionsRouter }  from './routes/recognitions';
 import { geoRouter }          from './routes/geo';
 import { startCronJobs } from './services/cronJobs';
+import { startCatalogRefresh } from './services/dodo/catalog';
 
 app.use('/api/auth',     authRouter);
 app.use('/api/garden',   gardenRouter);
@@ -148,6 +149,9 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 app.listen(PORT, () => {
   console.log(`Gina Haya API running on http://localhost:${PORT}`);
   startCronJobs();
+  // Dodo product-name → product-id map (refreshed every 6 h). Failure only
+  // disables Dodo checkout (503); the rest of the API is unaffected.
+  startCatalogRefresh();
 });
 
 export default app;

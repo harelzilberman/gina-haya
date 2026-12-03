@@ -2,8 +2,10 @@ import type { Response } from 'express';
 import { GOOGLE_PLAY_URL } from '@gina-haya/shared';
 
 /**
- * Web checkout switch (Lemon Squeezy today, a different provider later).
- * Set WEB_CHECKOUT_ENABLED=true to turn it on; unset or anything else = OFF.
+ * Web checkout switch (Dodo Payments). Set WEB_CHECKOUT_ENABLED=true to turn it on;
+ * unset or anything else = OFF. It gates creating NEW checkouts / plan changes only:
+ * the Dodo webhook, cancel and the customer portal keep working for existing
+ * website subscribers whatever its value.
  * Read on every call so a Railway env change applies after restart without code edits.
  * Google Play billing is NOT affected by this flag.
  */

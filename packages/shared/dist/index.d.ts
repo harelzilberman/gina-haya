@@ -5,6 +5,7 @@ export * from './types/chupchu';
 export * from './constants/tiers';
 export * from './constants/media';
 export * from './constants/store';
+export * from './constants/billingProducts';
 export * from './constants/calendar';
 export * from './utils/date';
 export * from './types/article';

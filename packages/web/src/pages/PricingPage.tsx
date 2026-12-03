@@ -9,6 +9,7 @@ import { savePurchaseIntent, readPurchaseIntent, clearPurchaseIntent } from '../
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
 import { GooglePlayButton, PlayCheckoutNotice } from '../components/ui/GooglePlayButton';
+import { AppAltLink } from '../components/ui/WebCheckoutExtras';
 
 const NIGHT      = '#050d0a';
 const NIGHT_MID  = '#091410';
@@ -490,6 +491,14 @@ export function PricingPage() {
             {upgradeBtn('professional')}
           </div>
         </div>
+
+        {/* ── Payment provider note (website checkout only) ── */}
+        {WEB_CHECKOUT_ENABLED && <div style={{ maxWidth: '1160px', margin: '0 auto', padding: '0 20px 8px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
+          <p style={{ fontFamily: EN_HEADING, fontSize: '12px', color: MUTED, margin: 0, lineHeight: 1.5 }}>
+            {t('pricing.providerNote')}
+          </p>
+          <AppAltLink />
+        </div>}
 
         {/* ── Garden pack addon ── */}
         <div style={{ maxWidth: '1160px', margin: '0 auto', padding: '0 20px 16px', animation: 'pricingFadeIn 0.5s ease 0.2s both' }}>

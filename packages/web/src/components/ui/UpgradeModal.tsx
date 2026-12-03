@@ -4,13 +4,14 @@ import { useTranslation } from 'react-i18next';
 import { useUpgradeModalStore } from '../../stores/upgradeModalStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useTier } from '../../hooks/useTier';
-import { api } from '../../api/client';
 import { getLimits, TIER_PRICING, TIER_ORDER } from '@gina-haya/shared';
 import type { SubscriptionTier } from '@gina-haya/shared';
 import { savePurchaseIntent } from '../../utils/purchaseIntent';
 import { EN_HEADING } from '../../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../../config/checkout';
 import { GooglePlayButton } from './GooglePlayButton';
+import { CheckoutFooter, useCheckoutErrorText } from './WebCheckoutExtras';
+import { startSubscriptionCheckout } from '../../utils/webCheckout';
 
 const EARTH    = '#050d0a';
 const SOIL     = '#111f18';
@@ -53,6 +54,8 @@ export function UpgradeModal() {
   const isHe                    = i18n.language === 'he';
   const navigate                 = useNavigate();
   const [loading, setLoading]    = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const errorText                = useCheckoutErrorText();
 
   // Returns display name for a tier in the current UI language.
   const tierDisplayName = (tier: string) =>
@@ -106,28 +109,30 @@ export function UpgradeModal() {
     }
 
     setLoading(tier);
+    setCheckoutError(null);
     const interval = billingPeriod === 'annual' ? 'yearly' : 'monthly';
-    api.post<{ checkoutUrl?: string; changed?: boolean; effective?: 'now' | 'period_end' }>(
-      '/api/billing/checkout',
-      { tier, interval },
-      session.access_token,
-    ).then(async data => {
-      if (data.checkoutUrl) {
-        window.location.href = data.checkoutUrl;
+    startSubscriptionCheckout(session.access_token, tier, interval).then(async result => {
+      if (result.type === 'redirect') return; // leaving for the Dodo checkout page
+      if (result.type === 'error') {
+        setCheckoutError(errorText(result.code));
         return;
       }
-      // Existing subscriber — the plan was changed in place (no new checkout).
-      if (data.changed) {
-        await loadProfile();
-        close();
-        navigate(`/billing?status=${data.effective === 'now' ? 'upgraded' : 'downgradeScheduled'}`);
-      }
-    }).catch(() => {
-      // silent
+      // Existing website subscriber — the plan was changed in place (no new checkout).
+      await loadProfile();
+      close();
+      navigate(`/billing?status=${
+        result.effective === 'period_end' ? 'downgradeScheduled' : result.settling ? 'upgradeSettling' : 'upgraded'
+      }`);
     }).finally(() => {
       setLoading(null);
     });
   };
+
+  const errorBox = checkoutError && (
+    <p role="alert" style={{ fontFamily: EN_HEADING, fontSize: '13px', color: '#f87171', margin: 0, textAlign: 'center' }}>
+      {checkoutError}
+    </p>
+  );
 
   return (
     <>
@@ -326,6 +331,8 @@ export function UpgradeModal() {
                 </button>
                 )}
               </div>
+              {WEB_CHECKOUT_ENABLED && errorBox}
+              {WEB_CHECKOUT_ENABLED && <CheckoutFooter style={{ marginTop: 0 }} />}
             </div>
 
           ) : (
@@ -485,6 +492,12 @@ export function UpgradeModal() {
                   </div>
                 );
               })}
+              {WEB_CHECKOUT_ENABLED && (
+                <div style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  {errorBox}
+                  <CheckoutFooter style={{ marginTop: 0 }} />
+                </div>
+              )}
             </div>
           )}
 

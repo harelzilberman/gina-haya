@@ -13,6 +13,7 @@ import { usePlanLimit } from '../hooks/usePlanLimit';
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
 import { GooglePlayButton } from '../components/ui/GooglePlayButton';
+import { AppAltLink } from '../components/ui/WebCheckoutExtras';
 import { TIER_PRICING } from '@gina-haya/shared';
 
 const GP_PRICE = TIER_PRICING.gardener_pro.monthly;
@@ -245,6 +246,9 @@ export function TrackerPage() {
                 >
                   {isHe ? 'שדרג עכשיו 🌿' : 'Upgrade now 🌿'}
                 </button>
+                )}
+                {WEB_CHECKOUT_ENABLED && (
+                  <div style={{ marginBottom: '12px' }}><AppAltLink /></div>
                 )}
                 <p style={{ fontFamily: EN_HEADING, fontSize: '12px', color: `${PARCH}60`, margin: 0 }}>
                   {isHe
