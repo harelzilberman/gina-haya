@@ -1,19 +1,19 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getLimits } from '@gina-haya/shared';
+import { getLimits, tierDisplayName } from '@gina-haya/shared';
 import { useAuthStore } from '../stores/authStore';
 import { useTier } from '../hooks/useTier';
 import { api } from '../api/client';
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
 import { GooglePlayButton } from '../components/ui/GooglePlayButton';
-import { AppAltLink } from '../components/ui/WebCheckoutExtras';
+import { AppAltLink, useCheckoutErrorText } from '../components/ui/WebCheckoutExtras';
+import { CheckoutReturnBanner } from '../components/ui/CheckoutReturnBanner';
 import { useUpgradeModalStore } from '../stores/upgradeModalStore';
 import {
-  pollBillingStatus,
-  readPendingCheckout,
-  clearPendingCheckout,
+  keepCurrentPlan,
+  resumeSubscription,
   type BillingStatus,
 } from '../utils/webCheckout';
 
@@ -62,6 +62,7 @@ export function BillingPage() {
   const status = searchParams.get('status');
   const { session, loadProfile } = useAuthStore();
   const { tier, monthlyPrice, canUpgradeTo } = useTier();
+  const tierName = tierDisplayName(tier, i18n.language);
   const navigate = useNavigate();
 
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
@@ -69,18 +70,20 @@ export function BillingPage() {
   const [cancelledAt,       setCancelledAt]       = useState<string | null>(null);
   const [cancelError,       setCancelError]       = useState<string | null>(null);
   const [portalUrl,         setPortalUrl]         = useState<string | null>(null);
-  const [pendingTier,       setPendingTier]       = useState<string | null>(null);
-  const [pendingAt,         setPendingAt]         = useState<string | null>(null);
+  const errorText = useCheckoutErrorText();
 
-  // Website checkout state (only used while WEB_CHECKOUT_ENABLED is on)
+  // Billing status from OUR DB (/api/billing/status never calls Dodo).
   const [billing,      setBilling]      = useState<BillingStatus | null>(null);
   const [portalBusy,   setPortalBusy]   = useState(false);
   const [portalError,  setPortalError]  = useState<string | null>(null);
 
-  // Polling state for post-payment tier refresh
-  const [polling,      setPolling]      = useState(status === 'success');
-  const [pollTimedOut, setPollTimedOut] = useState(false);
-  const pollCancelled = useRef(false);
+  // "Keep my current plan" (cancel a scheduled downgrade) and "resume" (undo cancel).
+  const [keepBusy,     setKeepBusy]     = useState(false);
+  const [keepError,    setKeepError]    = useState<string | null>(null);
+  const [keptName,     setKeptName]     = useState<string | null>(null);
+  const [resumeBusy,   setResumeBusy]   = useState(false);
+  const [resumeError,  setResumeError]  = useState<string | null>(null);
+  const [resumedAt,    setResumedAt]    = useState<string | null>(null);
 
   // Scroll to cancellation section when navigated here via #cancel-subscription
   useEffect(() => {
@@ -98,56 +101,60 @@ export function BillingPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Internal status flags (?status=upgraded etc.) are shown once, then removed from the URL.
   useEffect(() => {
-    function clearParam() {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('status');
-      window.history.replaceState({}, '', url.toString());
-    }
+    if (!status) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('status');
+    window.history.replaceState({}, '', url.toString());
+  }, [status]);
 
-    if (status !== 'success') {
-      if (status) clearParam();
-      return;
-    }
-
-    // Back from the Dodo checkout: poll /api/billing/status (every 2 s, up to ~20 s)
-    // until the webhook has granted the plan that was bought.
+  const refreshBilling = useCallback(async () => {
     if (!session?.access_token) return;
-    const pending = readPendingCheckout();
-    const target = pending?.kind === 'subscription' ? pending.target : null;
-    pollCancelled.current = false;
-    pollBillingStatus(
-      session.access_token,
-      s => (target ? s.tier === target : s.tier !== 'free'),
-      () => pollCancelled.current,
-    ).then(async confirmed => {
-      if (pollCancelled.current) return;
-      await loadProfile();
-      if (confirmed) setBilling(confirmed);
-      clearPendingCheckout();
-      setPolling(false);
-      setPollTimedOut(!confirmed);
-      clearParam();
-    });
-
-    return () => { pollCancelled.current = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    try {
+      const data = await api.get<BillingStatus & { portalUrl?: string | null }>('/api/billing/status', session.access_token);
+      if (data.portalUrl) setPortalUrl(data.portalUrl);
+      setBilling(data);
+    } catch { /* non-fatal */ }
   }, [session?.access_token]);
 
-  // Billing status: pending downgrade, and (website checkout on) provider,
-  // renewal / end date and payment-portal availability.
+  // Loaded right away (not after the profile), in parallel with everything else.
   useEffect(() => {
-    if (!session?.access_token || tier === 'free') return;
-    api.get<BillingStatus & { portalUrl?: string | null }>('/api/billing/status', session.access_token)
-      .then(data => {
-        if (data.portalUrl) setPortalUrl(data.portalUrl);
-        setPendingTier(data.pendingTier ?? null);
-        setPendingAt(data.pendingEffectiveAt ?? null);
-        setBilling(data);
-      })
-      .catch(() => { /* non-fatal */ });
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.access_token, tier]);
+    void refreshBilling();
+  }, [refreshBilling, tier]);
+
+  const handleKeepPlan = async () => {
+    if (!session?.access_token || keepBusy) return;
+    setKeepBusy(true);
+    setKeepError(null);
+    const result = await keepCurrentPlan(session.access_token);
+    if (result.ok) {
+      setKeptName(tierName);
+      await refreshBilling();
+    } else {
+      setKeepError(result.code === 'generic' && result.message
+        ? errorText(result.code, result.message)
+        : tc('webCheckout.billing.keepPlanError'));
+    }
+    setKeepBusy(false);
+  };
+
+  const handleResume = async () => {
+    if (!session?.access_token || resumeBusy) return;
+    setResumeBusy(true);
+    setResumeError(null);
+    const result = await resumeSubscription(session.access_token);
+    if (result.ok) {
+      setCancelledAt(null);
+      setResumedAt(result.renewsAt ?? billing?.currentPeriodEnd ?? null);
+      await refreshBilling();
+    } else {
+      setResumeError(result.code === 'generic' && result.message
+        ? errorText(result.code, result.message)
+        : tc('webCheckout.billing.resumeError'));
+    }
+    setResumeBusy(false);
+  };
 
   const openPortal = async () => {
     if (!session?.access_token || portalBusy) return;
@@ -174,22 +181,30 @@ export function BillingPage() {
       const data = await api.post<{ success: boolean; cancelAt: string }>('/api/billing/cancel', {}, session.access_token);
       if (data.success) {
         setCancelledAt(data.cancelAt);
+        setResumedAt(null);
+        setKeptName(null);
         setShowCancelConfirm(false);
+        // The API dropped any scheduled downgrade too — reload so only the cancel note shows.
+        await refreshBilling();
       }
-    } catch {
-      setCancelError(t('cancel.error'));
+    } catch (err: any) {
+      const reason = typeof err?.errorData?.message === 'string' ? err.errorData.message : null;
+      setCancelError(reason ? errorText('generic', reason) : t('cancel.error'));
     } finally {
       setCancelling(false);
     }
   };
 
   const tierFeatures = isHe ? TIER_FEATURES_HE : TIER_FEATURES_EN;
-  const tierName  = isHe ? getLimits(tier).displayNameHe : t(`tierNames.${tier}`, { defaultValue: tier });
   const features  = tierFeatures[tier] ?? [];
   const nextTier  = canUpgradeTo;
-  const nextName  = nextTier
-    ? (isHe ? getLimits(nextTier).displayNameHe : t(`tierNames.${nextTier}`, { defaultValue: nextTier }))
-    : null;
+  const nextName  = nextTier ? tierDisplayName(nextTier, i18n.language) : null;
+
+  // Cancelled at period end (this session, or already on load) → only the cancel note.
+  const cancelPending = !!cancelledAt || (isDodoSub && !!billing?.cancelAtPeriodEnd);
+  const cancelDate    = cancelledAt ?? billing?.cancelAt ?? billing?.currentPeriodEnd ?? null;
+  const showPending   = !cancelPending && !!billing?.pendingTier && !!billing?.pendingEffectiveAt;
+  const canResume     = isDodoSub && !!billing?.canResume;
 
   return (
     <>
@@ -222,48 +237,14 @@ export function BillingPage() {
             {t('title')}
           </h1>
 
-          {/* Status banners */}
-          {polling && (
-            <div style={{
-              ...cardStyle(),
-              border:          '1px solid rgba(0,229,195,0.25)',
-              backgroundColor: 'rgba(0,229,195,0.07)',
-              fontFamily:      EN_HEADING,
-              fontSize:        '14px',
-              color:           GOLD,
-              display:         'flex',
-              alignItems:      'center',
-              gap:             '10px',
-            }}>
-              <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
-              {t('status.polling')}
-              <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-            </div>
-          )}
-          {!polling && pollTimedOut && (
-            <div style={{
-              ...cardStyle(),
-              border:          `1px solid ${CLAY}55`,
-              backgroundColor: 'rgba(155,122,72,0.15)',
-              fontFamily:      EN_HEADING,
-              fontSize:        '14px',
-              color:           `${PARCH}CC`,
-            }}>
-              {WEB_CHECKOUT_ENABLED ? tc('webCheckout.success.pending') : t('status.pollTimedOut')}
-            </div>
-          )}
-          {!polling && !pollTimedOut && tier !== 'free' && status === 'success' && (
-            <div style={{
-              ...cardStyle(),
-              border:          '1px solid rgba(0,229,195,0.4)',
-              backgroundColor: 'rgba(74,156,104,0.15)',
-              fontFamily:      EN_HEADING,
-              fontSize:        '14px',
-              color:           SAGE,
-            }}>
-              {WEB_CHECKOUT_ENABLED ? tc('webCheckout.success.confirmed', { name: tierName }) : t('status.success', { name: tierName })}
-            </div>
-          )}
+          {/* Back from the checkout: the REAL payment status (never "received" for a failed payment) */}
+          <CheckoutReturnBanner
+            onSucceeded={async () => { await loadProfile(); await refreshBilling(); }}
+            successText={kind => kind === 'pack'
+              ? tc('webCheckout.success.packConfirmed')
+              : WEB_CHECKOUT_ENABLED ? tc('webCheckout.success.confirmed', { name: tierName }) : t('status.success', { name: tierName })}
+            fallbackPath="/pricing"
+          />
           {WEB_CHECKOUT_ENABLED && status === 'upgradeSettling' && (
             <div style={{
               ...cardStyle(),
@@ -288,7 +269,7 @@ export function BillingPage() {
               {t('status.upgraded', { name: tierName })}
             </div>
           )}
-          {pendingTier && pendingAt && (
+          {showPending && billing && (
             <div style={{
               ...cardStyle(),
               border:          '1px solid rgba(0,229,195,0.25)',
@@ -296,11 +277,43 @@ export function BillingPage() {
               fontFamily:      EN_HEADING,
               fontSize:        '14px',
               color:           `${PARCH}CC`,
+              display:         'flex',
+              flexDirection:   'column',
+              gap:             '10px',
             }}>
-              {t('status.downgradeScheduled', {
-                name: isHe ? getLimits(pendingTier).displayNameHe : t(`tierNames.${pendingTier}`, { defaultValue: pendingTier }),
-                date: new Date(pendingAt).toLocaleDateString(isHe ? 'he-IL' : 'en-US'),
-              })}
+              <span>
+                {t('status.downgradeScheduled', {
+                  name: tierDisplayName(billing.pendingTier, i18n.language),
+                  date: fmtDate(billing.pendingEffectiveAt!),
+                })}
+              </span>
+              {keepError && <span role="alert" style={{ color: '#f87171', fontSize: '13px' }}>{keepError}</span>}
+              <div>
+                <button
+                  onClick={handleKeepPlan}
+                  disabled={keepBusy}
+                  style={{
+                    padding: '8px 18px', borderRadius: '8px',
+                    border: `1px solid ${GOLD}55`, backgroundColor: 'transparent', color: GOLD,
+                    fontFamily: isHe ? FRANK : EN_HEADING, fontSize: '14px', fontWeight: 600,
+                    cursor: keepBusy ? 'default' : 'pointer', opacity: keepBusy ? 0.7 : 1,
+                  }}
+                >
+                  {keepBusy ? '...' : tc('webCheckout.billing.keepPlan', { name: tierName })}
+                </button>
+              </div>
+            </div>
+          )}
+          {keptName && !showPending && !cancelPending && (
+            <div role="status" style={{
+              ...cardStyle(),
+              border:          '1px solid rgba(0,229,195,0.4)',
+              backgroundColor: 'rgba(74,156,104,0.15)',
+              fontFamily:      EN_HEADING,
+              fontSize:        '14px',
+              color:           SAGE,
+            }}>
+              {tc('webCheckout.billing.keepPlanDone', { name: keptName })}
             </div>
           )}
           {status === 'cancelled' && (
@@ -315,7 +328,7 @@ export function BillingPage() {
               {t('status.cancelled', { name: tierName })}
             </div>
           )}
-          {cancelledAt && (
+          {cancelPending && cancelDate && (
             <div style={{
               ...cardStyle(),
               border:          `1px solid ${CLAY}55`,
@@ -323,10 +336,40 @@ export function BillingPage() {
               fontFamily:      EN_HEADING,
               fontSize:        '14px',
               color:           `${PARCH}CC`,
+              display:         'flex',
+              flexDirection:   'column',
+              gap:             '10px',
             }}>
-              {t('status.cancelledAt', {
-                date: new Date(cancelledAt).toLocaleDateString(isHe ? 'he-IL' : 'en-US'),
-              })}
+              <span>{t('status.cancelledAt', { date: fmtDate(cancelDate) })}</span>
+              {resumeError && <span role="alert" style={{ color: '#f87171', fontSize: '13px' }}>{resumeError}</span>}
+              {canResume && (
+                <div>
+                  <button
+                    onClick={handleResume}
+                    disabled={resumeBusy}
+                    style={{
+                      padding: '8px 18px', borderRadius: '8px', border: 'none',
+                      backgroundColor: GOLD, color: EARTH,
+                      fontFamily: isHe ? FRANK : EN_HEADING, fontSize: '14px', fontWeight: 600,
+                      cursor: resumeBusy ? 'default' : 'pointer', opacity: resumeBusy ? 0.7 : 1,
+                    }}
+                  >
+                    {resumeBusy ? '...' : tc('webCheckout.billing.resume')}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+          {resumedAt && !cancelPending && (
+            <div role="status" style={{
+              ...cardStyle(),
+              border:          '1px solid rgba(0,229,195,0.4)',
+              backgroundColor: 'rgba(74,156,104,0.15)',
+              fontFamily:      EN_HEADING,
+              fontSize:        '14px',
+              color:           SAGE,
+            }}>
+              {tc('webCheckout.billing.resumed', { date: fmtDate(resumedAt) })}
             </div>
           )}
 
@@ -548,8 +591,8 @@ export function BillingPage() {
           )}
 
           {/* Cancel */}
-          {tier !== 'free' && !cancelledAt &&
-            (!WEB_CHECKOUT_ENABLED || (isDodoSub && !billing?.cancelAtPeriodEnd)) && (
+          {tier !== 'free' && !cancelPending &&
+            (!WEB_CHECKOUT_ENABLED || isDodoSub) && (
             <div id="cancel-subscription" style={cardStyle()}>
               <h3 style={{ fontFamily: isHe ? FRANK : EN_HEADING, fontWeight: 600, fontSize: '16px', color: PARCH, margin: '0 0 6px' }}>
                 {t('cancel.title')}

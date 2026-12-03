@@ -1,4 +1,4 @@
-import { getLimits } from '@gina-haya/shared';
+import { getLimits, tierDisplayName } from '@gina-haya/shared';
 import { useAuthStore } from '../stores/authStore';
 
 export interface PlanLimits {
@@ -9,20 +9,18 @@ export interface PlanLimits {
   encyclopediaAccess: boolean;
 }
 
-// en display name + badge color per tier (Hebrew name comes from shared getLimits)
-const TIER_META: Record<string, { en: string; color: string }> = {
-  free:         { en: 'Free',         color: '#9CA3AF' },
-  gardener_pro: { en: 'Grower',       color: '#00e5c3' },
-  advanced:     { en: 'Gardener',     color: '#56B87A' },
-  professional: { en: 'Professional', color: '#60A5FA' },
-  owner:        { en: 'Owner',        color: '#FFD700' },
+// Badge color per tier. Names come from the ONE shared helper (tierDisplayName).
+const TIER_COLOR: Record<string, string> = {
+  free:         '#9CA3AF',
+  gardener_pro: '#00e5c3',
+  advanced:     '#56B87A',
+  professional: '#60A5FA',
+  owner:        '#FFD700',
 };
 
-const FALLBACK_META = { en: 'Free', color: '#9CA3AF' };
-
 export function getTierDisplay(tier: string): { he: string; en: string; color: string } {
-  const meta = TIER_META[tier] ?? FALLBACK_META;
-  return { he: getLimits(tier).displayNameHe, en: meta.en, color: meta.color };
+  const key = tier in TIER_COLOR ? tier : 'free';
+  return { he: tierDisplayName(key, 'he'), en: tierDisplayName(key, 'en'), color: TIER_COLOR[key] };
 }
 
 /** @deprecated Import getTierDisplay() instead */

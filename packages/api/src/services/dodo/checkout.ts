@@ -56,6 +56,9 @@ export async function createDodoCheckout(
     customer:     opts.customerId ? { customer_id: opts.customerId } : { email: opts.email },
     metadata:     { user_id: opts.userId, kind: opts.kind, key: opts.key },
     return_url:   opts.returnUrl,
+    // Ask for as little address as Dodo allows: only the postal code is required
+    // (country is always collected for tax); street / city / state stay optional.
+    minimal_address: true,
   });
   if (!session.checkout_url) throw new Error(`Dodo checkout session ${session.session_id} has no checkout_url`);
   return session.checkout_url;

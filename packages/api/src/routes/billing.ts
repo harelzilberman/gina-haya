@@ -28,6 +28,13 @@ import { getCatalog, lookup, type CatalogLookup } from '../services/dodo/catalog
 import { supabaseBillingStore as store } from '../services/dodo/store';
 import { changeDodoPlan, applyLocalPendingChange } from '../services/dodo/changePlan';
 import { handleDodoWebhook } from '../services/dodo/webhook';
+import {
+  DODO_CANCELLABLE,
+  cancelPendingChange,
+  cancelSubscription,
+  resumeSubscription,
+  getPaymentStatus,
+} from '../services/dodo/manage';
 import { dodoReady, sendPaymentsUnavailable, createDodoCheckout, webBaseUrl } from '../services/dodo/checkout';
 import {
   DODO_PLATFORM,
@@ -45,12 +52,16 @@ const oidcClient = new OAuth2Client();
 /** Where Google Play subscribers manage (cancel / change) their plan. */
 export const PLAY_MANAGE_SUBSCRIPTIONS_URL = 'https://play.google.com/store/account/subscriptions';
 
-/** Dodo statuses from which the customer can still cancel (renewal not yet stopped). */
-const DODO_CANCELLABLE = new Set(['active', 'on_hold', 'past_due']);
-
 /** Tier granted by the user's live Dodo subscription, or null. Used by the Play paths. */
 async function activeDodoTier(userId: string): Promise<string | null> {
   return (await store.getLiveDodoSubscription(userId))?.product_id ?? null;
+}
+
+/** Short, user-presentable reason from a Dodo API error (no stack, bounded length). */
+function providerMessage(err: any): string | undefined {
+  const msg = typeof err?.error?.message === 'string' ? err.error.message
+    : typeof err?.message === 'string' ? err.message : undefined;
+  return msg ? msg.slice(0, 300) : undefined;
 }
 
 async function dodoAlert(subject: string, detail: Record<string, unknown>): Promise<void> {
@@ -114,7 +125,7 @@ billingRouter.post('/checkout', verifyToken, async (req: any, res) => {
         res.status(result.status).json(result.body);
       } catch (changeErr: any) {
         console.error('[POST /api/billing/checkout] plan change failed:', changeErr?.message ?? changeErr);
-        res.status(502).json({ error: 'plan_change_failed' });
+        res.status(502).json({ error: 'plan_change_failed', message: providerMessage(changeErr) });
       }
       return;
     }
@@ -127,7 +138,9 @@ billingRouter.post('/checkout', verifyToken, async (req: any, res) => {
       customerId: await store.getUserDodoCustomer(userId),
       kind:       'subscription',
       key,
-      returnUrl:  `${webBaseUrl()}/billing?status=success`,
+      // Dodo replaces our query string with ?payment_id=…&subscription_id=…; the
+      // page asks GET /api/billing/payment-status/:paymentId for the real outcome.
+      returnUrl:  `${webBaseUrl()}/billing`,
     });
     res.json({ checkoutUrl });
   } catch (err: any) {
@@ -137,9 +150,12 @@ billingRouter.post('/checkout', verifyToken, async (req: any, res) => {
 });
 
 // ── GET /api/billing/status ───────────────────────────────────────────────────
-// Current plan and where it comes from (website / Google Play). Polled by the
-// web success pages until the webhook has landed.
-billingRouter.get('/status', verifyToken, async (req: any, res) => {
+// Current plan and where it comes from (website / Google Play). Answers from our
+// own DB only — never a live Dodo call — so /billing loads fast. Webhooks and the
+// user's own actions keep the DB in sync with Dodo.
+const SLOW_MS = 500;
+billingRouter.get('/status', (req: any, _res, next) => { req.billingT0 = Date.now(); next(); }, verifyToken, async (req: any, res) => {
+  const tAuth = Date.now();
   try {
     const userId: string = req.user.id;
     const [userRow, subRows, lastPack] = await Promise.all([
@@ -172,7 +188,18 @@ billingRouter.get('/status', verifyToken, async (req: any, res) => {
     const provider: 'dodo' | 'google_play' | null = dodoSub ? 'dodo' : playSub ? 'google_play' : null;
 
     const cancelAtPeriodEnd = dodoSub ? !!dodoSub.cancel_at_period_end : false;
+    // A subscription that is cancelled shows only the cancel note, never a pending change.
     const pendingVisible = !!dodoSub?.pending_tier && !cancelAtPeriodEnd;
+    const canResume = cancelAtPeriodEnd && !!dodoSub?.status && DODO_CANCELLABLE.has(dodoSub.status) &&
+      !!dodoSub.expires_at && new Date(dodoSub.expires_at).getTime() > Date.now();
+
+    const tEnd = Date.now();
+    if (tEnd - req.billingT0 > SLOW_MS) {
+      console.warn(
+        `[GET /api/billing/status] slow: ${tEnd - req.billingT0}ms ` +
+        `(auth ${tAuth - req.billingT0}ms, db ${tEnd - tAuth}ms) user=${userId}`,
+      );
+    }
 
     res.json({
       tier,
@@ -185,6 +212,7 @@ billingRouter.get('/status', verifyToken, async (req: any, res) => {
       currentPeriodEnd:     sub?.expires_at ?? null,
       cancelAtPeriodEnd,
       cancelAt:             cancelAtPeriodEnd ? dodoSub.expires_at : null,
+      canResume,
       pendingTier:          pendingVisible ? dodoSub.pending_tier : null,
       pendingInterval:      pendingVisible ? dodoSub.pending_interval : null,
       pendingEffectiveAt:   pendingVisible ? dodoSub.pending_effective_at : null,
@@ -201,22 +229,21 @@ billingRouter.get('/status', verifyToken, async (req: any, res) => {
 });
 
 // ── POST /api/billing/cancel ──────────────────────────────────────────────────
-// Dodo: cancel at period end (access kept until current_period_end).
+// Dodo: cancel at period end (access kept until current_period_end). Any
+// scheduled plan change is cancelled too, in Dodo and in our DB.
 // Google Play: 400 — cancelled in the Play Store.
 billingRouter.post('/cancel', verifyToken, async (req: any, res) => {
   const userId: string = req.user.id;
   console.log(`[POST /api/billing/cancel] invoked user=${userId}`);
   try {
     const live = await store.getLiveDodoSubscription(userId);
-    if (live && live.status && DODO_CANCELLABLE.has(live.status)) {
-      if (!isDodoConfigured()) {
-        sendPaymentsUnavailable(res);
-        return;
-      }
-      await getDodoClient().subscriptions.update(live.purchase_token, { cancel_at_next_billing_date: true });
-      await store.upsertDodoSubscription({ purchase_token: live.purchase_token, cancel_at_period_end: true });
-      console.log(`[POST /api/billing/cancel] dodo sub=${live.purchase_token} cancels at ${live.expires_at}`);
-      res.json({ success: true, cancelAt: live.expires_at });
+    if (live && live.status && DODO_CANCELLABLE.has(live.status) && !isDodoConfigured()) {
+      sendPaymentsUnavailable(res);
+      return;
+    }
+    const result = live ? await cancelSubscription({ client: getDodoClient(), store }, userId) : null;
+    if (result) {
+      res.status(result.status).json(result.body);
       return;
     }
 
@@ -231,7 +258,62 @@ billingRouter.post('/cancel', verifyToken, async (req: any, res) => {
     res.status(400).json({ error: 'No active subscription found' });
   } catch (err: any) {
     console.error('[POST /api/billing/cancel]', err?.message ?? err);
-    res.status(502).json({ error: 'cancel_failed' });
+    res.status(502).json({ error: 'cancel_failed', message: providerMessage(err) });
+  }
+});
+
+// ── POST /api/billing/resume ──────────────────────────────────────────────────
+// Undo cancel-at-period-end while the paid period is still running.
+billingRouter.post('/resume', verifyToken, async (req: any, res) => {
+  const userId: string = req.user.id;
+  try {
+    if (!isDodoConfigured()) {
+      sendPaymentsUnavailable(res);
+      return;
+    }
+    const result = await resumeSubscription({ client: getDodoClient(), store }, userId);
+    res.status(result.status).json(result.body);
+  } catch (err: any) {
+    console.error('[POST /api/billing/resume]', err?.message ?? err);
+    res.status(502).json({ error: 'resume_failed', message: providerMessage(err) });
+  }
+});
+
+// ── POST /api/billing/cancel-pending-change ───────────────────────────────────
+// "Keep my current plan": drops a scheduled downgrade (in Dodo when Dodo holds it).
+billingRouter.post('/cancel-pending-change', verifyToken, async (req: any, res) => {
+  const userId: string = req.user.id;
+  try {
+    if (!isDodoConfigured()) {
+      sendPaymentsUnavailable(res);
+      return;
+    }
+    const result = await cancelPendingChange({ client: getDodoClient(), store }, userId);
+    res.status(result.status).json(result.body);
+  } catch (err: any) {
+    console.error('[POST /api/billing/cancel-pending-change]', err?.message ?? err);
+    res.status(502).json({ error: 'cancel_pending_failed', message: providerMessage(err) });
+  }
+});
+
+// ── GET /api/billing/payment-status/:paymentId ────────────────────────────────
+// After the hosted checkout: the real status of the user's OWN payment (live
+// Dodo lookup) and whether the webhook has recorded it in our DB yet.
+billingRouter.get('/payment-status/:paymentId', verifyToken, async (req: any, res) => {
+  try {
+    if (!isDodoConfigured()) {
+      sendPaymentsUnavailable(res);
+      return;
+    }
+    const result = await getPaymentStatus(
+      { client: getDodoClient(), store },
+      { id: req.user.id, email: req.user.email },
+      String(req.params.paymentId ?? ''),
+    );
+    res.status(result.status).json(result.body);
+  } catch (err: any) {
+    console.error('[GET /api/billing/payment-status]', err?.message ?? err);
+    res.status(502).json({ error: 'payment_status_failed' });
   }
 });
 

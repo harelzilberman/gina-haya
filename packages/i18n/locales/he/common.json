@@ -57,7 +57,9 @@
     "errors": {
       "hasPlaySubscription": "יש לך כבר מנוי דרך Google Play. ניהול ושינוי המנוי נעשים ב-Google Play.",
       "unavailable": "התשלום באתר אינו זמין כרגע. נסו שוב מאוחר יותר, או רכשו באפליקציה.",
-      "generic": "משהו השתבש. נסו שוב."
+      "generic": "משהו השתבש. נסו שוב.",
+      "alreadyOnPlan": "זו כבר התוכנית שלך.",
+      "withReason": "הפעולה נכשלה: {{reason}}"
     },
     "success": {
       "polling": "מאשרים את התשלום…",
@@ -85,7 +87,30 @@
       "portalError": "לא הצלחנו לפתוח את פורטל התשלום. נסו שוב.",
       "playManagedTitle": "מנוהל ב-Google Play",
       "playManagedDesc": "התוכנית נרכשה באפליקציית גינה חיה ולכן מנוהלת ב-Google Play. לשינוי או לביטול, פתחו את המינויים שלכם ב-Google Play.",
-      "playManagedLink": "למינויים ב-Google Play"
+      "playManagedLink": "למינויים ב-Google Play",
+      "keepPlan": "השאר את {{name}}",
+      "keepPlanDone": "נשארת בתוכנית {{name}} — המעבר בוטל.",
+      "keepPlanError": "לא הצלחנו לבטל את המעבר. נסו שוב.",
+      "resume": "חידוש המנוי",
+      "resumed": "המנוי חודש — הוא יתחדש כרגיל ב-{{date}}.",
+      "resumeError": "לא הצלחנו לחדש את המנוי. נסו שוב."
+    },
+    "result": {
+      "failedTitle": "התשלום לא הושלם",
+      "failed": "התשלום נכשל ולא חויבת. אפשר לנסות שוב.",
+      "cancelled": "התשלום בוטל ולא חויבת.",
+      "tryAgain": "נסו שוב",
+      "processing": "התשלום עדיין בעיבוד…",
+      "notConfirmed": "עדיין אין אישור סופי לתשלום. אם חויבת, העדכון יופיע תוך כמה דקות — רעננו את הדף מאוחר יותר."
+    },
+    "modal": {
+      "switchingTo": "מעבר ל",
+      "confirmChange": "אישור שינוי",
+      "loadingPlan": "טוענים את התוכנית הנוכחית…"
+    },
+    "pricing": {
+      "switchTo": "מעבר ל{{name}}",
+      "cancelSubscription": "ביטול מנוי"
     }
   }
 }

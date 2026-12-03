@@ -26,7 +26,7 @@ export function dodoWebhookSecret(): string | null {
 }
 
 /** The subset of the SDK this codebase uses — lets tests pass a mock. */
-export type DodoClient = Pick<DodoPayments, 'subscriptions' | 'checkoutSessions' | 'customers' | 'products' | 'webhooks'>;
+export type DodoClient = Pick<DodoPayments, 'subscriptions' | 'checkoutSessions' | 'customers' | 'products' | 'webhooks' | 'payments'>;
 
 let client: DodoClient | null = null;
 

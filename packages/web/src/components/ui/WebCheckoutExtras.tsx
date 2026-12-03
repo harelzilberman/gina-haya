@@ -2,6 +2,7 @@ import type { CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GOOGLE_PLAY_URL } from '@gina-haya/shared';
 import { EN_HEADING } from '../../styles/fonts';
+import type { CheckoutErrorCode } from '../../utils/webCheckout';
 
 const MUTED = 'rgba(176,207,191,0.6)';
 const LINK  = '#00e5c3';
@@ -61,11 +62,16 @@ export function CheckoutFooter({ style }: { style?: CSSProperties }) {
   );
 }
 
-/** Translated text for a checkout error code. */
+/**
+ * Translated text for a checkout error. A generic error that came with the
+ * API's / payment provider's own reason shows that reason.
+ */
 export function useCheckoutErrorText() {
   const { t } = useTranslation('common');
-  return (code: 'has_play_subscription' | 'unavailable' | 'generic') =>
+  return (code: CheckoutErrorCode, message?: string) =>
     code === 'has_play_subscription' ? t('webCheckout.errors.hasPlaySubscription')
     : code === 'unavailable'         ? t('webCheckout.errors.unavailable')
+    : code === 'already_on_plan'     ? t('webCheckout.errors.alreadyOnPlan')
+    : message                        ? t('webCheckout.errors.withReason', { reason: message })
     :                                  t('webCheckout.errors.generic');
 }

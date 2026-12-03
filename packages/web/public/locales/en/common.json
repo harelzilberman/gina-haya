@@ -58,7 +58,9 @@
     "errors": {
       "hasPlaySubscription": "You already have a subscription through Google Play. Manage or change it in Google Play.",
       "unavailable": "Payment on the website is unavailable right now. Please try again later, or buy in the app.",
-      "generic": "Something went wrong. Please try again."
+      "generic": "Something went wrong. Please try again.",
+      "alreadyOnPlan": "This is already your plan.",
+      "withReason": "That did not work: {{reason}}"
     },
     "success": {
       "polling": "Confirming your payment…",
@@ -86,7 +88,30 @@
       "portalError": "Could not open the payment portal. Please try again.",
       "playManagedTitle": "Managed in Google Play",
       "playManagedDesc": "Your plan was bought in the Gina Haya app, so it is managed in Google Play. To change or cancel it, open your Google Play subscriptions.",
-      "playManagedLink": "Open Google Play subscriptions"
+      "playManagedLink": "Open Google Play subscriptions",
+      "keepPlan": "Keep {{name}}",
+      "keepPlanDone": "You are staying on {{name}} — the switch was cancelled.",
+      "keepPlanError": "Could not cancel the switch. Please try again.",
+      "resume": "Resume subscription",
+      "resumed": "Your subscription is back on — it renews on {{date}}.",
+      "resumeError": "Could not resume the subscription. Please try again."
+    },
+    "result": {
+      "failedTitle": "Payment not completed",
+      "failed": "The payment failed and you were not charged. You can try again.",
+      "cancelled": "The payment was cancelled and you were not charged.",
+      "tryAgain": "Try again",
+      "processing": "Your payment is still processing…",
+      "notConfirmed": "We do not have a final confirmation for this payment yet. If you were charged, the update will appear within a few minutes — refresh the page later."
+    },
+    "modal": {
+      "switchingTo": "Switching to",
+      "confirmChange": "Confirm change",
+      "loadingPlan": "Loading your current plan…"
+    },
+    "pricing": {
+      "switchTo": "Switch to {{name}}",
+      "cancelSubscription": "Cancel subscription"
     }
   }
 }

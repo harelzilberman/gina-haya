@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { PlayBadge } from '../components/ui/PlayBadge';
 import { playStoreUrl } from '../config/app-links';
 import { EN_HEADING } from '../styles/fonts';
-import { getLimits, TIER_PRICING } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, tierDisplayName } from '@gina-haya/shared';
 
 const FREE_L   = getLimits('free');
 const GP_L     = getLimits('gardener_pro');
@@ -381,7 +381,7 @@ export function AppPage() {
                 {isHe ? '\u05de\u05d5\u05de\u05dc\u05e5' : 'Recommended'}
               </span>
               <p style={{ fontFamily: EN_HEADING, fontSize: '10px', fontWeight: 700, letterSpacing: '0.18em', textTransform: 'uppercase', color: BIO_CYAN, marginBottom: '12px' }}>
-                {isHe ? GP_L.displayNameHe : 'Grower'}
+                {tierDisplayName('gardener_pro', i18n.language)}
               </p>
               <p style={{ fontFamily: FRANK, fontSize: '36px', fontWeight: 700, color: TEXT, marginBottom: '4px' }}>
                 {isHe ? `${GP_PRICE} ₪` : `₪${GP_PRICE}`}

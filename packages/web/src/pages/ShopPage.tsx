@@ -1,20 +1,16 @@
-import { useState, useEffect, useRef } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useCredits } from '../hooks/useCredits';
 import { useAuthStore } from '../stores/authStore';
 import { api } from '../api/client';
 import BIODYNAMIC_RAW from '../../../shared/data/biodynamic-products.json';
 import { EN_HEADING } from '../styles/fonts';
-import { getLimits, TIER_PRICING } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, tierDisplayName } from '@gina-haya/shared';
 import { WEB_CHECKOUT_ENABLED, SHOW_PHYSICAL_PRODUCTS } from '../config/checkout';
 import { GooglePlayButton, PlayCheckoutNotice } from '../components/ui/GooglePlayButton';
 import { CheckoutFooter, useCheckoutErrorText } from '../components/ui/WebCheckoutExtras';
-import {
-  startPackCheckout,
-  pollBillingStatus,
-  readPendingCheckout,
-  clearPendingCheckout,
-} from '../utils/webCheckout';
+import { startPackCheckout } from '../utils/webCheckout';
+import { CheckoutReturnBanner } from '../components/ui/CheckoutReturnBanner';
 import { useTranslation } from 'react-i18next';
 
 const GP_L     = getLimits('gardener_pro');
@@ -280,8 +276,6 @@ const LEGACY_CART_STORAGE_KEY = 'gina-haya-shop-cart';
 export function ShopPage() {
   const { user } = useAuthStore();
   const { credits, refresh: refreshCredits } = useCredits();
-  const [searchParams] = useSearchParams();
-  const status = searchParams.get('status');
 
   // ── Website checkout (Dodo): one pack = one checkout ──
   const { session } = useAuthStore();
@@ -303,51 +297,13 @@ export function ShopPage() {
     setCheckoutError(null);
     const result = await startPackCheckout(session.access_token, product.id);
     if (result.type === 'error') {
-      setCheckoutError(checkoutErrorText(result.code));
+      setCheckoutError(checkoutErrorText(result.code, result.message));
       setBuying(null);
     }
     // 'redirect': the browser is leaving for the Dodo checkout page
   }
 
-  // ── Post-payment banner (back from Dodo at /shop?status=success) ──
-  // Polls /api/billing/status for up to ~20 s until the pack purchase has been
-  // recorded by the webhook, then refreshes the credits.
-  const [paymentBanner, setPaymentBanner] = useState<'pending' | 'done' | 'timeout' | null>(
-    status === 'success' ? 'pending' : null
-  );
-  const pollCancelled = useRef(false);
-
-  useEffect(() => {
-    function clearStatusParam() {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('status');
-      window.history.replaceState({}, '', url.toString());
-    }
-
-    if (status !== 'success') {
-      if (status) clearStatusParam();
-      return;
-    }
-    clearStatusParam();
-    if (!session?.access_token) return;
-
-    const pending = readPendingCheckout();
-    const since = pending?.kind === 'pack' ? new Date(pending.startedAt).getTime() - 60_000 : 0;
-    pollCancelled.current = false;
-    pollBillingStatus(
-      session.access_token,
-      s => !!s.latestPackPurchaseAt && new Date(s.latestPackPurchaseAt).getTime() >= since,
-      () => pollCancelled.current,
-    ).then(async confirmed => {
-      if (pollCancelled.current) return;
-      await refreshCredits();
-      clearPendingCheckout();
-      setPaymentBanner(confirmed ? 'done' : 'timeout');
-    });
-
-    return () => { pollCancelled.current = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.access_token]);
+  // ── Back from the Dodo checkout: see <CheckoutReturnBanner> (real payment status). ──
 
   const hasAnyCredits = credits.analysis.available > 0 || credits.tracker.available > 0 || credits.garden.available > 0;
 
@@ -566,49 +522,15 @@ export function ShopPage() {
 
         {!WEB_CHECKOUT_ENABLED && <PlayCheckoutNotice style={{ background: HEADER }} />}
 
-        {/* ── Post-payment banners ── */}
-        {paymentBanner === 'pending' && (
-          <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
-            <div style={{
-              backgroundColor: 'rgba(0,229,195,0.07)',
-              border: '1px solid rgba(0,229,195,0.25)',
-              borderRadius: '10px',
-              padding: '14px 20px',
-              fontFamily: EN_HEADING, fontSize: '14px', color: GOLD,
-              display: 'flex', alignItems: 'center', gap: '10px',
-            }}>
-              <span style={{ animation: 'spin 1s linear infinite', display: 'inline-block' }}>⟳</span>
-              {tCommon('webCheckout.success.polling')}
-              <style>{`@keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }`}</style>
-            </div>
-          </div>
-        )}
-        {paymentBanner === 'done' && (
-          <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
-            <div style={{
-              backgroundColor: 'rgba(143,191,127,0.1)',
-              border: '1px solid rgba(143,191,127,0.3)',
-              borderRadius: '10px',
-              padding: '14px 20px',
-              fontFamily: FRANK, fontSize: '15px', color: '#8FBF7F',
-            }}>
-              🎉 {tCommon('webCheckout.success.packConfirmed')}
-            </div>
-          </div>
-        )}
-        {paymentBanner === 'timeout' && (
-          <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
-            <div style={{
-              backgroundColor: 'rgba(200,169,81,0.08)',
-              border: '1px solid rgba(200,169,81,0.3)',
-              borderRadius: '10px',
-              padding: '14px 20px',
-              fontFamily: FRANK, fontSize: '15px', color: GOLD,
-            }}>
-              {tCommon('webCheckout.success.packPending')}
-            </div>
-          </div>
-        )}
+        {/* ── Back from the checkout: real payment status ── */}
+        <div style={{ maxWidth: '900px', margin: '0 auto', padding: '0 20px' }}>
+          <CheckoutReturnBanner
+            onSucceeded={refreshCredits}
+            successText={() => `🎉 ${tCommon('webCheckout.success.packConfirmed')}`}
+            fallbackPath="/shop"
+            style={{ marginTop: '16px', fontFamily: FRANK, fontSize: '15px' }}
+          />
+        </div>
         {WEB_CHECKOUT_ENABLED && checkoutError && (
           <div style={{ maxWidth: '900px', margin: '0 auto', padding: '16px 20px 0' }}>
             <div role="alert" style={{
@@ -842,7 +764,7 @@ export function ShopPage() {
               {/* Subscription column */}
               <div>
                 <div style={{ fontFamily: FRANK, fontSize: '15px', color: GOLD, fontWeight: 700, marginBottom: '10px' }}>
-                  מפתח לבית המלאכה — {GP_L.displayNameHe}
+                  מפתח לבית המלאכה — {tierDisplayName('gardener_pro', 'he')}
                 </div>
                 <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '7px', marginBottom: '16px' }}>
                   {[`${GP_L.maxChupChuPerMonth} שיחות עם צ'ופצ'ו בחודש`, `${GP_L.maxVisionLooksPerMonth} ניתוחי AI בחודש`, `עד ${GP_L.maxTrackers} מעקבי גידול`].map(item => (

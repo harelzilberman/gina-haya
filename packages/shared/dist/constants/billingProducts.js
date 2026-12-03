@@ -11,6 +11,7 @@
  */
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.WEB_PRODUCTS = exports.PLAY_SUBSCRIPTION_SKUS = exports.PAID_TIER_NAME_HE = exports.PAID_TIER_NAME_EN = exports.PACK_SIZES = exports.PACK_TYPES = exports.BILLING_INTERVALS = exports.PAID_TIERS = void 0;
+exports.tierDisplayName = tierDisplayName;
 exports.packProductId = packProductId;
 exports.subscriptionKey = subscriptionKey;
 exports.packKey = packKey;
@@ -34,6 +35,21 @@ exports.PAID_TIER_NAME_HE = {
     advanced: 'גנן מתקדם',
     professional: 'גנן מקצועי',
 };
+const TIER_NAME = {
+    en: { free: 'Free', ...exports.PAID_TIER_NAME_EN, owner: 'Owner' },
+    he: { free: 'גנן', ...exports.PAID_TIER_NAME_HE, owner: 'בעלים' },
+};
+/**
+ * THE customer-facing name of an internal tier key, for every screen:
+ *   gardener_pro → Grower / גנן ביתי, advanced → Gardener / גנן מתקדם,
+ *   professional → Professional / גנן מקצועי (plus free and owner).
+ * `lang` is an i18n language code; anything that is not Hebrew gets English.
+ */
+function tierDisplayName(tier, lang) {
+    const names = (lang ?? '').toLowerCase().startsWith('he') ? TIER_NAME.he : TIER_NAME.en;
+    const key = tier ?? 'free';
+    return names[key] ?? key;
+}
 /**
  * Google Play subscription product IDs (Play Console) → tier.
  * The Android app and the API's Play verification both read this.

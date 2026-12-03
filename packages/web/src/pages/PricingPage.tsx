@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useAuthStore } from '../stores/authStore';
 import { useUpgradeModalStore } from '../stores/upgradeModalStore';
 import { useToastStore } from '../stores/toastStore';
-import { getLimits, TIER_PRICING, TIER_ORDER } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, TIER_ORDER, PAID_TIERS, paidTierRank, tierDisplayName } from '@gina-haya/shared';
 import { savePurchaseIntent, readPurchaseIntent, clearPurchaseIntent } from '../utils/purchaseIntent';
 import { EN_HEADING } from '../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../config/checkout';
@@ -91,17 +91,19 @@ export function PricingPage() {
   const { show: showGlobalToast } = useToastStore();
   const navigate = useNavigate();
   const { i18n, t } = useTranslation('billing');
+  const { t: tc } = useTranslation('common');
   const isHe = i18n.language === 'he';
   const [isAnnual, setIsAnnual] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(null);
   const [toastVisible, setToastVisible] = useState(false);
 
   const currentTier = (profile?.subscription_tier ?? 'free') as ActiveTier;
+  // A paying subscriber sees "switch to" on cheaper plans and "cancel" on Free.
+  const isPaying = !!profile && (PAID_TIERS as readonly string[]).includes(currentTier);
 
-  // Derive tier display name based on language
+  // Tier display name in the UI language (one shared helper).
   function tierName(tier: string): string {
-    if (isHe) return getLimits(tier as ActiveTier).displayNameHe;
-    return t(`tierNames.${tier}`);
+    return tierDisplayName(tier, i18n.language);
   }
 
   // Feature lists — generated here so t() interpolation runs at render time
@@ -225,6 +227,15 @@ export function PricingPage() {
 
   const upgradeBtn = (tier: string) => !WEB_CHECKOUT_ENABLED ? (
     <GooglePlayButton fullWidth />
+  ) : isPaying && tier === currentTier ? (
+    <div style={{
+      display: 'block', width: '100%', textAlign: 'center', boxSizing: 'border-box',
+      fontFamily: isHe ? FRANK : EN_HEADING, fontSize: '15px', fontWeight: 700,
+      color: MUTED, background: 'rgba(255,255,255,0.04)',
+      padding: '13px', borderRadius: '100px', border: '1px solid rgba(0,229,195,0.15)',
+    }}>
+      {t('pricing.currentPlanBadge')}
+    </div>
   ) : (
     <button
       onClick={() => handleUpgradeClick(tier)}
@@ -238,7 +249,9 @@ export function PricingPage() {
       onMouseEnter={e => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1.1)'; }}
       onMouseLeave={e => { (e.currentTarget as HTMLElement).style.filter = 'none'; }}
     >
-      {t('pricing.upgradeTo', { name: tierName(tier) })}
+      {isPaying && paidTierRank(tier) < paidTierRank(currentTier)
+        ? tc('webCheckout.pricing.switchTo', { name: tierName(tier) })
+        : t('pricing.upgradeTo', { name: tierName(tier) })}
     </button>
   );
 
@@ -350,7 +363,7 @@ export function PricingPage() {
               {FREE_FEATURES.map((f, i) => <FeatureRow key={i} {...f} />)}
             </div>
             <Link
-              to="/signup"
+              to={isPaying ? '/billing#cancel-subscription' : '/signup'}
               style={{
                 display: 'block', textAlign: 'center',
                 fontFamily: isHe ? FRANK : EN_HEADING, fontSize: '15px', fontWeight: 700,
@@ -361,7 +374,7 @@ export function PricingPage() {
               onMouseEnter={e => { (e.currentTarget as HTMLElement).style.filter = 'brightness(1.1)'; }}
               onMouseLeave={e => { (e.currentTarget as HTMLElement).style.filter = 'none'; }}
             >
-              {t('pricing.startFree')}
+              {isPaying ? tc('webCheckout.pricing.cancelSubscription') : t('pricing.startFree')}
             </Link>
           </div>
 

@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useUpgradeModalStore } from '../../stores/upgradeModalStore';
 import { useAuthStore } from '../../stores/authStore';
 import { useTier } from '../../hooks/useTier';
-import { getLimits, TIER_PRICING, TIER_ORDER } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, TIER_ORDER, PAID_TIERS, tierDisplayName as sharedTierName } from '@gina-haya/shared';
 import type { SubscriptionTier } from '@gina-haya/shared';
 import { savePurchaseIntent } from '../../utils/purchaseIntent';
 import { EN_HEADING } from '../../styles/fonts';
 import { WEB_CHECKOUT_ENABLED } from '../../config/checkout';
 import { GooglePlayButton } from './GooglePlayButton';
 import { CheckoutFooter, useCheckoutErrorText } from './WebCheckoutExtras';
-import { startSubscriptionCheckout } from '../../utils/webCheckout';
+import { startSubscriptionCheckout, type BillingStatus } from '../../utils/webCheckout';
+import { api } from '../../api/client';
 
 const EARTH    = '#050d0a';
 const SOIL     = '#111f18';
@@ -39,27 +40,45 @@ const _g = getLimits('gardener_pro');
 const _a = getLimits('advanced');
 const _p = getLimits('professional');
 
-const TIER_NAMES_EN: Record<string, string> = {
-  free:         'Free',
-  gardener_pro: 'Grower',
-  advanced:     'Gardener',
-  professional: 'Professional',
-};
-
 export function UpgradeModal() {
   const { close, billingPeriod, targetTier } = useUpgradeModalStore();
   const { session, profile, loadProfile } = useAuthStore();
-  const { tier: currentTier }   = useTier();
+  const { tier: profileTier }   = useTier();
   const { i18n, t }              = useTranslation('billing');
+  const { t: tc }                = useTranslation('common');
   const isHe                    = i18n.language === 'he';
   const navigate                 = useNavigate();
   const [loading, setLoading]    = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const errorText                = useCheckoutErrorText();
+  const inFlight                 = useRef(false);
 
-  // Returns display name for a tier in the current UI language.
-  const tierDisplayName = (tier: string) =>
-    isHe ? getLimits(tier as SubscriptionTier).displayNameHe : (TIER_NAMES_EN[tier] ?? tier);
+  // The current plan is read FRESH from /api/billing/status when the modal opens —
+  // the profile can be stale right after a plan change.
+  const [fresh, setFresh]               = useState<BillingStatus | null>(null);
+  const [freshLoading, setFreshLoading] = useState<boolean>(!!session?.access_token);
+  useEffect(() => {
+    const token = session?.access_token;
+    if (!token) { setFreshLoading(false); return; }
+    let alive = true;
+    api.get<BillingStatus>('/api/billing/status', token)
+      .then(s => { if (alive) setFresh(s); })
+      .catch(() => { /* fall back to the profile tier */ })
+      .finally(() => { if (alive) setFreshLoading(false); });
+    return () => { alive = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const currentTier = (fresh?.tier ?? profileTier) as SubscriptionTier;
+  const isPaying    = (PAID_TIERS as readonly string[]).includes(currentTier);
+  const targetInterval = billingPeriod === 'annual' ? 'yearly' : 'monthly';
+  const alreadyOnTarget = !!targetTier && targetTier === currentTier &&
+    (fresh?.provider !== 'dodo' || !fresh?.interval || fresh.interval === targetInterval);
+  const targetIsCheaper = !!targetTier &&
+    TIER_ORDER.indexOf(targetTier as SubscriptionTier) < TIER_ORDER.indexOf(currentTier);
+
+  // Returns display name for a tier in the current UI language (one shared helper).
+  const tierDisplayName = (tier: string) => sharedTierName(tier, i18n.language);
 
   // Feature lists — generated here so t() runs at render time for correct language.
   const TIER_FEATURES: Record<string, string[]> = {
@@ -100,6 +119,7 @@ export function UpgradeModal() {
   // Called when a tier card's upgrade button is clicked.
   const handleUpgrade = (tier: SubscriptionTier) => {
     if (tier === 'free' || !WEB_CHECKOUT_ENABLED) return;
+    if (inFlight.current) return; // no double submit
 
     if (!session?.access_token) {
       savePurchaseIntent({ tier, billingPeriod, returnTo: '/pricing' });
@@ -108,25 +128,28 @@ export function UpgradeModal() {
       return;
     }
 
+    inFlight.current = true;
     setLoading(tier);
     setCheckoutError(null);
     const interval = billingPeriod === 'annual' ? 'yearly' : 'monthly';
-    startSubscriptionCheckout(session.access_token, tier, interval).then(async result => {
-      if (result.type === 'redirect') return; // leaving for the Dodo checkout page
+    startSubscriptionCheckout(session.access_token, tier, interval).then(result => {
+      if (result.type === 'redirect') return; // leaving for the Dodo checkout page — stay disabled
+      inFlight.current = false;
+      setLoading(null);
       if (result.type === 'error') {
-        setCheckoutError(errorText(result.code));
+        setCheckoutError(errorText(result.code, result.message));
         return;
       }
       // Existing website subscriber — the plan was changed in place (no new checkout).
-      await loadProfile();
+      // Close BEFORE the profile reloads, so the modal never shows the new plan as "current".
       close();
       navigate(`/billing?status=${
         result.effective === 'period_end' ? 'downgradeScheduled' : result.settling ? 'upgradeSettling' : 'upgraded'
       }`);
-    }).finally(() => {
-      setLoading(null);
+      void loadProfile();
     });
   };
+  const busy = loading !== null;
 
   const errorBox = checkoutError && (
     <p role="alert" style={{ fontFamily: EN_HEADING, fontSize: '13px', color: '#f87171', margin: 0, textAlign: 'center' }}>
@@ -186,7 +209,9 @@ export function UpgradeModal() {
                 color:      GOLD,
                 margin:     '0 0 4px',
               }}>
-                {targetTier ? t('modal.confirmTitle') : t('modal.selectTitle')}
+                {isPaying
+                  ? tc('webCheckout.billing.changePlanTitle')
+                  : targetTier ? t('modal.confirmTitle') : t('modal.selectTitle')}
               </h2>
               <p style={{
                 fontFamily: EN_HEADING,
@@ -245,7 +270,7 @@ export function UpgradeModal() {
                       {t('modal.currentPlan')}
                     </span>
                     <span style={{ fontFamily: EN_HEADING, fontSize: '14px', color: `${PARCH}88`, fontWeight: 600 }}>
-                      {tierDisplayName(currentTier)}
+                      {freshLoading ? '…' : tierDisplayName(currentTier)}
                     </span>
                   </div>
                 )}
@@ -264,7 +289,7 @@ export function UpgradeModal() {
                   border:          `1.5px solid ${GOLD}99`,
                 }}>
                   <span style={{ fontFamily: EN_HEADING, fontSize: '13px', color: `${PARCH}CC` }}>
-                    {t('modal.upgradingTo')}
+                    {targetIsCheaper ? tc('webCheckout.modal.switchingTo') : t('modal.upgradingTo')}
                   </span>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '2px' }}>
                     <span style={{ fontFamily: headingFont, fontSize: '16px', color: GOLD, fontWeight: 700 }}>
@@ -282,6 +307,12 @@ export function UpgradeModal() {
               {billingPeriod === 'annual' && (
                 <p style={{ fontFamily: EN_HEADING, fontSize: '12px', color: `${PARCH}66`, margin: 0 }}>
                   {t('modal.annualOneTime')}
+                </p>
+              )}
+
+              {WEB_CHECKOUT_ENABLED && !freshLoading && alreadyOnTarget && (
+                <p role="status" style={{ fontFamily: EN_HEADING, fontSize: '13px', color: SAGE, margin: 0, textAlign: 'center' }}>
+                  {tc('webCheckout.errors.alreadyOnPlan')}
                 </p>
               )}
 
@@ -307,27 +338,31 @@ export function UpgradeModal() {
                 ) : (
                 <button
                   onClick={() => handleUpgrade(targetTier as SubscriptionTier)}
-                  disabled={loading === targetTier}
+                  disabled={busy || freshLoading || alreadyOnTarget}
+                  aria-busy={busy}
                   style={{
                     flex:            2,
                     padding:         '11px',
                     borderRadius:    '8px',
                     border:          'none',
-                    backgroundColor: loading !== targetTier ? GOLD : `${GOLD}44`,
+                    backgroundColor: !(busy || freshLoading || alreadyOnTarget) ? GOLD : `${GOLD}44`,
                     fontFamily:      headingFont,
                     fontWeight:      600,
                     fontSize:        '15px',
                     color:           EARTH,
-                    cursor:          loading !== targetTier ? 'pointer' : 'default',
+                    cursor:          !(busy || freshLoading || alreadyOnTarget) ? 'pointer' : 'default',
                     transition:      'filter 0.15s',
                   }}
                   onMouseEnter={e => {
-                    if (loading !== targetTier)
+                    if (!busy)
                       (e.currentTarget as HTMLElement).style.filter = 'brightness(1.1)';
                   }}
                   onMouseLeave={e => { (e.currentTarget as HTMLElement).style.filter = 'none'; }}
                 >
-                  {loading === targetTier ? '...' : t('modal.continueToPayment')}
+                  {busy ? '...'
+                    : freshLoading ? tc('webCheckout.modal.loadingPlan')
+                    : isPaying ? tc('webCheckout.modal.confirmChange')
+                    : t('modal.continueToPayment')}
                 </button>
                 )}
               </div>
@@ -458,7 +493,7 @@ export function UpgradeModal() {
                     ) : (
                       <button
                         onClick={() => handleUpgrade(tier)}
-                        disabled={loading === tier}
+                        disabled={busy || freshLoading}
                         style={{
                           width:           '100%',
                           padding:         '10px',
@@ -469,8 +504,8 @@ export function UpgradeModal() {
                           fontWeight:      600,
                           fontSize:        '13px',
                           color:           isPro ? EARTH : GOLD,
-                          cursor:          loading === tier ? 'default' : 'pointer',
-                          opacity:         loading === tier ? 0.7 : 1,
+                          cursor:          busy || freshLoading ? 'default' : 'pointer',
+                          opacity:         busy || freshLoading ? 0.7 : 1,
                           transition:      'filter 0.15s, background-color 0.15s',
                         }}
                         onMouseEnter={e => {

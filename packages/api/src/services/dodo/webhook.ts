@@ -64,6 +64,10 @@ const KEEP_UNTIL_PERIOD_END = new Set([
   'subscription.on_hold', 'subscription.failed', 'subscription.past_due', 'subscription.paused', 'subscription.cancelled',
 ]);
 
+const NO_PENDING = {
+  pending_tier: null, pending_interval: null, pending_effective_at: null, pending_in_provider: false,
+} as { pending_tier: string | null; pending_interval: string | null; pending_effective_at: string | null; pending_in_provider: boolean };
+
 async function resolveUser(store: BillingStore, data: any): Promise<string | null> {
   const metaUser = data?.metadata?.user_id;
   if (typeof metaUser === 'string' && metaUser && await store.userExists(metaUser)) return metaUser;
@@ -230,9 +234,35 @@ async function handleSubscription(type: string, s: any, deps: WebhookDeps): Prom
     }
   }
 
+  // Dodo is the source of truth for a change IT holds: a customer can schedule,
+  // replace or cancel one in the Dodo customer portal, so mirror what the payload
+  // reports (only when the payload carries the field at all).
+  if (s && Object.prototype.hasOwnProperty.call(s, 'scheduled_change')) {
+    const sc = s.scheduled_change;
+    if (sc?.product_id) {
+      const scProduct = webProductByKey(catalog?.keyForProductId(sc.product_id));
+      if (scProduct && scProduct.entitlement.kind === 'subscription') {
+        pending = {
+          pending_tier:         scProduct.entitlement.tier,
+          pending_interval:     scProduct.entitlement.interval,
+          pending_effective_at: sc.effective_at ?? s?.next_billing_date ?? null,
+          pending_in_provider:  true,
+        };
+      } else {
+        console.warn(`[dodo/webhook] ${type} sub=${subId}: scheduled change to unknown product ${sc.product_id} — ignored`);
+      }
+    } else if (pending.pending_in_provider) {
+      // Dodo no longer holds the change we recorded (cancelled in the portal, or replaced).
+      pending = { ...NO_PENDING };
+    }
+  }
+
+  // A subscription that ends at the period end has no plan change after it.
+  if (s?.cancel_at_next_billing_date) pending = { ...NO_PENDING };
+
   // Once the subscription is on the pending plan, the pending change is done.
   if (pending.pending_tier && pending.pending_tier === tier && (pending.pending_interval ?? interval) === interval) {
-    pending = { pending_tier: null, pending_interval: null, pending_effective_at: null, pending_in_provider: false };
+    pending = { ...NO_PENDING };
   }
 
   const status: string = s?.status ?? 'unknown';

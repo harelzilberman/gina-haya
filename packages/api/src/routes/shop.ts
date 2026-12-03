@@ -119,7 +119,9 @@ shopRouter.post('/checkout', async (req: any, res) => {
       customerId: await supabaseBillingStore.getUserDodoCustomer(userId),
       kind:       'pack',
       key:        product.key,
-      returnUrl:  `${webBaseUrl()}/shop?status=success`,
+      // Dodo replaces our query string with ?payment_id=…; the page asks
+      // GET /api/billing/payment-status/:paymentId for the real outcome.
+      returnUrl:  `${webBaseUrl()}/shop`,
     });
     res.json({ checkoutUrl });
   } catch (err: any) {

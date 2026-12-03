@@ -33,6 +33,23 @@ export const PAID_TIER_NAME_HE: Record<PaidTier, string> = {
   professional: 'גנן מקצועי',
 };
 
+const TIER_NAME: Record<'he' | 'en', Record<string, string>> = {
+  en: { free: 'Free', ...PAID_TIER_NAME_EN, owner: 'Owner' },
+  he: { free: 'גנן', ...PAID_TIER_NAME_HE, owner: 'בעלים' },
+};
+
+/**
+ * THE customer-facing name of an internal tier key, for every screen:
+ *   gardener_pro → Grower / גנן ביתי, advanced → Gardener / גנן מתקדם,
+ *   professional → Professional / גנן מקצועי (plus free and owner).
+ * `lang` is an i18n language code; anything that is not Hebrew gets English.
+ */
+export function tierDisplayName(tier: string | null | undefined, lang: string | null | undefined): string {
+  const names = (lang ?? '').toLowerCase().startsWith('he') ? TIER_NAME.he : TIER_NAME.en;
+  const key = tier ?? 'free';
+  return names[key] ?? key;
+}
+
 /**
  * Google Play subscription product IDs (Play Console) → tier.
  * The Android app and the API's Play verification both read this.

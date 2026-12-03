@@ -21,6 +21,13 @@ export declare const PAID_TIER_NAME_EN: Record<PaidTier, string>;
 /** Hebrew plan names (same values as TIER_LIMITS[*].displayNameHe). */
 export declare const PAID_TIER_NAME_HE: Record<PaidTier, string>;
 /**
+ * THE customer-facing name of an internal tier key, for every screen:
+ *   gardener_pro → Grower / גנן ביתי, advanced → Gardener / גנן מתקדם,
+ *   professional → Professional / גנן מקצועי (plus free and owner).
+ * `lang` is an i18n language code; anything that is not Hebrew gets English.
+ */
+export declare function tierDisplayName(tier: string | null | undefined, lang: string | null | undefined): string;
+/**
  * Google Play subscription product IDs (Play Console) → tier.
  * The Android app and the API's Play verification both read this.
  */

@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { EN_HEADING } from '../../styles/fonts';
-import { getLimits, TIER_PRICING, TIER_ORDER, type TierLimits } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, TIER_ORDER, tierDisplayName, type TierLimits } from '@gina-haya/shared';
 import { WEB_CHECKOUT_ENABLED } from '../../config/checkout';
 import { GooglePlayButton } from '../ui/GooglePlayButton';
 import { AppAltLink } from '../ui/WebCheckoutExtras';
@@ -64,7 +64,7 @@ export function UpgradeModal({ isOpen, onClose, limitType, currentTier = 'free',
   const upgradeTier = resolveUpgradeTier(limitType, currentTier, isDaily);
   const target      = getLimits(upgradeTier);
   const vars = {
-    tier:          t(`tierNames.${upgradeTier}`),
+    tier:          tierDisplayName(upgradeTier, i18n.language),
     price:         TIER_PRICING[upgradeTier]?.monthly,
     plants:        target.maxPlantsPerGarden,
     gardens:       target.maxGardens,

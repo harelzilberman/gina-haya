@@ -21,6 +21,8 @@ import { buildCatalog, isCatalogComplete, lookup, refreshCatalog, listAllProduct
 import { verifyDodoWebhook } from '../services/dodo/client';
 import { handleDodoWebhook, processDodoEvent, type WebhookDeps } from '../services/dodo/webhook';
 import { changeDodoPlan } from '../services/dodo/changePlan';
+import { cancelPendingChange, cancelSubscription, resumeSubscription, getPaymentStatus, paymentState } from '../services/dodo/manage';
+import { createDodoCheckout } from '../services/dodo/checkout';
 import { dodoGrantsAccess, tierOnGrant, tierOnLoss, higherTier } from '../services/dodo/access';
 import type { BillingStore, DodoSubRow, DodoSubUpsert, PackPurchase } from '../services/dodo/store';
 import { classifyPlanChange, isPendingDue, PENDING_DUE_TOLERANCE_MS } from '../services/planChange';
@@ -603,6 +605,299 @@ await section('11. Play / Dodo isolation', async () => {
   }
   assert(filters.some(([c, v]) => c === 'platform' && v === 'google_play'), 'reconcile query filtered to platform = google_play');
   assert(!filters.some(([c, v]) => c === 'platform' && v === 'dodo'), 'reconcile never selects dodo rows');
+});
+
+// ── mocks for customer actions / payment status ──────────────────────────────
+function dodoErr(status: number, message: string) {
+  return DodoPayments.APIError.generate(status, { message }, message, new Headers());
+}
+function manageClient(opts: { cancelChangeError?: number; stillScheduled?: boolean } = {}) {
+  const calls: Array<{ method: string; args: any[] }> = [];
+  const subscriptions = {
+    async cancelChangePlan(id: string) {
+      calls.push({ method: 'cancelChangePlan', args: [id] });
+      if (opts.cancelChangeError) throw dodoErr(opts.cancelChangeError, 'no scheduled change');
+    },
+    async retrieve(id: string) {
+      calls.push({ method: 'retrieve', args: [id] });
+      return { subscription_id: id, scheduled_change: opts.stillScheduled ? { product_id: 'x', effective_at: future() } : null };
+    },
+    async update(id: string, body: any) { calls.push({ method: 'update', args: [id, body] }); return {}; },
+  };
+  return { client: { subscriptions } as any, calls };
+}
+function paymentsClient(payments: Record<string, any>) {
+  const calls: string[] = [];
+  return {
+    calls,
+    client: { payments: { async retrieve(id: string) {
+      calls.push(id);
+      if (!payments[id]) throw dodoErr(404, 'payment not found');
+      return payments[id];
+    } } } as any,
+  };
+}
+const U1 = { id: 'u1', email: 'a@b.c' };
+
+await section('12. Payment status after checkout (GET /payment-status)', async () => {
+  eq(paymentState('succeeded'), 'succeeded', 'succeeded');
+  eq(paymentState('failed'), 'failed', 'failed');
+  eq(paymentState('cancelled'), 'cancelled', 'cancelled');
+  eq(paymentState('requires_customer_action'), 'processing', 'requires_customer_action → processing');
+  eq(paymentState(null), 'processing', 'no status → processing');
+
+  const store = newStore();
+  const pay = (over: Record<string, unknown>) => ({
+    payment_id: 'pay_x', status: 'succeeded', subscription_ids: [],
+    customer: { customer_id: 'cus_1', email: 'a@b.c', name: 'A' }, metadata: { user_id: 'u1' }, ...over,
+  });
+  const { client, calls } = paymentsClient({
+    pay_ok:      pay({ payment_id: 'pay_ok' }),
+    pay_failed:  pay({ payment_id: 'pay_failed', status: 'failed' }),
+    pay_cxl:     pay({ payment_id: 'pay_cxl', status: 'cancelled' }),
+    pay_wait:    pay({ payment_id: 'pay_wait', status: 'requires_customer_action' }),
+    pay_other:   pay({ payment_id: 'pay_other', metadata: { user_id: 'u2' }, customer: { customer_id: 'cus_2', email: 'x@y.z', name: 'X' } }),
+    pay_sub:     pay({ payment_id: 'pay_sub', subscription_ids: ['sub_9'] }),
+    pay_nometa:  pay({ payment_id: 'pay_nometa', metadata: {}, customer: { customer_id: 'cus_2', email: 'x@y.z', name: 'X' } }),
+  });
+  const d = { client, store };
+
+  let r = await getPaymentStatus(d, U1, 'pay_ok');
+  eq(r.status, 200, 'own pack payment → 200');
+  eq([r.body.status, r.body.kind, r.body.recorded], ['succeeded', 'pack', false], 'succeeded but webhook not landed → recorded false');
+
+  await store.grantPackPurchase({ userId: 'u1', productId: 'analysis_pack_6', creditType: 'analysis', credits: 6, paymentId: 'pay_ok' });
+  r = await getPaymentStatus(d, U1, 'pay_ok');
+  eq(r.body.recorded, true, 'pack purchase row exists → recorded true (no tier comparison)');
+
+  r = await getPaymentStatus(d, U1, 'pay_failed');
+  eq([r.status, r.body.status, r.body.recorded], [200, 'failed', false], 'failed payment → failed, never recorded');
+  r = await getPaymentStatus(d, U1, 'pay_cxl');
+  eq(r.body.status, 'cancelled', 'cancelled payment → cancelled');
+  r = await getPaymentStatus(d, U1, 'pay_wait');
+  eq(r.body.status, 'processing', 'pending action → processing (keep polling)');
+
+  r = await getPaymentStatus(d, U1, 'pay_other');
+  eq([r.status, r.body.error], [404, 'payment_not_found'], 'another user’s payment → 404');
+  r = await getPaymentStatus(d, U1, 'pay_missing');
+  eq(r.status, 404, 'unknown payment (Dodo 404) → 404');
+  r = await getPaymentStatus(d, U1, '../../etc');
+  eq(r.status, 400, 'malformed payment id → 400');
+  assert(!calls.includes('../../etc'), 'malformed id never sent to Dodo');
+
+  // Subscription payment: confirmed by OUR subscription row, also for an owner account.
+  store.users.get('u1')!.tier = 'owner';
+  r = await getPaymentStatus(d, U1, 'pay_sub');
+  eq([r.body.kind, r.body.subscriptionId, r.body.recorded], ['subscription', 'sub_9', false], 'sub row missing → not recorded');
+  await store.upsertDodoSubscription({ purchase_token: 'sub_9', user_id: 'u1', status: 'active', expires_at: future(), product_id: 'advanced' });
+  r = await getPaymentStatus(d, U1, 'pay_sub');
+  eq(r.body.recorded, true, 'sub row exists → recorded although the owner tier did not change');
+  eq(store.users.get('u1')!.tier, 'owner', 'owner tier untouched');
+
+  // A record that belongs to someone else wins over a matching email.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_9', user_id: 'u2' });
+  r = await getPaymentStatus(d, U1, 'pay_sub');
+  eq(r.status, 404, 'subscription recorded for another user → 404');
+
+  // No metadata: ownership by the user's own Dodo customer id.
+  r = await getPaymentStatus(d, { id: 'u2', email: 'other@mail' }, 'pay_nometa');
+  eq(r.status, 200, 'owner resolved by Dodo customer id');
+});
+
+await section('13. Keep current plan (cancel a scheduled downgrade)', async () => {
+  const store = newStore();
+  await store.upsertDodoSubscription(liveSub({ pending_tier: 'gardener_pro', pending_interval: 'monthly', pending_effective_at: future(), pending_in_provider: true }));
+  let m = manageClient();
+  let r = await cancelPendingChange({ client: m.client, store }, 'u1');
+  eq([r.status, r.body.tier], [200, 'advanced'], '200, stays on the current tier');
+  eq(m.calls.map(c => c.method), ['cancelChangePlan'], 'Dodo scheduled change cancelled');
+  eq([store.subs.get('sub_1')!.pending_tier, store.subs.get('sub_1')!.pending_in_provider], [null, false], 'pending columns cleared');
+
+  r = await cancelPendingChange({ client: m.client, store }, 'u1');
+  eq([r.status, r.body.error], [400, 'no_pending_change'], 'nothing pending → 400');
+
+  // Local-only pending change: no Dodo call.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', pending_tier: 'gardener_pro', pending_interval: 'monthly', pending_in_provider: false });
+  m = manageClient();
+  r = await cancelPendingChange({ client: m.client, store }, 'u1');
+  eq([r.status, m.calls.length, store.subs.get('sub_1')!.pending_tier], [200, 0, null], 'local pending cleared without calling Dodo');
+
+  // Dodo says nothing is scheduled any more → still cleared locally.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', pending_tier: 'gardener_pro', pending_in_provider: true });
+  m = manageClient({ cancelChangeError: 404 });
+  r = await cancelPendingChange({ client: m.client, store }, 'u1');
+  eq([r.status, store.subs.get('sub_1')!.pending_tier], [200, null], 'Dodo 404 + nothing scheduled → cleared');
+
+  // Dodo refuses and the change is still there → error, DB untouched.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', pending_tier: 'gardener_pro', pending_in_provider: true });
+  m = manageClient({ cancelChangeError: 422, stillScheduled: true });
+  let threw = false;
+  try { await cancelPendingChange({ client: m.client, store }, 'u1'); } catch { threw = true; }
+  assert(threw, 'Dodo refusal with change still scheduled → throws (route answers 502)');
+  eq(store.subs.get('sub_1')!.pending_tier, 'gardener_pro', 'pending kept when Dodo still has it');
+
+  eq((await cancelPendingChange({ client: m.client, store: newStore() }, 'u1')).status, 404, 'no subscription → 404');
+});
+
+await section('14. Cancel clears a pending downgrade; resume undoes the cancel', async () => {
+  const store = newStore();
+  await store.upsertDodoSubscription(liveSub({ pending_tier: 'gardener_pro', pending_interval: 'monthly', pending_effective_at: future(), pending_in_provider: true }));
+  let m = manageClient();
+  const r = await cancelSubscription({ client: m.client, store }, 'u1');
+  eq(r?.status, 200, 'cancel → 200');
+  eq(m.calls.map(c => c.method), ['cancelChangePlan', 'update'], 'scheduled change cancelled in Dodo, then the subscription');
+  eq(m.calls[1].args[1], { cancel_at_next_billing_date: true }, 'cancel at next billing date');
+  const row = store.subs.get('sub_1')!;
+  eq([row.cancel_at_period_end, row.pending_tier, row.pending_in_provider], [true, null, false], 'cancel flag set, pending cleared');
+
+  eq(await cancelSubscription({ client: m.client, store: newStore() }, 'u1'), null, 'no Dodo subscription → null (route checks Play)');
+
+  // Resume while the period runs.
+  m = manageClient();
+  let rr = await resumeSubscription({ client: m.client, store }, 'u1');
+  eq([rr.status, rr.body.success], [200, true], 'resume → 200');
+  eq(m.calls.map(c => [c.method, c.args[1]]), [['update', { cancel_at_next_billing_date: false }]], 'Dodo cancel_at_next_billing_date=false');
+  eq(store.subs.get('sub_1')!.cancel_at_period_end, false, 'cancel flag cleared in DB');
+
+  rr = await resumeSubscription({ client: m.client, store }, 'u1');
+  eq([rr.status, rr.body.error], [400, 'not_cancelled'], 'resume when not cancelled → 400');
+
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', cancel_at_period_end: true, status: 'cancelled' });
+  rr = await resumeSubscription({ client: m.client, store }, 'u1');
+  eq([rr.status, rr.body.error], [409, 'cannot_resume'], 'already cancelled by Dodo → 409');
+
+  const s2 = newStore();
+  await s2.upsertDodoSubscription(liveSub({ cancel_at_period_end: true }));
+  rr = await resumeSubscription({ client: m.client, store: s2, now: () => new Date(Date.now() + 40 * DAY) }, 'u1');
+  assert(rr.status === 404 || rr.status === 409, 'period over → cannot resume');
+});
+
+await section('15. Webhooks mirror portal changes (scheduled change / cancel)', async () => {
+  const store = newStore();
+  await store.upsertDodoSubscription(liveSub());
+  const growerM = pid(subscriptionKey('gardener_pro', 'monthly'));
+  const when = future(15);
+
+  // Customer schedules a downgrade in the portal.
+  await processDodoEvent(subEvent('subscription.updated', {
+    scheduled_change: { id: 'sc_9', product_id: growerM, effective_at: when, addons: [], quantity: 1, created_at: '' },
+  }), deps(store));
+  let row = store.subs.get('sub_1')!;
+  eq([row.pending_tier, row.pending_interval, row.pending_effective_at, row.pending_in_provider],
+     ['gardener_pro', 'monthly', when, true], 'pending downgrade taken from Dodo');
+
+  // Customer removes it in the portal.
+  await processDodoEvent(subEvent('subscription.updated', { scheduled_change: null }), deps(store));
+  row = store.subs.get('sub_1')!;
+  eq([row.pending_tier, row.pending_in_provider], [null, false], 'cleared when Dodo no longer has it');
+
+  // A local-only pending change survives payloads without a scheduled change.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', pending_tier: 'gardener_pro', pending_interval: 'monthly', pending_effective_at: when, pending_in_provider: false });
+  await processDodoEvent(subEvent('subscription.updated', { scheduled_change: null }), deps(store));
+  eq(store.subs.get('sub_1')!.pending_tier, 'gardener_pro', 'local pending kept');
+
+  // Payload without the field at all: pending untouched.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', pending_in_provider: true });
+  await processDodoEvent(subEvent('subscription.updated'), deps(store));
+  eq(store.subs.get('sub_1')!.pending_tier, 'gardener_pro', 'no scheduled_change field → unchanged');
+
+  // Cancel in the portal: cancel flag set, any pending change dropped.
+  await processDodoEvent(subEvent('subscription.updated', {
+    cancel_at_next_billing_date: true,
+    scheduled_change: { id: 'sc_9', product_id: growerM, effective_at: when, addons: [], quantity: 1, created_at: '' },
+  }), deps(store));
+  row = store.subs.get('sub_1')!;
+  eq([row.cancel_at_period_end, row.pending_tier], [true, null], 'portal cancel → cancel flag, no pending');
+  eq(store.users.get('u1')!.tier, 'advanced', 'access kept until the period ends');
+
+  // Resume in the portal.
+  await processDodoEvent(subEvent('subscription.updated', { cancel_at_next_billing_date: false, scheduled_change: null }), deps(store));
+  eq(store.subs.get('sub_1')!.cancel_at_period_end, false, 'portal resume → cancel flag cleared');
+
+  // subscription.cancelled reports the cancel too.
+  await processDodoEvent(subEvent('subscription.cancelled', { status: 'cancelled', cancel_at_next_billing_date: true, scheduled_change: null }), deps(store));
+  eq(store.subs.get('sub_1')!.cancel_at_period_end, true, 'subscription.cancelled → cancel flag');
+
+  // plan_changed via the portal: new plan applied, scheduled change gone.
+  await store.upsertDodoSubscription({ purchase_token: 'sub_1', status: 'active', cancel_at_period_end: false, pending_tier: 'gardener_pro', pending_in_provider: true });
+  await processDodoEvent(subEvent('subscription.plan_changed', { product_id: pid(subscriptionKey('professional', 'monthly')), scheduled_change: null }), deps(store));
+  row = store.subs.get('sub_1')!;
+  eq([row.product_id, row.pending_tier], ['professional', null], 'portal upgrade → tier synced, pending cleared');
+  eq(store.users.get('u1')!.tier, 'professional', 'user tier granted');
+});
+
+await section('16. Checkout session asks for a minimal address', async () => {
+  let body: any = null;
+  const client = { checkoutSessions: { async create(b: any) { body = b; return { session_id: 'cs_1', checkout_url: 'https://pay/x' }; } } } as any;
+  const url = await createDodoCheckout(client, {
+    productId: 'pdt_1', userId: 'u1', email: 'a@b.c', customerId: null, kind: 'pack', key: packKey('analysis', 6),
+    returnUrl: 'https://www.gina-haya.com/shop',
+  });
+  eq(url, 'https://pay/x', 'checkout url returned');
+  eq(body.minimal_address, true, 'minimal_address: true');
+  eq(body.return_url, 'https://www.gina-haya.com/shop', 'return url passed through');
+  eq(body.metadata, { user_id: 'u1', kind: 'pack', key: packKey('analysis', 6) }, 'metadata kept');
+});
+
+await section('17. GET /api/billing/status answers from the DB only (no Dodo call)', async () => {
+  process.env.RESEND_API_KEY = 're_test_dummy'; // email module needs a key to load; nothing is sent
+  const realFetch = globalThis.fetch;
+  const outbound: string[] = [];
+  let ownBase = '';
+  (globalThis as any).fetch = async (input: any, init?: any) => {
+    const url = String(typeof input === 'string' ? input : input?.url ?? input);
+    if (ownBase && url.startsWith(ownBase)) return realFetch(input, init);
+    if (url.startsWith('http://127.0.0.1:9/auth/v1/user')) {
+      return new Response(JSON.stringify({ id: 'u1', email: 'a@b.c', aud: 'authenticated', app_metadata: {}, user_metadata: {} }),
+        { status: 200, headers: { 'content-type': 'application/json' } });
+    }
+    outbound.push(url);
+    throw new Error(`network blocked in test: ${url}`);
+  };
+
+  const { db } = await import('../db/client');
+  const originalFrom = db.from.bind(db);
+  const tables: string[] = [];
+  const results: Record<string, any> = {
+    users: { data: { subscription_tier: 'advanced', dodo_customer_id: 'cus_1' }, error: null },
+    user_subscriptions: { data: [{
+      platform: 'dodo', product_id: 'advanced', base_plan_id: 'monthly', status: 'active', expires_at: future(),
+      cancel_at_period_end: true, dodo_customer_id: 'cus_1', pending_tier: 'gardener_pro', pending_interval: 'monthly',
+      pending_effective_at: future(), created_at: past(10),
+    }], error: null },
+    user_purchases: { data: null, error: null },
+  };
+  (db as any).from = (table: string) => {
+    tables.push(table);
+    const res = results[table] ?? { data: null, error: null };
+    const q: any = {};
+    for (const m of ['select', 'eq', 'in', 'order', 'limit', 'not', 'is']) q[m] = () => q;
+    q.single = async () => res;
+    q.maybeSingle = async () => res;
+    q.then = (resolve: any, reject: any) => Promise.resolve(res).then(resolve, reject);
+    return q;
+  };
+
+  let server: any;
+  try {
+    const express = (await import('express')).default;
+    const { billingRouter } = await import('../routes/billing');
+    const app = express();
+    app.use('/api/billing', billingRouter);
+    server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    ownBase = `http://127.0.0.1:${server.address().port}/`;
+    const resp = await realFetch(`${ownBase}api/billing/status`, { headers: { Authorization: 'Bearer test-token' } });
+    const body: any = await resp.json();
+    eq(resp.status, 200, 'status 200');
+    eq(outbound, [], 'no outbound call besides auth (no Dodo)');
+    eq([...new Set(tables)].sort(), ['user_purchases', 'user_subscriptions', 'users'], 'only our own tables read');
+    eq([body.tier, body.provider, body.cancelAtPeriodEnd, body.canResume], ['advanced', 'dodo', true, true], 'cancelled sub → canResume');
+    eq([body.pendingTier, body.pendingEffectiveAt], [null, null], 'pending downgrade hidden once cancelled');
+  } finally {
+    server?.close();
+    (db as any).from = originalFrom;
+    (globalThis as any).fetch = realFetch;
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

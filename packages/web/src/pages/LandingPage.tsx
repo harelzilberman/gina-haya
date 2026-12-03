@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getLimits, TIER_PRICING } from '@gina-haya/shared';
+import { getLimits, TIER_PRICING, tierDisplayName } from '@gina-haya/shared';
 import { ChupChuChat } from '../components/chupchu/ChupChuChat';
 import { PlayBadge } from '../components/ui/PlayBadge';
 import { EN_HEADING } from '../styles/fonts';
@@ -413,23 +413,23 @@ const _PL = getLimits('professional');
 
 const PRICING_HE: PricingPlan[] = [
   {
-    name: _FL.displayNameHe, price: null,
+    name: tierDisplayName('free', 'he'), price: null,
     features: ['לוח ביודינמי יומי', `${_FL.maxChupChuPerMonth} שיחות עם צ'ופצ'ו לחודש`, `${_FL.maxVisionLooksPerMonth} ניתוחי AI`, 'גינה אחת'],
     cta: 'התחל עכשיו', highlight: false, badge: '', accent: MUTED,
   },
   {
-    name: _GL.displayNameHe, price: String(TIER_PRICING.gardener_pro.monthly),
+    name: tierDisplayName('gardener_pro', 'he'), price: String(TIER_PRICING.gardener_pro.monthly),
     features: ['לוח ביודינמי מלא', `${_GL.maxGardens} גינות`, `עד ${_GL.maxTrackers} מעקבי גידול`, `${_GL.maxVisionLooksPerMonth} ניתוחי AI לחודש`, `${_GL.maxChupChuPerMonth} שיחות עם צ'ופצ'ו לחודש`, 'אנציקלופדיה מלאה'],
     cta: 'בחר תוכנית', highlight: true, badge: 'הכי פופולרי', accent: BIO_CYAN,
   },
   {
-    name: _AL.displayNameHe, price: String(TIER_PRICING.advanced.monthly),
-    features: [`הכל ב${_GL.displayNameHe}`, `${_AL.maxGardens} גינות`, 'מעקבי גידול ללא הגבלה', `${_AL.maxVisionLooksPerMonth} ניתוחי AI לחודש`, `${_AL.maxChupChuPerMonth} שיחות לחודש`, 'ייצוא PDF'],
+    name: tierDisplayName('advanced', 'he'), price: String(TIER_PRICING.advanced.monthly),
+    features: [`הכל ב${tierDisplayName('gardener_pro', 'he')}`, `${_AL.maxGardens} גינות`, 'מעקבי גידול ללא הגבלה', `${_AL.maxVisionLooksPerMonth} ניתוחי AI לחודש`, `${_AL.maxChupChuPerMonth} שיחות לחודש`, 'ייצוא PDF'],
     cta: 'בחר תוכנית', highlight: false, badge: '', accent: BIO_CYAN,
   },
   {
-    name: _PL.displayNameHe, price: String(TIER_PRICING.professional.monthly),
-    features: [`הכל ב${_AL.displayNameHe}`, `${_PL.maxGardens} גינות`, `${_PL.maxVisionLooksPerMonth} ניתוחי AI לחודש`, `${_PL.maxChupChuPerMonth} שיחות לחודש`, 'תמיכה מועדפת'],
+    name: tierDisplayName('professional', 'he'), price: String(TIER_PRICING.professional.monthly),
+    features: [`הכל ב${tierDisplayName('advanced', 'he')}`, `${_PL.maxGardens} גינות`, `${_PL.maxVisionLooksPerMonth} ניתוחי AI לחודש`, `${_PL.maxChupChuPerMonth} שיחות לחודש`, 'תמיכה מועדפת'],
     cta: 'בחר תוכנית', highlight: false, badge: '', accent: BIO_VIOLET,
   },
 ];
@@ -441,18 +441,18 @@ const PRICING_EN: PricingPlan[] = [
     cta: 'Start Now', highlight: false, badge: '', accent: MUTED,
   },
   {
-    name: 'Grower', price: String(TIER_PRICING.gardener_pro.monthly),
+    name: tierDisplayName('gardener_pro', 'en'), price: String(TIER_PRICING.gardener_pro.monthly),
     features: ['Full biodynamic calendar', `${_GL.maxGardens} gardens`, `Up to ${_GL.maxTrackers} trackers`, `${_GL.maxVisionLooksPerMonth} AI analyses/month`, `${_GL.maxChupChuPerMonth} ChupChu chats/month`, 'Full encyclopedia'],
     cta: 'Choose Plan', highlight: true, badge: 'Most Popular', accent: BIO_CYAN,
   },
   {
-    name: 'Gardener', price: String(TIER_PRICING.advanced.monthly),
-    features: ['Everything in Gardener', `${_AL.maxGardens} gardens`, 'Unlimited trackers', `${_AL.maxVisionLooksPerMonth} AI analyses/month`, `${_AL.maxChupChuPerMonth} chats/month`, 'PDF export'],
+    name: tierDisplayName('advanced', 'en'), price: String(TIER_PRICING.advanced.monthly),
+    features: [`Everything in ${tierDisplayName('gardener_pro', 'en')}`, `${_AL.maxGardens} gardens`, 'Unlimited trackers', `${_AL.maxVisionLooksPerMonth} AI analyses/month`, `${_AL.maxChupChuPerMonth} chats/month`, 'PDF export'],
     cta: 'Choose Plan', highlight: false, badge: '', accent: BIO_CYAN,
   },
   {
-    name: 'Professional', price: String(TIER_PRICING.professional.monthly),
-    features: ['Everything in Advanced', `${_PL.maxGardens} gardens`, `${_PL.maxVisionLooksPerMonth} AI analyses/month`, `${_PL.maxChupChuPerMonth} chats/month`, 'Priority support'],
+    name: tierDisplayName('professional', 'en'), price: String(TIER_PRICING.professional.monthly),
+    features: [`Everything in ${tierDisplayName('advanced', 'en')}`, `${_PL.maxGardens} gardens`, `${_PL.maxVisionLooksPerMonth} AI analyses/month`, `${_PL.maxChupChuPerMonth} chats/month`, 'Priority support'],
     cta: 'Choose Plan', highlight: false, badge: '', accent: BIO_VIOLET,
   },
 ];
