@@ -17,7 +17,7 @@ process.env.RESEND_API_KEY            = '';
 import crypto from 'crypto';
 import DodoPayments from 'dodopayments';
 import { WEB_PRODUCTS, normalizeProductName, subscriptionKey, packKey, PLAY_SUBSCRIPTION_SKUS } from '@gina-haya/shared';
-import { buildCatalog, isCatalogComplete, lookup, type CatalogLookup } from '../services/dodo/catalog';
+import { buildCatalog, isCatalogComplete, lookup, refreshCatalog, listAllProducts, type CatalogLookup } from '../services/dodo/catalog';
 import { verifyDodoWebhook } from '../services/dodo/client';
 import { handleDodoWebhook, processDodoEvent, type WebhookDeps } from '../services/dodo/webhook';
 import { changeDodoPlan } from '../services/dodo/changePlan';
@@ -246,6 +246,51 @@ await section('2. Catalog mapping', () => {
   assert(!isCatalogComplete(c3), 'incomplete when products are missing');
   eq(c3.missing.sort(), ['Gardener – Yearly', 'Tracker Report – 6 Pack'], 'missing names reported');
   eq(lookup(c3).productIdForKey(packKey('analysis', 3)), pid(packKey('analysis', 3)), 'present products still map');
+});
+
+await section('2b. Catalog pagination (all pages are read)', async () => {
+  // Mock of GET /products: 0-indexed pages, at most 10 items per page whatever
+  // page_size is asked for (Dodo's default), newest first → the two oldest
+  // products (Grower – Monthly / Yearly) are only on the second page.
+  const all = dodoListing().filter(p => p.product_id !== 'pdt_other').reverse();
+  const requests: any[] = [];
+  const pagedClient = {
+    products: {
+      list: async (q: any) => {
+        requests.push(q);
+        const size = Math.min(q?.page_size ?? 10, 10);
+        const n = q?.page_number ?? 0;
+        return { items: all.slice(n * size, n * size + size) };
+      },
+    },
+  } as any;
+
+  const items = await listAllProducts(pagedClient);
+  eq(items.length, 12, 'page 1 (10) + page 2 (2) = 12 products listed');
+  eq(requests.map(r => r.page_number), [0, 1, 2], 'pages 0, 1, 2 requested (stops on the empty page)');
+  assert(requests.every(r => r.archived === false), 'non-archived filter kept on every page');
+  assert(requests.every(r => r.page_size === 100), 'page_size 100 requested');
+
+  const logs: string[] = [];
+  const origLog = console.log;
+  console.log = (...a: any[]) => { logs.push(a.join(' ')); };
+  let catalog;
+  try {
+    catalog = await refreshCatalog(pagedClient);
+  } finally {
+    console.log = origLog;
+  }
+  assert(isCatalogComplete(catalog!), 'all 12 mapped');
+  eq(catalog!.missing, [], 'nothing missing');
+  assert(!!catalog!.byKey[subscriptionKey('gardener_pro', 'monthly')], 'Grower – Monthly (page 2) mapped');
+  assert(!!catalog!.byKey[subscriptionKey('gardener_pro', 'yearly')], 'Grower – Yearly (page 2) mapped');
+  assert(logs.includes('[dodo/catalog] 12/12 products mapped (test_mode)'), 'info line logged');
+
+  // A page that repeats the previous one (no new ids) ends the loop.
+  let calls = 0;
+  const repeating = { products: { list: async () => { calls++; return { items: all.slice(0, 5) }; } } } as any;
+  eq((await listAllProducts(repeating)).length, 5, 'repeated page not double-counted');
+  eq(calls, 2, 'loop stops when a page adds nothing new');
 });
 
 await section('3. Shared entitlement map', () => {

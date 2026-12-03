@@ -74,11 +74,51 @@ let current: Catalog | null = null;
 let inFlight: Promise<Catalog> | null = null;
 
 /** Reads every (non-archived) product from Dodo and rebuilds the map. */
-export async function refreshCatalog(client: DodoClient = getDodoClient()): Promise<Catalog> {
-  const products: Array<{ product_id: string; name?: string | null }> = [];
-  for await (const p of client.products.list({ archived: false })) {
-    products.push({ product_id: p.product_id, name: p.name });
+/** Page size requested from GET /products (the API may return fewer per page). */
+export const PRODUCT_PAGE_SIZE = 100;
+/** Safety stop for the page loop. */
+const MAX_PRODUCT_PAGES = 50;
+
+/**
+ * Lists ALL non-archived products, page by page.
+ *
+ * The SDK's auto-pagination (`for await … of products.list()`) is NOT used: its
+ * DefaultPageNumberPagination treats the first (unnumbered) request as page 1 and
+ * asks for page_number 2 next, while Dodo numbers pages from 0 — so page 1 (the
+ * 11th product onwards at the default size of 10) was silently skipped.
+ *
+ * Pages are requested explicitly from page_number 0 and the loop stops on a page
+ * that is empty or adds no new product id, so it neither depends on the page
+ * size the API actually honours nor double-counts a repeated page.
+ */
+export async function listAllProducts(
+  client: Pick<DodoClient, 'products'>,
+): Promise<Array<{ product_id: string; name?: string | null }>> {
+  const seen = new Map<string, { product_id: string; name?: string | null }>();
+  for (let pageNumber = 0; pageNumber < MAX_PRODUCT_PAGES; pageNumber++) {
+    const page = await client.products.list({
+      archived:    false,
+      page_number: pageNumber,
+      page_size:   PRODUCT_PAGE_SIZE,
+    });
+    const items = page.items ?? [];
+    let added = 0;
+    for (const p of items) {
+      if (!seen.has(p.product_id)) {
+        seen.set(p.product_id, { product_id: p.product_id, name: p.name });
+        added++;
+      }
+    }
+    if (items.length === 0 || added === 0) break;
+    if (pageNumber === MAX_PRODUCT_PAGES - 1) {
+      console.warn(`[dodo/catalog] stopped after ${MAX_PRODUCT_PAGES} pages of products`);
+    }
   }
+  return [...seen.values()];
+}
+
+export async function refreshCatalog(client: Pick<DodoClient, 'products'> = getDodoClient()): Promise<Catalog> {
+  const products = await listAllProducts(client);
   const next = buildCatalog(products);
   if (next.missing.length > 0) {
     console.error(
@@ -87,7 +127,7 @@ export async function refreshCatalog(client: DodoClient = getDodoClient()): Prom
       `Dodo checkout endpoints return 503 until they exist.`,
     );
   } else {
-    console.log(`[dodo/catalog] all ${WEB_PRODUCTS.length} products mapped (${dodoEnvironment()})`);
+    console.log(`[dodo/catalog] ${WEB_PRODUCTS.length}/${WEB_PRODUCTS.length} products mapped (${dodoEnvironment()})`);
   }
   current = next;
   return next;
