@@ -5,7 +5,17 @@ import { sendCronJobAlert } from './email';
 import { reconcilePlaySubs } from './reconcilePlaySubs';
 import { getHomeZonesForUsers, localClock, ISRAEL_ZONE, type Zone } from '../utils/zone';
 
+/** DISABLE_CRONS=true (exactly) → no scheduled jobs at all; for local runs against a shared DB. */
+export function cronsDisabled(): boolean {
+  return process.env.DISABLE_CRONS === 'true';
+}
+
 export function startCronJobs() {
+  if (cronsDisabled()) {
+    console.log('[cron] disabled by DISABLE_CRONS');
+    return;
+  }
+
   // Person-scoped jobs run every 15 minutes (UTC) and act for each user when
   // THEIR home-zone local time (default garden → first garden → Israel)
   // reaches the send time:

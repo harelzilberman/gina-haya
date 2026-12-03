@@ -19,9 +19,11 @@ const productionOrigins = process.env.CORS_ORIGINS
   ? process.env.CORS_ORIGINS.split(',').map(o => o.trim())
   : ['https://gina-haya.com', 'https://www.gina-haya.com', 'https://gina-haya.pages.dev'];
 
-const allowedOrigins = process.env.NODE_ENV === 'development'
-  ? ['http://localhost:5173', 'http://127.0.0.1:5173']
-  : productionOrigins;
+// Outside production the local Vite dev server is allowed as well, so a local
+// API works whether NODE_ENV is "development" or unset.
+const allowedOrigins = process.env.NODE_ENV === 'production'
+  ? productionOrigins
+  : [...productionOrigins, 'http://localhost:5173', 'http://127.0.0.1:5173'];
 
 console.log(`[CORS] NODE_ENV=${process.env.NODE_ENV ?? 'unset'}, allowed origins:`, allowedOrigins);
 
