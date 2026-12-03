@@ -2,10 +2,8 @@
  * Data access for Dodo billing, behind an interface so the webhook and
  * plan-change logic can be unit-tested with an in-memory store.
  */
-import { webProductForPackId } from '@gina-haya/shared';
 import { db } from '../../db/client';
 import { PLAY_PRODUCT_TO_TIER } from '../../config/playProducts';
-import { grantCredits } from '../../routes/shop';
 import { DODO_PLATFORM, PLAY_PLATFORM, dodoGrantsAccess, playGrantsAccess } from './access';
 
 export interface DodoSubRow {
@@ -58,10 +56,17 @@ export interface BillingStore {
   setUserTier(userId: string, tier: string): Promise<void>;
 
   getPurchaseByPayment(paymentId: string): Promise<PackPurchase | null>;
-  /** Records a paid pack. Unique on the Dodo payment id. */
-  insertPackPurchase(p: { userId: string; productId: string; paymentId: string; amount: number; currency: string }): Promise<void>;
+  /**
+   * Records a paid pack AND adds its credits in one transaction (SQL function
+   * dodo_grant_pack_purchase, migration 047). Credits are added only if the
+   * purchase row was newly inserted; returns false when the payment was already
+   * recorded (nothing changed).
+   */
+  grantPackPurchase(p: {
+    userId: string; productId: string; creditType: string; credits: number;
+    paymentId: string; amount: number; currency: string;
+  }): Promise<boolean>;
   markPurchaseRefunded(paymentId: string): Promise<void>;
-  grantPackCredits(userId: string, productId: string): Promise<void>;
   /** Removes up to `quantity` UNUSED credits; returns how many were removed. */
   revokeUnusedCredits(userId: string, creditType: string, quantity: number): Promise<number>;
 }
@@ -194,20 +199,18 @@ export const supabaseBillingStore: BillingStore = {
     return (data as PackPurchase) ?? null;
   },
 
-  async insertPackPurchase(p) {
-    const { error } = await db.from('user_purchases').insert({
-      user_id:          p.userId,
-      product_id:       p.productId,
-      quantity:         1,
-      price_paid:       p.amount,
-      currency:         p.currency,
-      status:           'completed',
-      payment_provider: DODO_PLATFORM,
-      payment_ref:      p.paymentId,
-      purchase_token:   `dodo:${p.paymentId}`,
-      completed_at:     new Date().toISOString(),
+  async grantPackPurchase(p) {
+    const { data, error } = await db.rpc('dodo_grant_pack_purchase', {
+      p_user_id:     p.userId,
+      p_product_id:  p.productId,
+      p_credit_type: p.creditType,
+      p_credits:     p.credits,
+      p_payment_id:  p.paymentId,
+      p_amount:      p.amount,
+      p_currency:    p.currency,
     });
-    check(error, 'user_purchases insert');
+    check(error, 'dodo_grant_pack_purchase');
+    return data === true;
   },
 
   async markPurchaseRefunded(paymentId) {
@@ -216,11 +219,6 @@ export const supabaseBillingStore: BillingStore = {
       .eq('payment_provider', DODO_PLATFORM)
       .eq('payment_ref', paymentId);
     check(error, 'user_purchases refund update');
-  },
-
-  async grantPackCredits(userId, productId) {
-    if (!webProductForPackId(productId)) throw new Error(`unknown pack ${productId}`);
-    await grantCredits(userId, productId as any, 1);
   },
 
   async revokeUnusedCredits(userId, creditType, quantity) {

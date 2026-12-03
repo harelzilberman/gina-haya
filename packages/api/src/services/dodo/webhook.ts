@@ -119,24 +119,25 @@ async function handlePaymentSucceeded(p: any, deps: WebhookDeps): Promise<EventO
   }
 
   const paymentId = String(p.payment_id);
-  if (await store.getPurchaseByPayment(paymentId)) {
-    console.log(`[dodo/webhook] pack payment=${paymentId} already granted — skipping`);
-    return 'pack_duplicate';
-  }
-
-  const { productId } = product.entitlement;
-  // Grant first, then record. A grant failure throws → retry; the purchase row
-  // (unique on the payment) then marks it as done for any later delivery.
-  await store.grantPackCredits(userId, productId);
-  await store.insertPackPurchase({
+  const { productId, packType, credits } = product.entitlement;
+  // One transaction: the purchase row (unique on the payment id) is inserted and
+  // the credits added only if that insert happened. A repeat delivery or a retry
+  // after a failure can therefore never grant the same payment twice.
+  const granted = await store.grantPackPurchase({
     userId,
     productId,
+    creditType: packType,
+    credits,
     paymentId,
     // total_amount is in the currency's smallest unit (agorot for ILS)
     amount:   typeof p.total_amount === 'number' ? p.total_amount / 100 : 0,
     currency: p.currency ?? 'ILS',
   });
   if (p?.customer?.customer_id) await store.rememberDodoCustomer(userId, p.customer.customer_id);
+  if (!granted) {
+    console.log(`[dodo/webhook] pack payment=${paymentId} already recorded — no credits added`);
+    return 'pack_duplicate';
+  }
 
   console.log(`[dodo/webhook] pack granted user=${userId} product=${productId} payment=${paymentId}`);
   return 'pack_granted';

@@ -102,18 +102,20 @@ class MemStore implements BillingStore {
   async getUserTier(id: string) { return this.users.get(id)?.tier ?? null; }
   async setUserTier(id: string, tier: string) { this.users.get(id)!.tier = tier; this.tierWrites.push([id, tier]); }
   async getPurchaseByPayment(p: string) { return this.purchases.get(p) ?? null; }
-  async insertPackPurchase(p: { userId: string; productId: string; paymentId: string }) {
-    if (this.purchases.has(p.paymentId)) throw new Error('duplicate key');
+  /** Mirrors SQL dodo_grant_pack_purchase (047): insert-or-nothing, credits only on insert, all-or-nothing. */
+  grantCalls = 0;
+  async grantPackPurchase(p: { userId: string; productId: string; creditType: string; credits: number; paymentId: string }) {
+    this.grantCalls++;
+    if (this.purchases.has(p.paymentId)) return false;          // ON CONFLICT DO NOTHING → no credit change
+    const k = `${p.userId}:${p.creditType}`;
+    const c = { ...(this.credits.get(k) ?? { total: 0, used: 0 }) };
+    c.total += p.credits;
+    // commit both writes together
     this.purchases.set(p.paymentId, { user_id: p.userId, product_id: p.productId, status: 'completed' });
+    this.credits.set(k, c);
+    return true;
   }
   async markPurchaseRefunded(p: string) { this.purchases.get(p)!.status = 'refunded'; }
-  async grantPackCredits(userId: string, productId: string) {
-    const prod = PRODUCTS[productId as keyof typeof PRODUCTS];
-    const k = `${userId}:${prod.type}`;
-    const c = this.credits.get(k) ?? { total: 0, used: 0 };
-    c.total += prod.quantity;
-    this.credits.set(k, c);
-  }
   async revokeUnusedCredits(userId: string, type: string, qty: number) {
     const c = this.credits.get(`${userId}:${type}`);
     if (!c) return 0;
@@ -344,11 +346,57 @@ await section('5. Idempotency', async () => {
 
   // A failing handler releases its claim so Dodo's retry is processed.
   const failing = newStore();
-  failing.grantPackCredits = async () => { throw new Error('db down'); };
+  failing.grantPackPurchase = async () => { throw new Error('db down'); };
   const df = { ...deps(failing), secret: SECRET, verify: verifyDodoWebhook };
   const rf = await handleDodoWebhook(signedRequest(packPayment(), 'msg_fail'), df);
   eq(rf.status, 500, 'processing error → 500 (Dodo retries)');
   assert(!failing.webhooks.has('msg_fail'), 'claim released after failure');
+});
+
+await section('5b. Atomic pack grant (payment recorded + credits in one transaction)', async () => {
+  // Same payment delivered twice (two different webhook ids) → credits added once.
+  const store = newStore();
+  const d = { ...deps(store), secret: SECRET, verify: verifyDodoWebhook };
+  const first  = await handleDodoWebhook(signedRequest(packPayment({ payment_id: 'pay_twice' }), 'msg_a'), d);
+  const second = await handleDodoWebhook(signedRequest(packPayment({ payment_id: 'pay_twice' }), 'msg_b'), d);
+  eq([first.body.outcome, second.body.outcome], ['pack_granted', 'pack_duplicate'], 'second delivery is a duplicate');
+  eq(store.credit('u1', 'analysis').total, 6, 'credits added once');
+  eq(store.grantCalls, 2, 'both deliveries went through the single atomic call');
+
+  // Insert conflict: the payment row already exists (e.g. recorded by an earlier
+  // attempt whose webhook claim was released) → no credit change at all.
+  const conflict = newStore();
+  conflict.purchases.set('pay_conflict', { user_id: 'u1', product_id: 'analysis_pack_6', status: 'completed' });
+  conflict.credits.set('u1:analysis', { total: 9, used: 2 });
+  eq(await processDodoEvent(packPayment({ payment_id: 'pay_conflict' }), deps(conflict)), 'pack_duplicate', 'conflict → pack_duplicate');
+  eq(conflict.credit('u1', 'analysis'), { total: 9, used: 2 }, 'credits unchanged on insert conflict');
+
+  // Supabase store: one RPC call with the right arguments; its boolean is passed through.
+  const { db } = await import('../db/client');
+  const { supabaseBillingStore } = await import('../services/dodo/store');
+  const rpcCalls: Array<[string, any]> = [];
+  let rpcResult: any = { data: true, error: null };
+  const originalRpc = (db as any).rpc;
+  const originalFrom = (db as any).from;
+  (db as any).rpc = async (fn: string, args: any) => { rpcCalls.push([fn, args]); return rpcResult; };
+  (db as any).from = (t: string) => { throw new Error(`unexpected direct table write: ${t}`); };
+  try {
+    const args = { userId: 'u1', productId: 'tracker_pack_12', creditType: 'tracker', credits: 12, paymentId: 'pay_rpc', amount: 27, currency: 'ILS' };
+    eq(await supabaseBillingStore.grantPackPurchase(args), true, 'rpc true → granted');
+    rpcResult = { data: false, error: null };
+    eq(await supabaseBillingStore.grantPackPurchase(args), false, 'rpc false → not granted (already recorded)');
+    rpcResult = { data: null, error: { message: 'boom' } };
+    let threw = false;
+    try { await supabaseBillingStore.grantPackPurchase(args); } catch { threw = true; }
+    assert(threw, 'rpc error throws (→ webhook 500, Dodo retries)');
+  } finally {
+    (db as any).rpc = originalRpc;
+    (db as any).from = originalFrom;
+  }
+  eq(rpcCalls[0], ['dodo_grant_pack_purchase', {
+    p_user_id: 'u1', p_product_id: 'tracker_pack_12', p_credit_type: 'tracker', p_credits: 12,
+    p_payment_id: 'pay_rpc', p_amount: 27, p_currency: 'ILS',
+  }], 'calls dodo_grant_pack_purchase with all arguments');
 });
 
 await section('6. payment.succeeded / payment.failed', async () => {
