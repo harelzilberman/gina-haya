@@ -166,17 +166,33 @@
   letter-spacing: 0.02em;
   color: rgba(180, 215, 160, 0.9);
 }
-.mp-check { display: flex; flex-direction: column; gap: 8px; }
-.mp-check label {
+.mp-equipment { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.mp-equipment li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; }
+.mp-equipment-icon {
+  flex: 0 0 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(239, 230, 207, 0.08);
+  font-size: 16px;
+  margin-top: -4px;
+}
+
+.mp-warning {
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  cursor: pointer;
-  font-size: 15px;
-  line-height: 1.4;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: rgba(214, 72, 48, 0.14);
+  border: 1px solid rgba(240, 110, 80, 0.55);
+  color: #ffc9b8;
 }
-.mp-check input { width: 20px; height: 20px; accent-color: #8bbf6a; flex: 0 0 20px; margin: 1px 0 0; }
-.mp-check label.is-checked span { color: rgba(239, 230, 207, 0.5); text-decoration: line-through; }
+.mp-warning svg { flex: 0 0 22px; color: #ff8a65; margin-top: 1px; }
+.mp-warning p { margin: 0; font-size: 14px; line-height: 1.55; font-weight: 500; }
 
 .mp-timer { text-align: center; }
 .mp-timer-clock {
@@ -202,7 +218,30 @@
 .mp-timer-dir.is-flip { animation: mp-flip 0.9s ease-out; }
 @keyframes mp-flip {
   0%   { transform: scale(1);    background: rgba(243, 184, 74, 0.5); }
+  35%  { transform: scale(1.12); background: rgba(243, 184, 74, 0.45); }
   100% { transform: scale(1);    background: rgba(90, 160, 200, 0.14); }
+}
+
+/* Direction ring around the countdown. Always LTR: clockwise is clockwise. */
+.mp-ring { position: relative; width: min(240px, 72vw); aspect-ratio: 1 / 1; margin: 4px auto 6px; direction: ltr; }
+.mp-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.mp-ring-track { fill: none; stroke: rgba(243, 184, 74, 0.16); stroke-width: 6; }
+.mp-ring-progress { fill: none; stroke: rgba(243, 184, 74, 0.85); stroke-width: 3; stroke-linecap: round; transition: stroke-dasharray 0.25s linear; }
+.mp-ring-flow path { fill: none; stroke: #f3b84a; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 4px rgba(243, 184, 74, 0.7)); }
+.mp-ring.is-paused .mp-ring-flow { opacity: 0.4; }
+.mp-ring.is-paused .mp-ring-flow path { filter: none; }
+.mp-ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp-timer-dir.is-flip { animation: none; }
+  .mp-ring-progress { transition: none; }
 }
 .mp-timer-dir svg { transition: transform 0.4s; }
 .mp-row { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
@@ -304,6 +343,20 @@
 }
 .mp-chupchu-says img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: 0 0 34px; }
 .mp-success { color: #a9dc8a; font-weight: 600; margin-top: 10px; }
+
+.mp-day-badge {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  background: rgba(239, 230, 207, 0.06);
+}
+.mp-day-badge.is-good { color: #a9dc8a; background: rgba(140, 200, 110, 0.12); font-weight: 600; }
+.mp-day-badge.is-bad { color: #f3b84a; background: rgba(243, 184, 74, 0.1); }
+.mp-day-badge.is-bad span { font-weight: 400; color: rgba(239, 230, 207, 0.8); }
+.mp-day-badge.is-loading { color: rgba(239, 230, 207, 0.55); }
+.mp-day-hours { margin-top: 2px; font-size: 12.5px; font-weight: 400; color: rgba(239, 230, 207, 0.65); font-variant-numeric: tabular-nums; }
 
 .mp-nav {
   display: flex;

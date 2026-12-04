@@ -34,4 +34,5 @@ __exportStar(require("./constants/bdPrepRules"), exports);
 __exportStar(require("./types/manual"), exports);
 __exportStar(require("./utils/bd500Dose"), exports);
 __exportStar(require("./utils/prepHours"), exports);
+__exportStar(require("./utils/prepDayCheck"), exports);
 //# sourceMappingURL=index.js.map

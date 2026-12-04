@@ -142,7 +142,7 @@ export function describePrepConflict(prep: PrepCode, c: PrepConflict): { he: str
   }
 }
 
-type DayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'> & {
+export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'> & {
   nodeBlackoutToday?: boolean;
 };
 
@@ -151,7 +151,7 @@ type DayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep5
  * generator): 500 / CPP on a descending moon, 501 on an ascending moon (or a
  * day the calendar marks for 501), never on a node day.
  */
-export function isPrepAstroWindow(prep: PrepCode, day: DayLike): boolean {
+export function isPrepAstroWindow(prep: PrepCode, day: PrepDayLike): boolean {
   const node = day.nodeBlackoutToday ?? day.nodeActive;
   if (node) return false;
   if (prep === 'BD501') return day.ascendingDescending === 'ascending' || day.prep501Recommended;
@@ -159,7 +159,7 @@ export function isPrepAstroWindow(prep: PrepCode, day: DayLike): boolean {
 }
 
 /** The calendar's own spaced window flag for a prep (CPP has none in the API → astro condition). */
-export function isPrepCalendarRecommended(prep: PrepCode, day: DayLike): boolean {
+export function isPrepCalendarRecommended(prep: PrepCode, day: PrepDayLike): boolean {
   if (prep === 'BD500') return day.prep500Recommended;
   if (prep === 'BD501') return day.prep501Recommended;
   return isPrepAstroWindow(prep, day);

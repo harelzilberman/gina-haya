@@ -172,7 +172,17 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
           <div className="mp-bubble">{current.chupchuLine[lang]}</div>
         </div>
         {current.body && <p className="mp-text-body">{current.body[lang]}</p>}
-        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} />}
+        {current.warning && (
+          <div className="mp-warning" role="alert">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden>
+              <path d="M12 3 22 20H2L12 3Z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+              <path d="M12 10v4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              <circle cx="12" cy="17.3" r="1.2" fill="currentColor" />
+            </svg>
+            <p>{current.warning[lang]}</p>
+          </div>
+        )}
+        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} muted={muted} />}
       </div>
 
       <div className="mp-nav">

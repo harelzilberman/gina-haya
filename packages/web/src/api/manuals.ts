@@ -4,14 +4,9 @@ import type {
   ResolvedManual,
   ManualTimingResponse,
   ManualScheduleConflict,
-  LocalizedText,
+  ManualScheduleResult,
+  ManualDayResponse,
 } from '@gina-haya/shared';
-
-export interface ScheduleResult {
-  ok: true;
-  task: { id: string; date: string; title: string };
-  warning: LocalizedText | null;
-}
 
 export const manualsApi = {
   list: (token?: string) => api.get<ManualListItem[]>('/api/manuals', token),
@@ -25,8 +20,19 @@ export const manualsApi = {
       token,
     ),
 
-  schedule: (slug: string, body: { gardenId?: string | null; date: string; lang: 'he' | 'en' }, token: string) =>
-    api.post<ScheduleResult>(`/api/manuals/${encodeURIComponent(slug)}/schedule`, body, token),
+  /** Is `date` a good day for the manual's prep, why, and the hours. */
+  day: (slug: string, date: string, token: string, gardenId?: string | null) =>
+    api.get<ManualDayResponse>(
+      `/api/manuals/${encodeURIComponent(slug)}/day?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
+      token,
+    ),
+
+  /** 201 saved / 200 { saved: false } on a not-good day / 409 on a cooldown conflict. force skips only the day check. */
+  schedule: (
+    slug: string,
+    body: { gardenId?: string | null; date: string; lang: 'he' | 'en'; force?: boolean },
+    token: string,
+  ) => api.post<ManualScheduleResult>(`/api/manuals/${encodeURIComponent(slug)}/schedule`, body, token),
 };
 
 /** The 409 body of a blocked schedule call (thrown by api.post as err.errorData). */

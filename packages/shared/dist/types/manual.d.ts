@@ -4,9 +4,15 @@ export interface LocalizedText {
     he: string;
     en: string;
 }
-export interface ManualChecklistWidget {
-    type: 'checklist';
-    items: LocalizedText[];
+/** One thing to have ready (display only: no checkbox, no counter). */
+export interface ManualEquipmentItem {
+    /** A single emoji shown beside the text. */
+    icon: string;
+    text: LocalizedText;
+}
+export interface ManualEquipmentWidget {
+    type: 'equipment';
+    items: ManualEquipmentItem[];
 }
 export interface ManualTimerWidget {
     type: 'timer';
@@ -58,7 +64,7 @@ export interface ManualAddToCalendarWidget {
     type: 'addToCalendar';
     prepCode: PrepCode;
 }
-export type ManualWidget = ManualChecklistWidget | ManualTimerWidget | ManualCalculatorWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget;
+export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget;
 export interface ManualStep {
     id: string;
     title: LocalizedText;
@@ -66,6 +72,8 @@ export interface ManualStep {
     chupchuLine: LocalizedText;
     /** Optional extra detail under the line. */
     body?: LocalizedText;
+    /** Shown under the body as a warning box (e.g. never use a sprayer that held poison). */
+    warning?: LocalizedText;
     /** Remotion composition id, e.g. "bd500-stir". Rendered to clips/<id>.mp4 + .jpg. */
     clip: string;
     /** Storage paths in the "manuals" bucket, written by manual-studio's voice script. */
@@ -141,6 +149,36 @@ export interface ManualTimingResponse {
     windows: ManualTimingWindow[];
     lastApplied: string | null;
 }
+/** GET /api/manuals/:slug/day?date= */
+export interface ManualDayResponse {
+    prepCode: PrepCode;
+    date: string;
+    good: boolean;
+    /** No cooldown conflict (a not-good day may still be bookable with force). */
+    cooldownOk: boolean;
+    reasons: LocalizedText[];
+    hours: PrepDayHours | null;
+}
+/** 201 from POST /schedule: saved. */
+export interface ManualScheduleSaved {
+    saved: true;
+    task: {
+        id: string;
+        date: string;
+        title: string;
+        notes?: string | null;
+    };
+    /** Set when the gardener insisted on a not-good day (force: true). */
+    warning: LocalizedText | null;
+}
+/** 200 from POST /schedule: allowed by cooldown but not a good day; nothing saved. */
+export interface ManualScheduleNotGoodDay {
+    saved: false;
+    warning: LocalizedText;
+    reasons: LocalizedText[];
+    suggestedDates: string[];
+}
+export type ManualScheduleResult = ManualScheduleSaved | ManualScheduleNotGoodDay;
 export interface ManualScheduleConflict {
     error: 'prep_cooldown';
     reason: LocalizedText;

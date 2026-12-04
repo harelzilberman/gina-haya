@@ -4,12 +4,12 @@
   "needsReview": true,
   "category": "bd-preps",
   "title": {
-    "he": "ריסוס פרפרט 500",
-    "en": "Spraying BD 500"
+    "he": "יישום פרפרט 500",
+    "en": "Applying BD 500"
   },
   "summary": {
-    "he": "מהדלי ועד הקרקע: מים, ערבוב של שעה, תזמון לפי הירח וריסוס בטיפות גדולות.",
-    "en": "From bucket to soil: water, an hour of stirring, moon timing and spraying in big drops."
+    "he": "מהדלי ועד הקרקע: מים, ערבוב של שעה, תזמון לפי הירח ויישום בטיפות גדולות.",
+    "en": "From bucket to soil: water, an hour of stirring, moon timing and applying it in big drops."
   },
   "estimatedMinutes": 90,
   "prepCode": "BD500",
@@ -24,20 +24,16 @@
         "he": "שלום-שלום! היום נכין יחד פרפרט 500. הזמן הכי טוב הוא אחר הצהריים, כשהשמש נמוכה: מתחילים לערבב שעה וחצי לפני השקיעה, ומיישמים מיד בסיום. קודם כול, בואו נאסוף את מה שצריך.",
         "en": "Hello-hello! Today we'll make BD 500 together. The best time is the late afternoon, when the sun is low: start stirring an hour and a half before sunset, and apply right when you finish. First, let's gather what we need."
       },
-      "body": {
-        "he": "סמנו כל פריט כשהוא מוכן לידכם.",
-        "en": "Tick each item once it's ready beside you."
-      },
       "clip": "bd500-gather",
       "widget": {
-        "type": "checklist",
+        "type": "equipment",
         "items": [
-          { "he": "פרפרט 500 — הכמות לפי המחשבון בשלב הבא", "en": "BD 500 — the amount from the calculator in the next step" },
-          { "he": "דלי נקי ורחב (עדיף עץ, חרס או נירוסטה)", "en": "A clean, wide bucket (wood, clay or stainless steel is best)" },
-          { "he": "מי גשם או מים בלי כלור", "en": "Rainwater or chlorine-free water" },
-          { "he": "מקל ערבוב או יד נקייה", "en": "A stirring stick or a clean hand" },
-          { "he": "מברשת, מטאטא קטן או מרסס עם פייה גסה", "en": "A brush, small broom or sprayer with a coarse nozzle" },
-          { "he": "שעה פנויה ורגועה", "en": "A free, quiet hour" }
+          { "icon": "🫙", "text": { "he": "פרפרט 500 — הכמות לפי המחשבון בשלב הבא", "en": "BD 500 — the amount from the calculator in the next step" } },
+          { "icon": "🪣", "text": { "he": "דלי נקי ורחב (עדיף עץ, חרס או נירוסטה)", "en": "A clean, wide bucket (wood, clay or stainless steel is best)" } },
+          { "icon": "💧", "text": { "he": "מי גשם או מים בלי כלור", "en": "Rainwater or chlorine-free water" } },
+          { "icon": "🪵", "text": { "he": "מקל ערבוב או יד נקייה", "en": "A stirring stick or a clean hand" } },
+          { "icon": "🖌️", "text": { "he": "מרסס ייעודי שמעולם לא היה בו רעל, או מברשת", "en": "A dedicated sprayer that has never held poison, or a brush" } },
+          { "icon": "⏳", "text": { "he": "שעה פנויה ורגועה", "en": "A free, quiet hour" } }
         ]
       }
     },
@@ -70,8 +66,8 @@
           "bucketLiters": 10
         },
         "note": {
-          "he": "בגינה קטנה מכינים לפחות 5 גרם ב-4 ליטר ומרססים את כל הכמות — צריך מספיק מים כדי שתיווצר מערבולת. מערבבים שעה שלמה, גם כשהמנה קטנה.",
-          "en": "In a small garden make at least 5 g in 4 L and spray all of it — there must be enough water to form a vortex. Stir a full hour, even for a small batch."
+          "he": "בגינה קטנה מכינים לפחות 5 גרם ב-4 ליטר ומיישמים את כל הכמות — צריך מספיק מים כדי שתיווצר מערבולת. מערבבים שעה שלמה, גם כשהמנה קטנה.",
+          "en": "In a small garden make at least 5 g in 4 L and apply all of it — there must be enough water to form a vortex. Stir a full hour, even for a small batch."
         },
         "rateNote": {
           "he": "הכמות באפליקציה (250 גרם להקטר) נדיבה בכוונה, כדי שגם בגינה קטנה יהיה מספיק לכסות הכול.",
@@ -121,16 +117,16 @@
     {
       "id": "timing",
       "title": {
-        "he": "מתי לרסס",
-        "en": "When to spray"
+        "he": "מתי ליישם",
+        "en": "When to apply"
       },
       "chupchuLine": {
         "he": "ה... הלוח יודע באיזה יום! והשעה הכי טובה היא אחר הצהריים, כשהשמש נמוכה. אפשר גם מוקדם בבוקר, אבל אף פעם לא בצהריים.",
         "en": "The... the calendar knows which day! And the best hour is the late afternoon, when the sun is low. Early morning works too, but never midday."
       },
       "body": {
-        "he": "מרססים בימי ירח יורד, לא ביום צומת. השעה המומלצת: אחר הצהריים, כשהשמש נמוכה והאדמה מתחילה לנשום פנימה. מתחילים לערבב כשעה וחצי לפני השקיעה, ומיישמים מיד בסיום הערבוב. אפשר גם מוקדם בבוקר, לפני שהשמש מתחזקת. אף פעם לא בצהריים.",
-        "en": "Spray on descending-moon days, never on a node day. The recommended time is the late afternoon, when the sun is low and the soil starts breathing in. Start stirring about an hour and a half before sunset, and apply right after stirring. Early morning, before the sun gets strong, also works. Never at midday."
+        "he": "מיישמים בימי ירח יורד, לא ביום צומת. השעה המומלצת: אחר הצהריים, כשהשמש נמוכה והאדמה מתחילה לנשום פנימה. מתחילים לערבב כשעה וחצי לפני השקיעה, ומיישמים מיד בסיום הערבוב. אפשר גם מוקדם בבוקר, לפני שהשמש מתחזקת. אף פעם לא בצהריים.",
+        "en": "Apply on descending-moon days, never on a node day. The recommended time is the late afternoon, when the sun is low and the soil starts breathing in. Start stirring about an hour and a half before sunset, and apply right after stirring. Early morning, before the sun gets strong, also works. Never at midday."
       },
       "clip": "bd500-timing",
       "widget": {
@@ -141,8 +137,8 @@
     {
       "id": "spray",
       "title": {
-        "he": "הריסוס",
-        "en": "Spraying"
+        "he": "היישום",
+        "en": "Applying"
       },
       "chupchuLine": {
         "he": "טיפות גדולות, ישר על האדמה. לא ערפל עדין — גשם קטן ושמח לקרקע.",
@@ -151,6 +147,10 @@
       "body": {
         "he": "מיישמים מיד בסיום הערבוב, אחר הצהריים, כשהשמש נמוכה. טבלו מברשת בדלי והתיזו בתנועה רחבה, או רססו עם פייה גסה. כסו את כל הערוגות. מה שנשאר בדלי — לא שומרים, שופכים על הקומפוסט.",
         "en": "Apply right after stirring, in the afternoon when the sun is low. Dip a brush in the bucket and flick it in wide arcs, or use a coarse nozzle. Cover every bed. Don't keep leftovers — pour them on the compost."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות פוגעות בפרפרט 500 או הורגות אותו, והוא לא יעזור לאדמה להתאושש. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל, או במברשת ודלי.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues damage or kill the 500, and it won't help the soil recover. Use a dedicated sprayer that has never held chemicals, or a brush and bucket."
       },
       "clip": "bd500-spray"
     },

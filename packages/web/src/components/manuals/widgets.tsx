@@ -2,7 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
   ManualWidget,
-  ManualChecklistWidget,
+  ManualEquipmentWidget,
+  ManualDayResponse,
+  ManualScheduleNotGoodDay,
   ManualTimerWidget,
   ManualCalculatorWidget,
   ManualTimingResponse,
@@ -21,12 +23,14 @@ export interface WidgetProps {
   widget: ManualWidget;
   slug: string;
   lang: Lang;
+  /** The player's mute toggle: silences chimes and vibration too. */
+  muted?: boolean;
 }
 
-export function ManualWidgetView({ widget, slug, lang }: WidgetProps) {
+export function ManualWidgetView({ widget, slug, lang, muted = false }: WidgetProps) {
   switch (widget.type) {
-    case 'checklist':     return <ChecklistWidget widget={widget} slug={slug} lang={lang} />;
-    case 'timer':         return <TimerWidget widget={widget} lang={lang} />;
+    case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
+    case 'timer':         return <TimerWidget widget={widget} lang={lang} muted={muted} />;
     case 'calculator':    return <CalculatorWidget widget={widget} lang={lang} />;
     case 'timingCheck':   return <TimingCheckWidget slug={slug} lang={lang} />;
     case 'addToCalendar': return <AddToCalendarWidget slug={slug} lang={lang} />;
@@ -46,13 +50,6 @@ function fmtDate(iso: string, lang: Lang, withWeekday = true): string {
   });
 }
 
-function safeStorageGet(key: string): string | null {
-  try { return localStorage.getItem(key); } catch { return null; }
-}
-function safeStorageSet(key: string, value: string) {
-  try { localStorage.setItem(key, value); } catch { /* private mode / quota */ }
-}
-
 function ChupchuSays({ children }: { children: React.ReactNode }) {
   return (
     <div className="mp-chupchu-says">
@@ -62,37 +59,20 @@ function ChupchuSays({ children }: { children: React.ReactNode }) {
   );
 }
 
-// ── Checklist ────────────────────────────────────────────────────────────────
+// ── Equipment (display only) ─────────────────────────────────────────────────
 
-function ChecklistWidget({ widget, slug, lang }: { widget: ManualChecklistWidget; slug: string; lang: Lang }) {
-  const key = `manuals.${slug}.checklist`;
-  const [checked, setChecked] = useState<boolean[]>(() => {
-    try {
-      const raw = JSON.parse(safeStorageGet(key) ?? '[]');
-      return widget.items.map((_, i) => !!raw[i]);
-    } catch {
-      return widget.items.map(() => false);
-    }
-  });
-  const toggle = (i: number) => {
-    setChecked(prev => {
-      const next = prev.map((v, j) => (j === i ? !v : v));
-      safeStorageSet(key, JSON.stringify(next));
-      return next;
-    });
-  };
-  const done = checked.filter(Boolean).length;
+function EquipmentWidget({ widget, lang }: { widget: ManualEquipmentWidget; lang: Lang }) {
   return (
     <div className="mp-widget">
-      <h4>{lang === 'he' ? `רשימת ציוד · ${done}/${widget.items.length}` : `Checklist · ${done}/${widget.items.length}`}</h4>
-      <div className="mp-check">
+      <h4>{lang === 'he' ? 'מה צריך' : 'What you need'}</h4>
+      <ul className="mp-equipment">
         {widget.items.map((item, i) => (
-          <label key={i} className={checked[i] ? 'is-checked' : ''}>
-            <input type="checkbox" checked={checked[i]} onChange={() => toggle(i)} />
-            <span>{item[lang]}</span>
-          </label>
+          <li key={i}>
+            <span className="mp-equipment-icon" aria-hidden>{item.icon}</span>
+            <span>{item.text[lang]}</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }
@@ -101,11 +81,20 @@ function ChecklistWidget({ widget, slug, lang }: { widget: ManualChecklistWidget
 
 type WakeLockSentinelLike = { release: () => Promise<void> };
 
-function playChime() {
+function audioContext(): AudioContext | null {
   try {
     const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctx) return;
-    const ctx = new Ctx();
+    return Ctx ? new Ctx() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The end-of-hour chime: three rising notes. */
+function playChime() {
+  const ctx = audioContext();
+  if (!ctx) return;
+  try {
     [523.25, 659.25, 783.99].forEach((freq, i) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
@@ -125,19 +114,134 @@ function playChime() {
   }
 }
 
+/** The direction-change cue: one soft bell note. */
+function playSoftChime() {
+  const ctx = audioContext();
+  if (!ctx) return;
+  try {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = 880;
+    const t = ctx.currentTime;
+    gain.gain.setValueAtTime(0, t);
+    gain.gain.linearRampToValueAtTime(0.1, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + 1.2);
+    setTimeout(() => { void ctx.close(); }, 1600);
+  } catch {
+    // no audio
+  }
+}
+
+function usePrefersReducedMotion(): boolean {
+  const query = '(prefers-reduced-motion: reduce)';
+  const [reduced, setReduced] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return;
+    const on = () => setReduced(mq.matches);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, []);
+  return reduced;
+}
+
 function fmtClock(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
   const m = Math.floor(s / 60);
   return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
-function TimerWidget({ widget, lang }: { widget: ManualTimerWidget; lang: Lang }) {
+const RING_SIZE = 240;
+const RING_C = RING_SIZE / 2;
+const RING_R = 104;
+const RING_LEN = 2 * Math.PI * RING_R;
+/** One lap per 2 seconds. */
+const FLOW_DEG_PER_SEC = 180;
+/** How fast the flow eases towards its target speed (1/s); ~1 s to reverse. */
+const FLOW_EASE = 3.2;
+const ARROW_COUNT = 3;
+
+/**
+ * The direction ring: a track, a thin elapsed-time arc, and arrowheads that
+ * travel around it in the stirring direction. Screen coordinates, so it is
+ * never mirrored by dir="rtl": clockwise is always clockwise.
+ */
+function DirectionRing({ clockwise, running, progress, reducedMotion, children }: {
+  clockwise: boolean;
+  running: boolean;
+  /** 0..1 of the hour. */
+  progress: number;
+  reducedMotion: boolean;
+  children: React.ReactNode;
+}) {
+  const groupRef = useRef<SVGGElement | null>(null);
+  const angle = useRef(0);
+  const speed = useRef(0);
+  const animate = running && !reducedMotion;
+  const target = animate ? (clockwise ? FLOW_DEG_PER_SEC : -FLOW_DEG_PER_SEC) : 0;
+  const targetRef = useRef(target);
+  targetRef.current = target;
+
+  useEffect(() => {
+    if (reducedMotion) { speed.current = 0; return; }
+    let raf = 0;
+    let last = performance.now();
+    const tick = (now: number) => {
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
+      // Ease the speed towards the target: on a flip it slows to a stop and
+      // builds up the other way; on pause it glides to rest.
+      speed.current += (targetRef.current - speed.current) * Math.min(1, FLOW_EASE * dt);
+      angle.current = (angle.current + speed.current * dt) % 360;
+      groupRef.current?.setAttribute('transform', `rotate(${angle.current.toFixed(2)} ${RING_C} ${RING_C})`);
+      if (targetRef.current !== 0 || Math.abs(speed.current) > 0.5) raf = requestAnimationFrame(tick);
+      else speed.current = 0;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [animate, clockwise, reducedMotion]);
+
+  // An arrowhead at the top of the ring, pointing along the flow
+  const tip = clockwise ? 9 : -9;
+  const arrow = `M ${RING_C - tip} ${RING_C - RING_R - 8} L ${RING_C + tip} ${RING_C - RING_R} L ${RING_C - tip} ${RING_C - RING_R + 8}`;
+
+  return (
+    <div className={`mp-ring ${running ? 'is-running' : 'is-paused'}`} dir="ltr">
+      <svg viewBox={`0 0 ${RING_SIZE} ${RING_SIZE}`} aria-hidden>
+        <circle className="mp-ring-track" cx={RING_C} cy={RING_C} r={RING_R} />
+        <circle
+          className="mp-ring-progress"
+          cx={RING_C}
+          cy={RING_C}
+          r={RING_R}
+          strokeDasharray={`${(RING_LEN * Math.max(0, Math.min(1, progress))).toFixed(2)} ${RING_LEN.toFixed(2)}`}
+          transform={`rotate(-90 ${RING_C} ${RING_C})`}
+        />
+        <g ref={groupRef} className="mp-ring-flow" transform={`rotate(${angle.current.toFixed(2)} ${RING_C} ${RING_C})`}>
+          {Array.from({ length: reducedMotion || !running ? 1 : ARROW_COUNT }, (_, i) => (
+            <path key={i} d={arrow} transform={`rotate(${(360 / ARROW_COUNT) * i} ${RING_C} ${RING_C})`} />
+          ))}
+        </g>
+      </svg>
+      <div className="mp-ring-center">{children}</div>
+    </div>
+  );
+}
+
+function TimerWidget({ widget, lang, muted }: { widget: ManualTimerWidget; lang: Lang; muted: boolean }) {
   const total = widget.durationSec;
   const [elapsed, setElapsed] = useState(0);        // seconds, while paused
   const [startedAt, setStartedAt] = useState<number | null>(null); // ms, while running
   const [now, setNow] = useState(Date.now());
   const [finished, setFinished] = useState(false);
   const wakeLock = useRef<WakeLockSentinelLike | null>(null);
+  const reducedMotion = usePrefersReducedMotion();
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
 
   const running = startedAt !== null;
   const spent = Math.min(total, elapsed + (running ? (now - startedAt) / 1000 : 0));
@@ -184,20 +288,29 @@ function TimerWidget({ widget, lang }: { widget: ManualTimerWidget; lang: Lang }
       setElapsed(total);
       setStartedAt(null);
       setFinished(true);
-      playChime();
+      if (!mutedRef.current) playChime();
     }
   }, [running, remaining, total]);
 
-  // Pulse the direction pill when it flips
+  // On a direction flip while running: pulse the label once, a soft chime and
+  // a short vibration (both silenced by the mute toggle).
   const [flipKey, setFlipKey] = useState(0);
   const lastPhase = useRef(phase);
   useEffect(() => {
-    if (phase !== lastPhase.current) { lastPhase.current = phase; setFlipKey(k => k + 1); }
-  }, [phase]);
+    if (phase === lastPhase.current) return;
+    const forward = phase > lastPhase.current;
+    lastPhase.current = phase;
+    if (!forward || !running || spent >= total) return; // reset / finished: no cue
+    setFlipKey(k => k + 1);
+    if (!mutedRef.current) {
+      playSoftChime();
+      try { navigator.vibrate?.(150); } catch { /* unsupported */ }
+    }
+  }, [phase, running, spent, total]);
 
   const start = () => { setNow(Date.now()); setStartedAt(Date.now()); setFinished(false); };
   const pause = () => { setElapsed(spent); setStartedAt(null); };
-  const reset = () => { setElapsed(0); setStartedAt(null); setFinished(false); };
+  const reset = () => { setElapsed(0); setStartedAt(null); setFinished(false); lastPhase.current = 0; };
 
   const labels = widget.labels ?? {
     clockwise: { he: 'עם כיוון השעון', en: 'Clockwise' },
@@ -208,7 +321,10 @@ function TimerWidget({ widget, lang }: { widget: ManualTimerWidget; lang: Lang }
   return (
     <div className="mp-widget mp-timer">
       <h4>{lang === 'he' ? 'טיימר ערבוב' : 'Stirring timer'}</h4>
-      <div className="mp-timer-clock" aria-live="off">{fmtClock(remaining)}</div>
+      <DirectionRing clockwise={clockwise} running={running} progress={spent / total} reducedMotion={reducedMotion}>
+        <div className="mp-timer-clock" aria-live="off">{fmtClock(remaining)}</div>
+        {every > 0 && running && <div className="mp-muted">{lang === 'he' ? 'החלפת כיוון בעוד' : 'Switch in'} {fmtClock(nextFlip)}</div>}
+      </DirectionRing>
       {every > 0 && !finished && (
         <div key={flipKey} className={`mp-timer-dir ${flipKey > 0 ? 'is-flip' : ''}`} aria-live="polite">
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ transform: clockwise ? 'none' : 'scaleX(-1)' }} aria-hidden>
@@ -216,11 +332,10 @@ function TimerWidget({ widget, lang }: { widget: ManualTimerWidget; lang: Lang }
             <path d="M3 4.5 4.6 9.2 9.3 7.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {clockwise ? labels.clockwise[lang] : labels.counterClockwise[lang]}
-          {running && <span className="mp-muted">· {fmtClock(nextFlip)}</span>}
         </div>
       )}
       {finished && (
-        <p className="mp-success">{lang === 'he' ? 'שעה שלמה! הפרפרט מוכן לריסוס ✦' : 'A full hour! The prep is ready to spray ✦'}</p>
+        <p className="mp-success">{lang === 'he' ? 'שעה שלמה! הפרפרט מוכן ליישום ✦' : 'A full hour! The prep is ready to apply ✦'}</p>
       )}
       <div className="mp-row">
         {running
@@ -281,8 +396,8 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
       {dose.isMinimumBatch && (
         <p className="mp-note">
           {he
-            ? `זו המנה המינימלית — מספיקה לעד ${fmtAmount(dose.minimumBatchCoversM2, lang)} מ"ר. מרססים את כל הכמות.`
-            : `This is the minimum batch — enough for up to ${fmtAmount(dose.minimumBatchCoversM2, lang)} m². Spray all of it.`}
+            ? `זו המנה המינימלית — מספיקה לעד ${fmtAmount(dose.minimumBatchCoversM2, lang)} מ"ר. מיישמים את כל הכמות.`
+            : `This is the minimum batch — enough for up to ${fmtAmount(dose.minimumBatchCoversM2, lang)} m². Apply all of it.`}
         </p>
       )}
       <p className="mp-note">{he ? 'ערבוב: שעה שלמה, בכל גודל של מנה.' : 'Stirring: a full hour, whatever the batch size.'}</p>
@@ -434,13 +549,39 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
 
 // ── Add to calendar ──────────────────────────────────────────────────────────
 
+/** "BD500" → "500" for short labels ("יום טוב ל-500"). */
+function shortPrep(code: string): string {
+  return code.startsWith('BD') ? code.slice(2) : code;
+}
+
+/** Live check of the picked date: GET /day, latest request wins. */
+function useDayCheck(slug: string, date: string, token: string | undefined, gardenId: string | null | undefined) {
+  const [state, setState] = useState<{ data?: ManualDayResponse; loading: boolean }>({ loading: false });
+  const seq = useRef(0);
+  useEffect(() => {
+    if (!token || !date) { setState({ loading: false }); return; }
+    const id = ++seq.current;
+    setState(s => ({ data: s.data?.date === date ? s.data : undefined, loading: true }));
+    const timer = window.setTimeout(() => {
+      manualsApi.day(slug, date, token, gardenId)
+        .then(data => { if (id === seq.current) setState({ data, loading: false }); })
+        .catch(() => { if (id === seq.current) setState({ loading: false }); });
+    }, 250);
+    return () => window.clearTimeout(timer);
+  }, [slug, date, token, gardenId]);
+  return state;
+}
+
 function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
+  const he = lang === 'he';
   const timing = useManualTiming(slug);
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<ManualScheduleConflict | null>(null);
+  const [notGood, setNotGood] = useState<(ManualScheduleNotGoodDay & { date: string }) | null>(null);
   const [saved, setSaved] = useState<{ date: string; warning: LocalizedText | null } | null>(null);
   const [failed, setFailed] = useState(false);
+  const dayCheck = useDayCheck(slug, date, timing.token, timing.gardenId);
 
   // Default: the next window that passes the cooldown rules, else today
   useEffect(() => {
@@ -448,13 +589,17 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
     setDate(timing.data.windows[0]?.start ?? timing.data.today.date);
   }, [timing.data, date]);
 
-  const submit = async (when: string) => {
+  const submit = async (when: string, force = false) => {
     if (!timing.token || !when) return;
-    setBusy(true); setConflict(null); setFailed(false);
+    setBusy(true); setConflict(null); setNotGood(null); setFailed(false);
     try {
-      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang }, timing.token);
-      setSaved({ date: res.task.date, warning: res.warning });
-      timing.reload();
+      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang, force }, timing.token);
+      if (res.saved) {
+        setSaved({ date: res.task.date, warning: res.warning });
+        timing.reload();
+      } else {
+        setNotGood({ ...res, date: when });
+      }
     } catch (err) {
       const c = asScheduleConflict(err);
       if (c) setConflict(c); else setFailed(true);
@@ -463,9 +608,14 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
     }
   };
 
+  const pick = (d: string) => { setDate(d); setConflict(null); setNotGood(null); };
+  const prep = shortPrep(timing.data?.prepCode ?? 'BD500');
+  const day = dayCheck.data?.date === date ? dayCheck.data : undefined;
+  const firstProblem = day?.reasons.find(r => !r.he.endsWith('✓'));
+
   return (
     <div className="mp-widget">
-      <h4>{lang === 'he' ? 'הפעם הבאה ביומן' : 'Next time, in the calendar'}</h4>
+      <h4>{he ? 'הפעם הבאה ביומן' : 'Next time, in the calendar'}</h4>
       {!timing.signedIn && <SignInPrompt lang={lang} />}
       {timing.signedIn && timing.error && <TimingError code={timing.error} lang={lang} />}
       {timing.signedIn && !timing.error && !saved && (
@@ -477,18 +627,55 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
               type="date"
               value={date}
               min={timing.data?.today.date}
-              onChange={e => { setDate(e.target.value); setConflict(null); }}
+              onChange={e => pick(e.target.value)}
             />
             <button className="mp-btn" disabled={busy || !date} onClick={() => submit(date)}>
-              {busy ? '…' : (lang === 'he' ? 'הוסיפו ליומן' : 'Add to calendar')}
+              {busy ? '…' : (he ? 'הוסיפו ליומן' : 'Add to calendar')}
             </button>
           </div>
+          {date && (
+            <div className={`mp-day-badge ${day ? (day.good ? 'is-good' : 'is-bad') : 'is-loading'}`} aria-live="polite">
+              {!day
+                ? (he ? 'בודק את היום…' : 'Checking the day…')
+                : day.good
+                  ? <>✓ {he ? `יום טוב ל-${prep}` : `A good ${prep} day`}</>
+                  : <>⏳ {he ? 'יום פחות מתאים' : 'Not an ideal day'}{firstProblem && <span> · {firstProblem[lang]}</span>}</>}
+              {day?.good && day.hours && <div className="mp-day-hours">{describePrepDayHours(day.hours)[lang]}</div>}
+            </div>
+          )}
+          {notGood && (
+            <ChupchuSays>
+              <div>{notGood.warning[lang]}</div>
+              {notGood.reasons.length > 0 && (
+                <ul className="mp-reasons" style={{ marginTop: 6 }}>
+                  {notGood.reasons.map((r, i) => <li key={i}>{r[lang]}</li>)}
+                </ul>
+              )}
+              {notGood.suggestedDates.length > 0 && (
+                <>
+                  <div>{he ? 'ימים טובים קרובים:' : 'Good days nearby:'}</div>
+                  <div className="mp-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+                    {notGood.suggestedDates.map(d => (
+                      <button key={d} className="mp-btn" disabled={busy} onClick={() => { setDate(d); void submit(d); }}>
+                        {fmtDate(d, lang)}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+              <div className="mp-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
+                <button className="mp-btn is-ghost" disabled={busy} onClick={() => submit(notGood.date, true)}>
+                  {he ? 'הוסיפו בכל זאת' : 'Add anyway'}
+                </button>
+              </div>
+            </ChupchuSays>
+          )}
           {conflict && (
             <ChupchuSays>
               <div>{conflict.reason[lang]}</div>
               {conflict.earliestAllowedDate && (
                 <div style={{ marginTop: 8 }}>
-                  {lang === 'he' ? 'התאריך הכי מוקדם שאפשר: ' : 'The earliest date that works: '}
+                  {he ? 'התאריך הכי מוקדם שאפשר: ' : 'The earliest date that works: '}
                   <strong>{fmtDate(conflict.earliestAllowedDate, lang)}</strong>
                   <div className="mp-row" style={{ justifyContent: 'flex-start', marginTop: 8 }}>
                     <button
@@ -496,21 +683,21 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
                       disabled={busy}
                       onClick={() => { setDate(conflict.earliestAllowedDate!); void submit(conflict.earliestAllowedDate!); }}
                     >
-                      {lang === 'he' ? `קבעו ל-${fmtDate(conflict.earliestAllowedDate, lang, false)}` : `Book ${fmtDate(conflict.earliestAllowedDate, lang, false)}`}
+                      {he ? `קבעו ל-${fmtDate(conflict.earliestAllowedDate, lang, false)}` : `Book ${fmtDate(conflict.earliestAllowedDate, lang, false)}`}
                     </button>
                   </div>
                 </div>
               )}
             </ChupchuSays>
           )}
-          {failed && <p className="mp-muted">{lang === 'he' ? 'משהו השתבש. נסו שוב.' : 'Something went wrong. Please try again.'}</p>}
+          {failed && <p className="mp-muted">{he ? 'משהו השתבש. נסו שוב.' : 'Something went wrong. Please try again.'}</p>}
         </>
       )}
       {saved && (
         <>
           <p className="mp-success">
-            {lang === 'he' ? `נוסף ליומן ל-${fmtDate(saved.date, lang)} ✓` : `Added for ${fmtDate(saved.date, lang)} ✓`}
-            {' '}<Link className="mp-link" to="/calendar">{lang === 'he' ? 'ליומן' : 'Open calendar'}</Link>
+            {he ? `נוסף ליומן ל-${fmtDate(saved.date, lang)} ✓` : `Added for ${fmtDate(saved.date, lang)} ✓`}
+            {' '}<Link className="mp-link" to="/calendar">{he ? 'ליומן' : 'Open calendar'}</Link>
           </p>
           {saved.warning && <p className="mp-note">{saved.warning[lang]}</p>}
         </>

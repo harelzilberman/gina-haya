@@ -2,18 +2,17 @@ import { Router, type IRouter, type Request } from 'express';
 import {
   localTodayISO,
   addDaysISO,
-  findPrepConflict,
-  earliestAllowedPrepDate,
-  describePrepConflict,
-  isPrepAstroWindow,
-  isPrepCalendarRecommended,
   PREP_LABELS,
   prepDayHours,
+  evaluatePrepDay,
+  decideManualSchedule,
   DEFAULT_CALENDAR_TIMEZONE,
   type PrepDayHours,
-  type BiodynamicDay,
   type LocalizedText,
+  type ManualDayResponse,
   type ManualScheduleConflict,
+  type ManualScheduleNotGoodDay,
+  type ManualScheduleSaved,
   type ManualTimingDay,
   type ManualTimingResponse,
   type ManualTimingWindow,
@@ -35,7 +34,9 @@ import {
 
 // ── Guided manuals ───────────────────────────────────────────────────────────
 // Free for every tier: no subscription gating. Auth only where a garden is
-// involved (timing → location, schedule → garden_tasks). Drafts
+// involved (timing / day → location, schedule → garden_tasks). Which days are
+// good is decided in one place: evaluatePrepDay / decideManualSchedule
+// (shared/src/utils/prepDayCheck.ts). Drafts
 // (needsReview: true) are served to ADMIN_EMAIL only.
 
 export const manualsRouter: IRouter = Router();
@@ -43,6 +44,12 @@ export const manualsRouter: IRouter = Router();
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const TIMING_HORIZON_DAYS = 60;
 const MAX_WINDOWS = 3;
+/** Suggestions for a not-good date are searched this many days either side of it. */
+const SUGGEST_RANGE_DAYS = 21;
+
+function isIsoDate(v: unknown): v is string {
+  return typeof v === 'string' && ISO_DATE.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`));
+}
 
 // GET /api/manuals — index (drafts only for the admin)
 manualsRouter.get('/', optionalAuth, (req, res) => {
@@ -99,35 +106,6 @@ function hoursFor(prep: PrepCode, date: string, coords: { lat: number; lon: numb
   return coords ? prepDayHours(prep, date, coords.lat, coords.lon, timezone) : null;
 }
 
-function todayReasons(prep: PrepCode, day: BiodynamicDay | undefined, conflictText: LocalizedText | null): LocalizedText[] {
-  const reasons: LocalizedText[] = [];
-  const label = PREP_LABELS[prep];
-  if (!day) {
-    reasons.push({ he: 'אין נתוני לוח ביודינמי להיום.', en: 'No biodynamic calendar data for today.' });
-  } else {
-    const node = day.nodeBlackoutToday ?? day.nodeActive;
-    const wantsDescending = prep !== 'BD501';
-    const descending = day.ascendingDescending === 'descending';
-    if (node) {
-      reasons.push({ he: 'היום יום צומת — לא מיישמים פרפרטים.', en: 'Today is a node day — no preps are applied.' });
-    }
-    if (wantsDescending) {
-      reasons.push(descending
-        ? { he: 'הירח יורד היום ✓', en: 'The moon is descending today ✓' }
-        : { he: `הירח עולה היום — ${label.he} מחכה לירח יורד.`, en: `The moon is ascending today — ${label.en} waits for a descending moon.` });
-    } else {
-      reasons.push(!descending || day.prep501Recommended
-        ? { he: 'הירח עולה היום ✓', en: 'The moon is ascending today ✓' }
-        : { he: `הירח יורד היום — ${label.he} מחכה לירח עולה.`, en: `The moon is descending today — ${label.en} waits for an ascending moon.` });
-    }
-    if (!node && isPrepCalendarRecommended(prep, day) && prep !== 'CPP') {
-      reasons.push({ he: `הלוח מסמן את היום כחלון מומלץ ל${label.he}.`, en: `The calendar marks today as a recommended ${label.en} window.` });
-    }
-  }
-  if (conflictText) reasons.push(conflictText);
-  return reasons;
-}
-
 function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDayHours | null): ManualTimingWindow[] {
   const out: ManualTimingWindow[] = [];
   let cur: ManualTimingWindow | null = null;
@@ -169,19 +147,15 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
       getPrepHistory(g.garden.id, req.user!.id, today),
     ]);
 
-    const timingDays: ManualTimingDay[] = days.map(day => ({
-      date: day.date,
-      astroOk: isPrepAstroWindow(prep, day),
-      calendarRecommended: isPrepCalendarRecommended(prep, day),
-      cooldownOk: !findPrepConflict(prep, day.date, history),
-    }));
+    const timingDays: ManualTimingDay[] = days.map(day => {
+      const v = evaluatePrepDay(prep, day.date, day, history);
+      return { date: day.date, astroOk: v.astroOk, calendarRecommended: v.calendarRecommended, cooldownOk: v.cooldownOk };
+    });
 
-    const todayDay = days.find(d => d.date === today);
-    const todayTiming = timingDays.find(d => d.date === today);
-    const todayConflict = findPrepConflict(prep, today, history);
+    const todayVerdict = evaluatePrepDay(prep, today, days.find(d => d.date === today), history, 'today');
+    const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
     const coords = gardenSunCoords(g.garden, zone.timezone);
     const hoursOn = (date: string) => hoursFor(prep, date, coords, zone.timezone);
-    const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
 
     const body: ManualTimingResponse = {
       prepCode: prep,
@@ -191,8 +165,8 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
       locationName: g.garden.location_name ?? null,
       today: {
         date: today,
-        good: !!todayTiming && todayTiming.astroOk && todayTiming.cooldownOk,
-        reasons: todayReasons(prep, todayDay, todayConflict ? describePrepConflict(prep, todayConflict) : null),
+        good: todayVerdict.good,
+        reasons: todayVerdict.reasons,
         hours: hoursOn(today),
       },
       windows: groupWindows(timingDays, hoursOn),
@@ -205,7 +179,47 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
   }
 });
 
-// POST /api/manuals/:slug/schedule { gardenId, date, lang? } — cooldown check, then a garden_tasks row
+// GET /api/manuals/:slug/day?date=YYYY-MM-DD&gardenId= — is that date good, why, and the hours
+manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
+  const manual = getManualFor(req.params.slug, req.user!.email);
+  if (!manual) return res.status(404).json({ error: 'manual_not_found' });
+  if (!manual.prepCode) return res.status(400).json({ error: 'manual_has_no_prep' });
+  const prep = manual.prepCode;
+  if (!isIsoDate(req.query.date)) {
+    return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
+  }
+  const date = req.query.date;
+
+  try {
+    const g = await loadGarden(req, req.query.gardenId);
+    if ('error' in g) return res.status(g.status).json({ error: g.error });
+    const zone = getGardenZone(g.garden);
+    const today = localTodayISO(zone.timezone);
+
+    const [[day], history] = await Promise.all([
+      getVariantDays([date], calendarLocationOf(zone)),
+      getPrepHistory(g.garden.id, req.user!.id, date),
+    ]);
+    const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date');
+    const body: ManualDayResponse = {
+      prepCode: prep,
+      date,
+      good: v.good,
+      cooldownOk: v.cooldownOk,
+      reasons: v.reasons,
+      hours: hoursFor(prep, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone),
+    };
+    res.json(body);
+  } catch (err: any) {
+    console.error('[GET /api/manuals/:slug/day]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
+// POST /api/manuals/:slug/schedule { gardenId, date, lang?, force? }
+//   cooldown conflict      → 409 prep_cooldown (never overridable)
+//   not a good day         → 200 { saved: false, warning, reasons, suggestedDates } (nothing saved)
+//   good day, or force     → 201 { saved: true, task, warning } (a garden_tasks row)
 manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
@@ -214,7 +228,8 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
 
   const { gardenId, date } = (req.body ?? {}) as { gardenId?: string; date?: string };
   const lang: 'he' | 'en' = req.body?.lang === 'en' ? 'en' : 'he';
-  if (typeof date !== 'string' || !ISO_DATE.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) {
+  const force = req.body?.force === true;
+  if (!isIsoDate(date)) {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
 
@@ -227,24 +242,37 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
       return res.status(400).json({ error: 'date_in_past', earliestAllowedDate: today });
     }
 
-    const history = await getPrepHistory(g.garden.id, req.user!.id, date);
-    const conflict = findPrepConflict(prep, date, history);
-    if (conflict) {
+    const from = addDaysISO(date, -SUGGEST_RANGE_DAYS) < today ? today : addDaysISO(date, -SUGGEST_RANGE_DAYS);
+    const [days, history] = await Promise.all([
+      getVariantDays(datesBetween(from, addDaysISO(date, SUGGEST_RANGE_DAYS)), calendarLocationOf(zone)),
+      getPrepHistory(g.garden.id, req.user!.id, date),
+    ]);
+
+    const decision = decideManualSchedule({ prep, date, today, days, history, force });
+    if (decision.kind === 'cooldown') {
       const body: ManualScheduleConflict = {
         error: 'prep_cooldown',
-        reason: describePrepConflict(prep, conflict),
-        conflict: { prepCode: conflict.other.prepCode, date: conflict.other.date },
-        earliestAllowedDate: earliestAllowedPrepDate(prep, date, history),
+        reason: decision.reason,
+        conflict: { prepCode: decision.conflict.other.prepCode, date: decision.conflict.other.date },
+        earliestAllowedDate: decision.earliestAllowedDate,
       };
       return res.status(409).json(body);
     }
+    if (decision.kind === 'notGoodDay') {
+      const body: ManualScheduleNotGoodDay = {
+        saved: false,
+        warning: decision.warning,
+        reasons: decision.reasons,
+        suggestedDates: decision.suggestedDates,
+      };
+      return res.status(200).json(body);
+    }
 
-    // Not blocking: the moon / node condition on that date
-    const [day] = await getVariantDays([date], calendarLocationOf(zone));
-    const warning: LocalizedText | null = day && !isPrepAstroWindow(prep, day)
+    // Saved on a day the calendar doesn't favour, because the gardener insisted
+    const warning: LocalizedText | null = decision.forced && !evaluatePrepDay(prep, date, days.find(d => d.date === date), history).good
       ? {
-          he: `שימו לב: ${date.split('-').reverse().join('.')} אינו יום מתאים ל${PREP_LABELS[prep].he} לפי הלוח (כיוון הירח או יום צומת).`,
-          en: `Note: ${date} is not a good ${PREP_LABELS[prep].en} day by the calendar (moon direction or a node day).`,
+          he: `נוסף לפי בקשתכם, אבל ${date.split('-').reverse().join('.')} אינו יום מתאים ל${PREP_LABELS[prep].he} לפי הלוח.`,
+          en: `Added as you asked, but ${date} is not a good ${PREP_LABELS[prep].en} day by the calendar.`,
         }
       : null;
 
@@ -266,8 +294,7 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
         status:        'pending',
         category:      'bd_prep',
         priority:      'medium',
-        notes:         hoursLine ? `${hoursLine}
-/manuals/${manual.slug}` : `/manuals/${manual.slug}`,
+        notes:         hoursLine ? `${hoursLine}\n/manuals/${manual.slug}` : `/manuals/${manual.slug}`,
         source_action: manualTaskSource(manual.slug),
       })
       .select()
@@ -276,7 +303,8 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
       console.error('[POST /api/manuals/:slug/schedule] insert failed:', error.message, error.code);
       return res.status(500).json({ error: 'internal_error' });
     }
-    res.status(201).json({ ok: true, task, warning });
+    const body: ManualScheduleSaved = { saved: true, task, warning };
+    res.status(201).json(body);
   } catch (err: any) {
     console.error('[POST /api/manuals/:slug/schedule]', err?.message);
     res.status(500).json({ error: 'internal_error' });
