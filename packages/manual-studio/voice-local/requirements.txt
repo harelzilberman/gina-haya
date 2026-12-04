@@ -1,0 +1,15 @@
+# Local Chupchu voice pipeline (Chatterbox Multilingual, MIT).
+# Installed into voice-local/.venv by setup.ps1 — Python 3.12 (3.10–3.12 work).
+# CUDA build of PyTorch: cu124 wheels run on any driver >= CUDA 12.4
+# (this machine: RTX 4060, driver CUDA 13.4).
+--extra-index-url https://download.pytorch.org/whl/cu124
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124
+chatterbox-tts==0.1.7
+soundfile>=0.12
+# resemble-perth (Chatterbox watermarker) imports pkg_resources, removed in setuptools 81
+setuptools<81
+huggingface_hub
+# Optional Hebrew diacritics (useNikud in voice.config.json)
+phonikud
+phonikud-onnx

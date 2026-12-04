@@ -2,13 +2,16 @@
   "name": "@gina-haya/manual-studio",
   "private": true,
   "version": "0.0.1",
-  "description": "Remotion clips + voice pipeline for Gina Haya guided manuals. Local tool only — not part of the web or API builds.",
+  "description": "Remotion clips + local voice pipeline (Chatterbox) for Gina Haya guided manuals. Local tool only — not part of the web or API builds.",
   "scripts": {
     "studio": "remotion studio src/index.ts",
     "render": "tsx scripts/render.ts",
     "upload": "tsx scripts/upload.ts",
-    "voice": "tsx scripts/voice.ts",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "voice:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File voice-local/setup.ps1",
+    "voice:gen": "node voice-local/run.mjs generate.py",
+    "voice:review": "node voice-local/run.mjs review.py",
+    "voice:final": "node voice-local/run.mjs finalize.py"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.548",

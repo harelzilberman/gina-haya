@@ -1,0 +1,51 @@
+{
+  "referenceClip": "voices/chupchu_ref.wav",
+  "languages": ["he", "en"],
+  "useNikud": false,
+  "generation": {
+    "exaggeration": 0.5,
+    "cfg_weight": 0.35,
+    "temperature": 0.8,
+    "repetition_penalty": 2.0,
+    "min_p": 0.05,
+    "top_p": 1.0,
+    "splitSentences": true,
+    "maxChunkChars": 120,
+    "sentencePauseMs": 250,
+    "takesPerLine": 3,
+    "seeds": [11, 22, 33, 44, 55, 66]
+  },
+  "perLanguage": {
+    "he": {
+      "cfg_weight": 0.35
+    },
+    "en": {
+      "cfg_weight": 0.4
+    }
+  },
+  "post": {
+    "loudnessLUFS": -16,
+    "truePeakDb": -1.5,
+    "warmth": {
+      "enabled": true,
+      "lowShelfHz": 200,
+      "lowShelfGainDb": 2.5,
+      "highCutHz": 11000
+    },
+    "reverb": {
+      "enabled": false,
+      "delaysMs": "35|60",
+      "decays": "0.12|0.06"
+    },
+    "trimSilence": {
+      "enabled": true,
+      "thresholdDb": -45,
+      "paddingMs": 150
+    },
+    "mp3": {
+      "bitrateKbps": 96,
+      "sampleRate": 44100,
+      "mono": true
+    }
+  }
+}

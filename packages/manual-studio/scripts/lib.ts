@@ -5,7 +5,6 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 export const STUDIO_DIR = path.resolve(__dirname, '..');
 export const OUT_DIR = path.join(STUDIO_DIR, 'out');
-export const MANUALS_DIR = path.resolve(STUDIO_DIR, '../shared/data/manuals');
 export const BUCKET = 'manuals';
 
 // manual-studio/.env first, then the API's .env for the Supabase values (no override).
@@ -46,30 +45,4 @@ export async function uploadFile(sb: SupabaseClient, storagePath: string, file: 
     cacheControl: '3600',
   });
   if (error) throw new Error(`upload ${storagePath}: ${error.message}`);
-}
-
-export interface ManualFile {
-  file: string;
-  data: {
-    slug: string;
-    steps: Array<{
-      id: string;
-      clip: string;
-      chupchuLine: { he: string; en: string };
-      voice?: Partial<Record<'he' | 'en', string>>;
-    }>;
-    [k: string]: unknown;
-  };
-}
-
-export function readManuals(): ManualFile[] {
-  const index = JSON.parse(fs.readFileSync(path.join(MANUALS_DIR, 'index.json'), 'utf8')) as { slug: string }[];
-  return index.map(({ slug }) => {
-    const file = path.join(MANUALS_DIR, `${slug}.json`);
-    return { file, data: JSON.parse(fs.readFileSync(file, 'utf8')) };
-  });
-}
-
-export function writeManual(m: ManualFile) {
-  fs.writeFileSync(m.file, JSON.stringify(m.data, null, 2) + '\n', 'utf8');
 }

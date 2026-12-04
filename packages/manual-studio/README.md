@@ -1,6 +1,6 @@
 # manual-studio
 
-Animation clips and Chupchu voice lines for **Guided Manuals** (מדריכים מודרכים).
+Animation clips and Chupchu voice lines (local Chatterbox TTS) for **Guided Manuals** (מדריכים מודרכים).
 A local tool only: it is not part of the Cloudflare Pages web build or the
 Railway API image (see "Builds" below).
 
@@ -15,7 +15,7 @@ Railway API image (see "Builds" below).
 ## Setup
 
 ```bash
-cp packages/manual-studio/.env.example packages/manual-studio/.env   # fill in
+cp packages/manual-studio/.env.example packages/manual-studio/.env   # Supabase only
 pnpm install
 ```
 
@@ -36,15 +36,55 @@ The scripts also read `packages/api/.env` for `SUPABASE_URL` /
    flows into the first. Preview: `pnpm --filter @gina-haya/manual-studio studio`.
 3. **Render** — `pnpm --filter @gina-haya/manual-studio render [id ...]`
    → `out/<id>.mp4` (H.264, CRF 26, veryfast, muted) + `out/<id>.jpg` poster (frame 0).
-4. **Voice** — `pnpm --filter @gina-haya/manual-studio voice [slug]`
-   (ElevenLabs, `eleven_multilingual_v2` unless `ELEVENLABS_MODEL_ID` is set). Uploads
-   the mp3s and writes their paths into the manual JSON; unchanged lines are skipped
-   (hash of text + voice + model + settings). No keys → skipped with a warning; the
-   player works without voice. Listen to the Hebrew lines before publishing.
+4. **Voice** — local Chatterbox pipeline, see "Voice (local)" below. Lines without a
+   chosen take simply have no voice; the player works without it.
 5. **Upload** — `pnpm --filter @gina-haya/manual-studio upload [id ...]` → bucket
    `manuals/clips/` (the bucket is created, public, if missing).
 6. **Publish** — commit the JSON (with the voice paths), check it on `/manuals/<slug>`
    as the admin, then set `needsReview: false` and deploy the API.
+
+## Voice (local)
+
+Chupchu's voice is generated on this machine with **Chatterbox Multilingual**
+(Resemble AI, MIT), cloned zero-shot from a reference clip. No API keys, no cost.
+Everything lives in `voice-local/`:
+
+| File | What |
+|---|---|
+| `voice.config.json` | reference clip, exaggeration / cfg_weight / temperature, seeds, takes per line, per-language overrides, `useNikud`, post-processing (trim + 150 ms padding, warmth EQ, optional reverb, −16 LUFS, 96 kbps mono mp3) |
+| `pronunciation.he.json` | word → spoken form, applied before TTS (Hebrew prefixes ו/ה/ב/ל/מ/ש/כ are kept). Emoji and ✦ are always removed |
+| `voices/chupchu_ref.wav` | the reference clip: yours, git-ignored (see `voices/README.md`) |
+
+**Displayed vs. spoken text**: a step's `chupchuLine` is what users read. Add
+`voiceText: { "he": "…", "en": "…" }` (either language optional) to a step when the
+voice should say something different (numbers in words, nikud for stress, a
+phonetic name). The API does not send `voiceText` to the app.
+
+**Flow** (prefix every script with `pnpm --filter @gina-haya/manual-studio`; works from PowerShell):
+
+1. **Clip**: put 10–20 s of clean speech at `voice-local/voices/chupchu_ref.wav`.
+2. **Setup** (once): `voice:setup` creates `voice-local/.venv` (Python 3.10–3.12,
+   torch 2.6.0 + CUDA 12.4, chatterbox-tts 0.1.7, phonikud) and prints a GPU check.
+   Model weights (~3 GB) download to the Hugging Face cache on the first run.
+3. **Generate**: `voice:gen` (optional `--manual bd500 --step gather --lang he --force --takes 1`)
+   → `out/voice-takes/<manual>/<lang>/<step>/take-<n>.wav` (3 seeds per line by default).
+   Unchanged lines (same spoken text, clip and settings) are skipped.
+4. **Review**: `voice:review` opens http://127.0.0.1:8765. Play the takes, **choose** one
+   per line, edit `voiceText` (saved into the manual JSON) and **regenerate** a line.
+   Choices → `out/voice-takes/choices.json`.
+5. **Finalize**: `voice:final` (`--dry-run` only encodes) runs the ffmpeg chain on each
+   chosen take, uploads `voice/<lang>/<manual>/<stepId>-<hash>.mp3` to the `manuals`
+   bucket (`SUPABASE_SERVICE_ROLE_KEY`, same env as `upload`) and writes the path into
+   the step's `voice`. Lines without a current chosen take are skipped with a warning.
+6. **Commit** the manual JSON (voice paths + any `voiceText`) and push.
+
+Tuning: lower `cfg_weight` = slower, calmer pacing; higher `exaggeration` = more
+expressive. Lines are split into sentences (≤ `maxChunkChars`, joined with
+`sentencePauseMs` of silence): Chatterbox cuts long inputs short. To A/B Hebrew
+nikud, set `useNikud: true` (top level or under `perLanguage.he`) and run
+`voice:gen -- --lang he`: the hash changes, so new takes are made. (Chatterbox's own
+Hebrew step wants `dicta_onnx`, which is not installed, so without `useNikud` the
+text goes in unpointed.) `--ref builtin` uses the model's default voice, only to test the pipeline.
 
 ## Builds
 
@@ -53,4 +93,4 @@ The scripts also read `packages/api/.env` for `SUPABASE_URL` /
 - The API Dockerfile copies only `shared`, `api` and `i18n`, so Remotion is never
   installed in the Railway image.
 - This package has no `build` script, so the root `pnpm build` skips it.
-- `out/` is git-ignored.
+- `out/` and `voice-local/.venv` are git-ignored.

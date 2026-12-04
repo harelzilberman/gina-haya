@@ -77,7 +77,13 @@ export interface ManualStep {
     warning?: LocalizedText;
     /** Remotion composition id, e.g. "bd500-stir". Rendered to clips/<id>.mp4 + .jpg. */
     clip: string;
-    /** Storage paths in the "manuals" bucket, written by manual-studio's voice script. */
+    /**
+     * What the voice says, when it should differ from chupchuLine (spelled for the
+     * TTS: numbers in words, nikud, phonetic names). Absent → chupchuLine is spoken.
+     * Build-time only: the API does not send it.
+     */
+    voiceText?: Partial<Record<'he' | 'en', string>>;
+    /** Storage paths in the "manuals" bucket, written by manual-studio's voice-local/finalize.py. */
     voice?: Partial<Record<'he' | 'en', string>>;
     widget?: ManualWidget;
 }
@@ -112,7 +118,7 @@ export interface ManualListItem extends ManualIndexEntry {
     prepCode: PrepCode | null;
     posterUrl: string | null;
 }
-export interface ResolvedManualStep extends Omit<ManualStep, 'voice'> {
+export interface ResolvedManualStep extends Omit<ManualStep, 'voice' | 'voiceText'> {
     clipUrl: string;
     posterUrl: string;
     voiceUrl: Partial<Record<'he' | 'en', string>>;

@@ -107,7 +107,7 @@ export function listManualsFor(viewerEmail: string | null | undefined): ManualLi
 export function resolveManual(manual: Manual): ResolvedManual {
   return {
     ...manual,
-    steps: manual.steps.map(({ voice, ...step }) => ({
+    steps: manual.steps.map(({ voice, voiceText: _voiceText, ...step }) => ({
       ...step,
       clipUrl: clipUrl(step.clip),
       posterUrl: posterUrl(step.clip),
