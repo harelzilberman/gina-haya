@@ -94,7 +94,13 @@ same venv; YouTube downloads use Node as yt-dlp's JS runtime). Then:
 
 ```powershell
 pnpm --filter @gina-haya/manual-studio voice:ref -- --url <url>
+pnpm --filter @gina-haya/manual-studio voice:ref -- --file <audio or video file>   # relative to where you run pnpm
 ```
+
+Each run adds its candidates after the existing ones (cand-4, cand-5, …). Re-running the same
+URL or file replaces only that source's candidates. Each `cand-<n>.txt` names the source
+(URL or file path) and the time range. Pauses may be up to 1 s between sentences and after
+commas, but < 0.6 s between unpunctuated words.
 
 It downloads the audio (`out/voice-source/<id>/`), separates the voice from the music
 (demucs htdemucs, GPU) and transcribes it (faster-whisper large-v3-turbo, word timestamps).

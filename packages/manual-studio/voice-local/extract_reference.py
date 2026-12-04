@@ -1,13 +1,15 @@
 """Build candidate reference clips for Chupchu's voice from a video you own.
 
   pnpm --filter @gina-haya/manual-studio voice:ref -- --url <youtube url> [--out voices/candidates]
+  pnpm --filter @gina-haya/manual-studio voice:ref -- --file <audio or video file>
 
 Stages (each cached in out/voice-source/<video id>/, --force redoes them):
   1. yt-dlp: best audio only → source.<ext> → source.wav (44.1 kHz stereo)
+     (--file: the local file is decoded to source.wav; work dir file-<name>-<hash>)
   2. demucs htdemucs --two-stems vocals (GPU) → vocals.wav + no_vocals.wav
   3. faster-whisper (language auto, word timestamps) on vocals.wav → transcript.json
   4. candidates: 10–20 s windows of whole sentences (word gaps < 0.6 s inside a sentence,
-     pauses < 1.0 s between sentences), scored by
+     pauses < 1.0 s between sentences and after commas), scored by
      narrator similarity (Chatterbox's speaker encoder; also catches a second voice
      inside the window), music bleed (no_vocals vs vocals energy), word confidence,
      calm pace and gap tightness
@@ -38,7 +40,8 @@ SOURCE_ROOT = vl.STUDIO / "out" / "voice-source"
 DEFAULT_OUT = vl.HERE / "voices" / "candidates"
 
 MAX_GAP = 0.6  # s between words inside a sentence
-MAX_SENT_GAP = 1.0  # s pause between sentences inside a candidate
+MAX_SENT_GAP = 1.0  # s pause between sentences / after a comma inside a candidate
+CLAUSE_END = re.compile(r"[,;:—–]$")
 SIM_MIN = 0.75  # narrator similarity below this = probably another voice
 
 
@@ -70,6 +73,7 @@ def download(url: str, force: bool) -> tuple[Path, dict]:
     work = SOURCE_ROOT / vid
     work.mkdir(parents=True, exist_ok=True)
     meta = {k: info.get(k) for k in ("id", "title", "channel", "uploader", "duration", "webpage_url")}
+    meta["kind"] = "url"
     (work / "info.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
 
     wav = work / "source.wav"
@@ -86,6 +90,46 @@ def download(url: str, force: bool) -> tuple[Path, dict]:
     run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src), "-ac", "2", "-ar", "44100", str(wav)], "ffmpeg decode")
     log(f"1/5 download: {meta['title']} ({meta['duration']} s) in {time.time() - t:.1f}s")
     return work, meta
+
+
+def user_path(p: str) -> Path:
+    """Relative paths are taken from where the user ran pnpm (INIT_CWD), not voice-local/."""
+    path = Path(p).expanduser()
+    return path if path.is_absolute() else Path(os.environ.get("INIT_CWD") or os.getcwd()) / path
+
+
+def load_file(path: Path, force: bool) -> tuple[Path, dict]:
+    """--file: a local audio/video file instead of a download (same pipeline afterwards)."""
+    import hashlib
+
+    path = path.resolve()
+    if not path.exists():
+        raise SystemExit(f"✖ No such file: {path}")
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    stem = re.sub(r"[^\w.-]+", "_", path.stem)[:40]
+    work = SOURCE_ROOT / f"file-{stem}-{h.hexdigest()[:8]}"
+    work.mkdir(parents=True, exist_ok=True)
+    wav = work / "source.wav"
+    if not wav.exists() or force:
+        t = time.time()
+        run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(path), "-vn", "-ac", "2", "-ar", "44100",
+             str(wav)], "ffmpeg decode")
+        log(f"1/5 file: decoded {path.name} in {time.time() - t:.1f}s")
+    else:
+        log(f"1/5 file: cached ({path.name})")
+    duration = round(sf.info(str(wav)).duration, 1)
+    meta = {"id": work.name, "title": path.name, "path": str(path), "duration": duration, "kind": "file"}
+    (work / "info.json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
+    return work, meta
+
+
+def source_label(meta: dict) -> str:
+    if meta.get("kind") == "file":
+        return f"file {meta['path']}"
+    return f"{meta.get('title')} ({meta.get('webpage_url') or meta.get('id')})"
 
 
 # ── 2. separation ────────────────────────────────────────────────────────────
@@ -199,9 +243,13 @@ def sentences(transcript: dict) -> list[dict]:
         cur.append(w)
         nxt = words[k + 1] if k + 1 < len(words) else None
         if nxt is None or re.search(r"[.!?…]$", w["word"].strip()) or nxt["start"] - w["end"] >= MAX_SENT_GAP:
-            gaps = [b["start"] - a["end"] for a, b in zip(cur, cur[1:])]
+            # A pause after a comma / semicolon / colon / dash is a clause pause (like
+            # between sentences); only gaps between unpunctuated words count as "inner".
+            inner = [b["start"] - a["end"] for a, b in zip(cur, cur[1:]) if not CLAUSE_END.search(a["word"].strip())]
+            clause = [b["start"] - a["end"] for a, b in zip(cur, cur[1:]) if CLAUSE_END.search(a["word"].strip())]
             out.append({"start": cur[0]["start"], "end": cur[-1]["end"], "words": cur,
-                        "text": "".join(x["word"] for x in cur).strip(), "maxGap": max(gaps, default=0.0),
+                        "text": "".join(x["word"] for x in cur).strip(), "maxGap": max(inner, default=0.0),
+                        "maxPause": max(clause, default=0.0),
                         "conf": float(np.mean([x["p"] for x in cur]))})
             cur = []
     return out
@@ -213,15 +261,15 @@ def windows(sents: list[dict], lo: float, hi: float) -> list[tuple[int, int, flo
     breathes ~0.6–0.7 s there). Returns (first, last, max gap inside, max pause between)."""
     out = []
     for i in range(len(sents)):
-        if sents[i]["maxGap"] >= MAX_GAP:
+        if sents[i]["maxGap"] >= MAX_GAP or sents[i]["maxPause"] >= MAX_SENT_GAP:
             continue
-        inner, between = sents[i]["maxGap"], 0.0
+        inner, between = sents[i]["maxGap"], sents[i]["maxPause"]
         for j in range(i, len(sents)):
             if j > i:
                 pause = sents[j]["start"] - sents[j - 1]["end"]
-                if pause >= MAX_SENT_GAP or sents[j]["maxGap"] >= MAX_GAP:
+                if pause >= MAX_SENT_GAP or sents[j]["maxGap"] >= MAX_GAP or sents[j]["maxPause"] >= MAX_SENT_GAP:
                     break
-                inner, between = max(inner, sents[j]["maxGap"]), max(between, pause)
+                inner, between = max(inner, sents[j]["maxGap"]), max(between, pause, sents[j]["maxPause"])
             dur = sents[j]["end"] - sents[i]["start"]
             if dur > hi:
                 break
@@ -301,7 +349,7 @@ def noise_floor_db(x: np.ndarray, sr: int) -> float:
     return float(np.mean(levels[: max(1, len(levels) // 10)])) if levels else -120.0
 
 
-def render(c: dict, n: int, work: Path, vocals: Path, out_dir: Path) -> dict:
+def render(c: dict, n: int, work: Path, vocals: Path, out_dir: Path, meta: dict) -> dict:
     # Mostly music-free → the original mix (no separation artifacts); else the vocals stem.
     use_source = c["musicBleedDb"] <= -40
     src = work / "source.wav" if use_source else vocals
@@ -325,7 +373,8 @@ def render(c: dict, n: int, work: Path, vocals: Path, out_dir: Path) -> dict:
     c = {**c, "file": wav.name, "sourceStem": "original mix" if use_source else "demucs vocals",
          "noiseFloorDb": round(floor, 1), "denoised": denoise}
     (out_dir / f"cand-{n}.txt").write_text(
-        f"{c['text']}\n\nsource: {fmt_t(c['start'])}–{fmt_t(c['end'])} ({c['duration']:.1f} s) of {work.name}, "
+        f"{c['text']}\n\nsource: {source_label(meta)}\n"
+        f"range: {fmt_t(c['start'])}–{fmt_t(c['end'])} ({c['duration']:.1f} s), "
         f"{c['sourceStem']}{', afftdn' if denoise else ''}\n"
         f"score {c['score']} · narrator similarity {c['similarity']} (min {c['similarityMin']}) · music bleed "
         f"{c['musicBleedDb']} dB · word confidence {c['wordConfidence']} · {c['pace']} words/s · max gap {c['maxGap']} s, "
@@ -337,7 +386,9 @@ def render(c: dict, n: int, work: Path, vocals: Path, out_dir: Path) -> dict:
 def main() -> int:
     vl.utf8_stdio()
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--url", required=True)
+    src = ap.add_mutually_exclusive_group(required=True)
+    src.add_argument("--url", help="video to download (your own content)")
+    src.add_argument("--file", help="local audio/video file")
     ap.add_argument("--out", default=str(DEFAULT_OUT), help="candidate folder (default voices/candidates)")
     ap.add_argument("--count", type=int, default=5, help="max candidates (3–5)")
     ap.add_argument("--min", type=float, default=10.0, dest="lo")
@@ -352,7 +403,7 @@ def main() -> int:
     out_dir = out_dir if out_dir.is_absolute() else (vl.HERE / out_dir)
     t0 = time.time()
 
-    work, meta = download(a.url, a.force)
+    work, meta = download(a.url, a.force) if a.url else load_file(user_path(a.file), a.force)
     vocals, rest = separate(work, a.force)
     tr = transcribe(work, vocals, a.whisper, a.force)
     speech = sum(s["end"] - s["start"] for s in tr["segments"])
@@ -367,16 +418,27 @@ def main() -> int:
         return 2
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in list(out_dir.glob("cand-*.wav")) + list(out_dir.glob("cand-*.txt")):
-        old.unlink()
-    rendered = [render(c, n, work, vocals, out_dir) for n, c in enumerate(chosen, 1)]
-    (out_dir / "candidates.json").write_text(json.dumps(
-        {"source": meta, "language": tr["language"], "candidates": rendered}, ensure_ascii=False, indent=2) + "\n",
-        encoding="utf-8")
+    index = vl.read_cand_index(out_dir)
+    # Re-running a source replaces its own candidates; others stay. New ones are numbered
+    # after the highest existing number (cand-4, cand-5, …).
+    keep = []
+    for c in index:
+        if c.get("source", {}).get("id") == meta["id"]:
+            for ext in (".wav", ".txt"):
+                (out_dir / c["file"]).with_suffix(ext).unlink(missing_ok=True)
+        else:
+            keep.append(c)
+    first = max((vl.cand_number(c["file"]) for c in keep), default=0) + 1
+    rendered = [{**render(c, n, work, vocals, out_dir, meta), "source": meta, "language": tr["language"]}
+                for n, c in enumerate(chosen, first)]
+    index = sorted(keep + rendered, key=lambda c: vl.cand_number(c["file"]))
+    (out_dir / "candidates.json").write_text(json.dumps({"candidates": index}, ensure_ascii=False, indent=2) + "\n",
+                                             encoding="utf-8")
     log(f"5/5 rendered {len(rendered)} candidate(s) → {out_dir}  ({time.time() - t0:.1f}s total)\n")
 
     log(f"{'cand':<5}{'range':<20}{'dur':>6}{'score':>7}{'sim':>7}{'music':>8}  transcript")
-    for n, c in enumerate(rendered, 1):
+    for c in rendered:
+        n = vl.cand_number(c["file"])
         flag = ("" if c["sameSpeaker"] else "  ⚠ other voice?") + ("  (overlaps)" if c["overlapsOther"] else "")
         log(f"{n:<5}{fmt_t(c['start']) + '–' + fmt_t(c['end']):<20}{c['duration']:>5.1f}s{c['score']:>7}"
             f"{c['similarityMin']:>7}{c['musicBleedDb']:>6}dB  {c['text']}{flag}")

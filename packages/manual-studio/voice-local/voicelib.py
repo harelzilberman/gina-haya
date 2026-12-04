@@ -247,6 +247,28 @@ def write_choices(choices: dict) -> None:
     CHOICES_FILE.write_text(json.dumps(choices, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
+# ── reference candidates (voices/candidates/candidates.json) ──────────────────
+
+def cand_number(name: str) -> int:
+    m = re.match(r"cand-(\d+)\.wav$", name)
+    return int(m.group(1)) if m else 0
+
+
+def read_cand_index(out_dir: Path) -> list[dict]:
+    """candidates.json → list of candidates, each with its own source. Older files kept
+    one top-level source for all; those are migrated. Entries whose wav is gone are dropped."""
+    f = out_dir / "candidates.json"
+    if not f.exists():
+        return []
+    data = json.loads(f.read_text(encoding="utf-8"))
+    cands = data.get("candidates", [])
+    if "source" in data:
+        src = {**data["source"], "kind": data["source"].get("kind", "url")}
+        cands = [{**c, "source": c.get("source", src), "language": c.get("language", data.get("language"))}
+                 for c in cands]
+    return [c for c in cands if (out_dir / c["file"]).exists()]
+
+
 # ── env (.env files, same order as scripts/lib.ts) ───────────────────────────
 
 def load_env() -> None:

@@ -48,12 +48,9 @@ def ref_state() -> dict:
     cfg = vl.load_config()
     current = vl.reference_clip(cfg)
     cur_hash = vl.file_hash(current) if current.exists() else None
-    meta = {}
-    if (CAND_DIR / "candidates.json").exists():
-        meta = json.loads((CAND_DIR / "candidates.json").read_text(encoding="utf-8"))
     step = test_step_id()
     cands = []
-    for c in meta.get("candidates", []):
+    for c in vl.read_cand_index(CAND_DIR):
         p = candidate_path(c["file"])
         if not p:
             continue
@@ -62,7 +59,9 @@ def ref_state() -> dict:
         tmeta = json.loads((take.parent / "meta.json").read_text(encoding="utf-8")) if take.exists() else None
         cands.append({
             **{k: c.get(k) for k in ("file", "text", "start", "end", "duration", "score", "similarityMin",
-                                     "musicBleedDb", "sourceStem", "overlapsOther")},
+                                     "musicBleedDb", "sourceStem", "overlapsOther", "language")},
+            "sourceTitle": (c.get("source") or {}).get("title"),
+            "sourceKind": (c.get("source") or {}).get("kind"),
             "url": f"/refaudio/candidates/{c['file']}?h={vl.file_hash(p)[:8]}",
             "test": {"url": f"/refaudio/tests/{root.name}/{TEST_MANUAL}/{TEST_LANG}/{step}/take-1.wav?h={tmeta['hash']}",
                      "seconds": tmeta["takes"][0]["seconds"]} if tmeta else None,
@@ -72,8 +71,6 @@ def ref_state() -> dict:
         "current": {"clip": cfg["referenceClip"], "exists": current.exists(),
                     "source": cfg.get("referenceSource"),
                     "url": f"/refaudio/current?h={cur_hash[:8]}" if cur_hash else None},
-        "source": meta.get("source"),
-        "language": meta.get("language"),
         "testLine": {"manual": TEST_MANUAL, "step": step, "lang": TEST_LANG},
         "candidates": cands,
     }
@@ -99,9 +96,9 @@ def ref_use(name: str) -> tuple[bool, str]:
     p = candidate_path(name)
     if not p:
         return False, "no such candidate"
-    meta = json.loads((CAND_DIR / "candidates.json").read_text(encoding="utf-8"))
-    c = next((x for x in meta["candidates"] if x["file"] == name), {})
-    src = meta.get("source") or {}
+    c = next((x for x in vl.read_cand_index(CAND_DIR) if x["file"] == name), {})
+    src = c.get("source") or {}
+    where = src.get("path") if src.get("kind") == "file" else src.get("webpage_url") or src.get("id", "?")
     shutil.copyfile(p, vl.HERE / REF_TARGET)
     cfg = vl.load_config()
     new = {}
@@ -110,7 +107,7 @@ def ref_use(name: str) -> tuple[bool, str]:
             continue
         new[k] = REF_TARGET if k == "referenceClip" else v
         if k == "referenceClip":
-            new["referenceSource"] = (f"{src.get('id', '?')} {c.get('start', 0):.2f}–{c.get('end', 0):.2f} s "
+            new["referenceSource"] = (f"{where} {c.get('start', 0):.2f}–{c.get('end', 0):.2f} s "
                                       f"({name}, {c.get('sourceStem', '')}): {c.get('text', '')}")
     vl.write_json(vl.CONFIG_FILE, new)
     return True, f"{name} → {REF_TARGET}"
@@ -396,7 +393,6 @@ async function regen(k) {
 async function loadRef() {
   const r = await (await fetch('/api/ref')).json();
   const cur = r.current;
-  const src = r.source ? `${esc(r.source.title)} (${esc(r.source.id)}, ${r.language || '?'})` : '';
   const curHtml = cur.exists
     ? `<div class="card current"><div class="head"><b>הקול הנוכחי</b><span class="tag" dir="ltr">${esc(cur.clip)}</span></div>
         <div class="row"><audio controls preload="none" src="${cur.url}"></audio></div>
@@ -409,6 +405,7 @@ async function loadRef() {
         <span class="tag">ציון ${c.score}</span><span class="tag" dir="ltr">sim ${c.similarityMin} · music ${c.musicBleedDb} dB</span>
         ${c.overlapsOther ? '<span class="tag">חופף מועמד אחר</span>' : ''}${c.isCurrent ? '<span class="tag">✓ בשימוש</span>' : ''}</div>
       <div class="row" dir="auto">${esc(c.text)}</div>
+      <div class="row msg" dir="ltr">${c.sourceKind === 'file' ? '📁' : '▶'} ${esc(c.sourceTitle || '')} · ${esc(c.language || '?')}</div>
       <div class="takes"><div class="take"><span>מקור</span><audio controls preload="none" src="${c.url}"></audio></div>
         ${c.test ? `<div class="take"><span>בדיקה (${r.testLine.manual}/${r.testLine.step}, ${r.testLine.lang})</span><audio controls preload="none" src="${c.test.url}"></audio><span class="msg">${c.test.seconds}s</span></div>` : ''}</div>
       <div class="actions">
@@ -416,7 +413,7 @@ async function loadRef() {
         <button onclick="useRef('${esc(c.file)}', this)" ${c.isCurrent ? 'disabled' : ''}>זה הקול של צ'ופצ'ו</button>
         <span class="msg"></span></div>
     </div>`).join('') : '<div class="card msg">אין מועמדים — הריצו voice:ref -- --url &lt;youtube&gt;</div>';
-  $('#ref').innerHTML = `<h2>🎤 קול הייחוס</h2><div class="sub">${src}</div><div style="display:grid;gap:10px">${curHtml}${cands}</div>`;
+  $('#ref').innerHTML = `<h2>🎤 קול הייחוס</h2><div class="sub">${r.candidates.length} מועמדים</div><div style="display:grid;gap:10px">${curHtml}${cands}</div>`;
 }
 async function testRef(file, btn) {
   const card = btn.closest('.card'); const m = card.querySelector('.actions .msg');
