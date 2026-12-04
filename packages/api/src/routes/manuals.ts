@@ -6,7 +6,6 @@ import {
   prepDayHours,
   evaluatePrepDay,
   decideManualSchedule,
-  DEFAULT_CALENDAR_TIMEZONE,
   type PrepDayHours,
   type LocalizedText,
   type ManualDayResponse,
@@ -23,7 +22,7 @@ import { verifyToken, optionalAuth } from '../middleware/auth';
 import { getVariantDays, datesBetween } from '../db/queries/calendar';
 import { getGardenZone, calendarLocationOf } from '../utils/zone';
 import { resolveGardenId } from '../utils/garden';
-import { resolveGardenWeatherCoords, REGION_COORDS } from '../services/weather';
+import { gardenSunCoords } from '../utils/sunCoords';
 import {
   listManualsFor,
   getManualFor,
@@ -89,17 +88,6 @@ async function loadGarden(req: Request, requested: unknown): Promise<{ garden: G
   if (error) return { status: 500, error: 'internal_error' };
   if (!data) return { status: 404, error: 'garden_not_found' };
   return { garden: data as GardenRow };
-}
-
-/**
- * Sunrise / sunset coordinates for the garden: its own, else its region's
- * centroid, else Jerusalem — but only when the garden keeps Israel time
- * (every fallback is in Israel; elsewhere the hours would be wrong).
- */
-function gardenSunCoords(garden: GardenRow, timezone: string): { lat: number; lon: number } | null {
-  const exact = resolveGardenWeatherCoords(garden);
-  if (exact) return { lat: exact.lat, lon: exact.lon };
-  return timezone === DEFAULT_CALENDAR_TIMEZONE ? REGION_COORDS['default'] : null;
 }
 
 function hoursFor(prep: PrepCode, date: string, coords: { lat: number; lon: number } | null, timezone: string): PrepDayHours | null {

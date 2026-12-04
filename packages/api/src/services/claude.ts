@@ -8,6 +8,7 @@ import { resolveGardenId } from '../utils/garden';
 import { todayIn, isValidIanaTimeZone } from '@gina-haya/shared';
 import { findVariantRawRows } from '../db/queries/calendar';
 import { allManualIndexEntries, findManual } from './manuals';
+import { findTasks, type FindTasksInput } from './chupchuTasks';
 
 const ANTHROPIC_URL = 'https://api.anthropic.com/v1/messages';
 const ANTHROPIC_HEADERS = {
@@ -208,6 +209,7 @@ const CHUPCHU_SYSTEM_PROMPT_HE = `\
 
 ## הקשר אוטומטי
 המידע על הגינה של המשתמש, הצמחים, המשימות הממתינות מוזרקים אוטומטית לתוך ההקשר שלך לפני כל תשובה. אין צורך לקרוא לכלים כדי לקבל מידע בסיסי זה — הוא כבר כאן. השתמש בו ישירות בתשובותיך.
+רשימת המשימות בהקשר מכסה רק משימות ממתינות בטווח תאריכים מוגבל. כשהמשתמש מזכיר משימה שלא מופיעה שם (בשם, בתאריך אחר, או משימה שבוצעה) — קרא ל-find_tasks לפני שאתה אומר שהיא לא קיימת.
 כאשר המשתמש שואל על משימות, תמיד בדוק את רשימת המשימות הממתינות שקיבלת. כאשר הוא שואל מה לגדל, השתמש ברשימת הצמחים שלו.
 היסטוריית יישום הפרפרטים הביודינמיים מוזרקת כ-## אירועי גינה אחרונים. כשמשתמש שואל מתי יישם פרפרט לאחרונה, או האם כדאי ליישם כעת — קרא ל-get_bd_prep_history לאחזור מדויק לפי תאריך.
 
@@ -363,6 +365,7 @@ After calling log_bd_prep or create_task, describe what you have prepared and as
 
 ## Automatic Context
 Your garden data, plant list, and pending tasks are injected automatically before each response — no tool call needed for that baseline. Use them directly.
+The injected task list covers only pending tasks in a limited date range. When the user mentions a task that isn't there (by name, on another date, or one already done), call find_tasks before saying it doesn't exist.
 Biodynamic prep application history is injected as ## Recent Garden Events. When the user asks when a prep was last applied, or whether it is time to apply one again — call get_bd_prep_history for an exact date and days-elapsed lookup.
 
 ## Tool use
@@ -642,6 +645,25 @@ const CHUPCHU_TOOLS: ToolWithCache[] = [
         stepId: { type: 'string', description: 'Optional step id to open the manual at (e.g. "stir").' },
       },
       required: ['slug'],
+    },
+  },
+  {
+    name: 'find_tasks',
+    description:
+      "Looks up the user's garden tasks in the database (fresh, every type: biodynamic, maintenance and custom/personal). " +
+      'Use it when the user names a task, asks about tasks on a date or in a period, or asks about done / skipped tasks — and ALWAYS before saying a task does not exist. ' +
+      'Find by id, or by title words (Hebrew-aware matching; a title search with no dates looks a year back and ahead). ' +
+      "Without a query, lists tasks in the range (default: 7 days ago to 60 days ahead), ordered by date. Returns id, title, date, type, category, status, source and description.",
+    input_schema: {
+      type: 'object',
+      properties: {
+        query:  { type: 'string', description: 'Words from the task title, e.g. "השקיה עציצים".' },
+        id:     { type: 'string', description: 'Exact task id (uuid), when known.' },
+        from:   { type: 'string', description: 'Range start, YYYY-MM-DD (optional).' },
+        to:     { type: 'string', description: 'Range end, YYYY-MM-DD (optional).' },
+        status: { type: 'string', enum: ['pending', 'done', 'skipped', 'all'], description: 'Default all.' },
+        type:   { type: 'string', enum: ['biodynamic', 'maintenance', 'custom', 'all'], description: 'Default all.' },
+      },
     },
   },
   {
@@ -1057,6 +1079,33 @@ export async function askChupChu(
                   type: 'tool_result' as const,
                   tool_use_id: b.id,
                   content: 'שגיאה בחיפוש במאגר הידע.',
+                };
+              }
+            }
+
+            if (b.name === 'find_tasks') {
+              if (!userId) {
+                return { type: 'tool_result' as const, tool_use_id: b.id, content: JSON.stringify({ error: 'User not authenticated.' }) };
+              }
+              try {
+                const result = await findTasks(db, userId, b.input as FindTasksInput, gardenToday());
+                return {
+                  type: 'tool_result' as const,
+                  tool_use_id: b.id,
+                  content: JSON.stringify({
+                    ...result,
+                    tasks: result.tasks.map(({ updated_at: _u, priority: _p, ...t }) => t),
+                    note: result.count === 0
+                      ? 'No task matched. Say so plainly and offer to create it; do not list unrelated tasks as if they were the one asked about.'
+                      : undefined,
+                  }),
+                };
+              } catch (err: any) {
+                console.error('[find_tasks] DB error:', err?.message);
+                return {
+                  type: 'tool_result' as const,
+                  tool_use_id: b.id,
+                  content: JSON.stringify({ error: 'Database error reading tasks. Do not tell the user the task does not exist.' }),
                 };
               }
             }

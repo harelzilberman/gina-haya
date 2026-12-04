@@ -14,6 +14,7 @@ import {
   manualToContentItem,
   relatedContentForTask,
   searchContent,
+  titleMatchScore,
   type ArticleSource,
 } from '../src/utils/contentMatch';
 import { CONTENT_TAG_SLUGS, isContentTag } from '../src/constants/contentTags';
@@ -113,5 +114,13 @@ const manuals = [manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://ex
   assert.equal(manual[0].type, 'manual', 'the guided manual first on a tie');
   assert.deepEqual(searchContent('   ', articles), []);
 }
+
+// ── titleMatchScore (find_tasks title lookup) ───────────────────────────────
+assert.equal(titleMatchScore('השקיה של העציצים בבית', 'השקיה של העציצים בבית'), 1);
+assert.equal(titleMatchScore('עציצים', 'השקיה של העציצים בבית'), 1, 'prefix ה dropped on both sides');
+assert.ok(titleMatchScore('עציצ', 'השקיה של העציצים בבית') > 0.5, 'half-typed word');
+assert.ok(titleMatchScore('השקיית עציצים', 'השקיה של העציצים בבית') >= 0.5);
+assert.equal(titleMatchScore('קטיף זיתים', 'השקיה של העציצים בבית'), 0);
+assert.equal(titleMatchScore('של את', 'השקיה של העציצים'), 0, 'stopwords only → no match');
 
 console.log('contentMatch: all assertions passed');

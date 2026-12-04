@@ -1,5 +1,6 @@
 import { useCallback } from 'react';
 import { useChupChuStore } from '../stores/chupChuStore';
+import type { ChupChuTaskContext } from '@gina-haya/shared';
 
 export function useChupChu() {
   const store = useChupChuStore();
@@ -8,10 +9,10 @@ export function useChupChu() {
   const sendMessageFn = useChupChuStore(state => state.sendMessage);
 
   const sendMessage = useCallback(
-    async (text: string, gardenId?: string, imageBase64?: string, imageDataUrl?: string) => {
+    async (text: string, gardenId?: string, imageBase64?: string, imageDataUrl?: string, taskContext?: ChupChuTaskContext) => {
       const hasImage = typeof imageBase64 === 'string' && imageBase64.length > 0;
       if (!text.trim() && !hasImage) return;
-      await sendMessageFn(text, gardenId, imageBase64, imageDataUrl);
+      await sendMessageFn(text, gardenId, imageBase64, imageDataUrl, taskContext);
     },
     [sendMessageFn],
   );

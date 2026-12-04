@@ -83,3 +83,21 @@ export interface ChupChuContext {
     timezone?: string;
   } | null;
 }
+
+/**
+ * A calendar task attached to a chat message ("ask Chupchu about this task").
+ * POST /api/chupchu/chat { taskContext }. The server trusts only `id`: it
+ * re-reads the task (owner-checked) and recomputes the day info and related
+ * content; the other fields are for display and debugging.
+ */
+export interface ChupChuTaskContext {
+  id: string;
+  title: string;
+  date: string;
+  type: string;
+  category?: string | null;
+  status: string;
+  description?: string | null;
+  source?: string | null;
+  relatedSlugs?: Array<{ type: 'manual' | 'article'; slug: string }>;
+}

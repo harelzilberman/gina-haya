@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ChupChuMessage } from '@gina-haya/shared';
+import type { ChupChuMessage, ChupChuTaskContext } from '@gina-haya/shared';
 import { useAuthStore } from './authStore';
 import { api } from '../api/client';
 
@@ -96,7 +96,7 @@ interface ChupChuState {
   pendingMobileTool: MobileTool | null;
   memory: ChupChuMemory | null;
 
-  sendMessage: (text: string, gardenId?: string, imageBase64?: string, imageDataUrl?: string) => Promise<void>;
+  sendMessage: (text: string, gardenId?: string, imageBase64?: string, imageDataUrl?: string, taskContext?: ChupChuTaskContext) => Promise<void>;
   loadHistory: () => Promise<void>;
   clearHistory: () => Promise<void>;
   clearError: () => void;
@@ -165,7 +165,7 @@ export const useChupChuStore = create<ChupChuState>((set, get) => ({
     }
   },
 
-  sendMessage: async (text, gardenId, imageBase64, imageDataUrl) => {
+  sendMessage: async (text, gardenId, imageBase64, imageDataUrl, taskContext) => {
     const token = getToken();
     const hasImage = typeof imageBase64 === 'string' && imageBase64.length > 0;
     if (!token || (!text.trim() && !hasImage)) return;
@@ -200,6 +200,8 @@ export const useChupChuStore = create<ChupChuState>((set, get) => ({
         body.imageBase64  = imageBase64;
         body.imageMimeType = 'image/jpeg';
       }
+      // A calendar task this message is about (the server re-reads it by id)
+      if (taskContext) body.taskContext = taskContext;
 
       const res = await fetch(`${API_BASE}/api/chupchu/chat`, {
         method: 'POST',

@@ -14,6 +14,8 @@ import { todayIn, startOfTodayIsrael, startOfCurrentMonthIsrael, localTodayISO, 
 import { getGardenZoneById, getUserHomeZone } from '../utils/zone';
 import { isAdminEmail } from '../services/manuals';
 import { getRecentCompletedTasks } from '../db/queries/tasks';
+import { fetchPendingTasksForPrompt, buildTaskTurnSection, type PromptTasks } from '../services/chupchuTasks';
+import { buildChatTaskContext } from '../services/chupchuTaskContext';
 import { getLimits } from '../config/tiers';
 import { checkVisionQuota, recordVisionUse, checkAndRecordVisionUse, recordFreeRetryVisionUse, buildVisionQuotaError } from '../services/visionQuota';
 import { logApiUsage } from '../services/apiUsage';
@@ -1421,7 +1423,7 @@ chupChuRouter.post('/chat', async (req: any, res) => {
   req.setTimeout(120000);
   res.setTimeout(120000);
   try {
-    const { message, gardenId, location, imageBase64, conversationHistory: clientHistory, retryOf, language } = req.body;
+    const { message, gardenId, location, imageBase64, conversationHistory: clientHistory, retryOf, language, taskContext: chatTaskInput } = req.body;
 
     const hasImage = typeof imageBase64 === 'string' && imageBase64.length > 0;
     const hasText  = typeof message === 'string' && message.trim().length > 0;
@@ -1917,14 +1919,17 @@ chupChuRouter.post('/chat', async (req: any, res) => {
       : '';
 
     // ── 7d. Fetch pending tasks ───────────────────────────────────────────
-    const { data: pendingTasksData } = await db
-      .from('garden_tasks')
-      .select('id, title, date, priority, category, status, updated_at')
-      .eq('user_id', userId)
-      .eq('status', 'pending')
-      .order('date', { ascending: true })
-      .limit(15);
-    const pendingTasks = pendingTasksData ?? [];
+    // Every type, today−7 … today+60 in the garden's zone, fresh per request
+    // (services/chupchuTasks.ts). The old query (status=pending, oldest first,
+    // limit 15, no date bounds) let overdue tasks fill all 15 rows, so a task
+    // created for a few days ahead never reached the prompt.
+    let promptTasks: PromptTasks = { from: calToday, to: calToday, tasks: [], truncated: false, olderPendingCount: 0 };
+    try {
+      promptTasks = await fetchPendingTasksForPrompt(db, userId, calToday);
+    } catch (err: any) {
+      console.warn('[Chupchu] pending tasks query failed:', err?.message);
+    }
+    const pendingTasks = promptTasks.tasks;
 
     // ── 7e. Build garden section (inject plants directly, no tool call needed)
     // Day-of-week number → Hebrew letter (0=Sunday … 6=Saturday, Israel convention)
@@ -2092,19 +2097,34 @@ chupChuRouter.post('/chat', async (req: any, res) => {
     // ── 7f. Build pending tasks section ──────────────────────────────────
     let pendingTasksSection = '';
     if (pendingTasks.length > 0) {
-      const header = lang === 'he' ? '## משימות ממתינות בגינה' : '## Pending Garden Tasks';
-      const taskLines = pendingTasks.map((t: any) => {
+      const header = lang === 'he'
+        ? `## משימות ממתינות בגינה (${promptTasks.from} עד ${promptTasks.to}, כל הסוגים)`
+        : `## Pending Garden Tasks (${promptTasks.from} to ${promptTasks.to}, all types)`;
+      const taskLines = pendingTasks.map(t => {
         const priority = lang === 'he'
           ? (t.priority === 'high' ? 'גבוהה' : t.priority === 'medium' ? 'בינונית' : 'נמוכה')
           : t.priority;
-        return `- ${t.title} | תאריך: ${t.date} | עדיפות: ${priority} | קטגוריה: ${t.category}`;
+        return lang === 'he'
+          ? `- ${t.title} | תאריך: ${t.date} | סוג: ${t.type} | עדיפות: ${priority} | קטגוריה: ${t.category ?? 'general'}`
+          : `- ${t.title} | date: ${t.date} | type: ${t.type} | priority: ${priority} | category: ${t.category ?? 'general'}`;
       });
       pendingTasksSection = header + '\n' + taskLines.join('\n');
     } else {
       pendingTasksSection = lang === 'he'
-        ? '## משימות ממתינות\nאין משימות ממתינות כרגע.'
-        : '## Pending Tasks\nNo pending tasks at the moment.';
+        ? `## משימות ממתינות\nאין משימות ממתינות בין ${promptTasks.from} ל-${promptTasks.to}.`
+        : `## Pending Tasks\nNo pending tasks between ${promptTasks.from} and ${promptTasks.to}.`;
     }
+    const moreTasksNote = [
+      promptTasks.truncated ? (lang === 'he' ? 'הרשימה קוצרה.' : 'The list is shortened.') : '',
+      promptTasks.olderPendingCount > 0
+        ? (lang === 'he'
+          ? `יש עוד ${promptTasks.olderPendingCount} משימות ממתינות מלפני ${promptTasks.from}.`
+          : `${promptTasks.olderPendingCount} more pending tasks are dated before ${promptTasks.from}.`)
+        : '',
+    ].filter(Boolean).join(' ');
+    pendingTasksSection += lang === 'he'
+      ? `\n${moreTasksNote ? moreTasksNote + ' ' : ''}משימה שלא מופיעה כאן (תאריך אחר, בוצעה, או כשהמשתמש מזכיר משימה בשמה) — חפש אותה בכלי find_tasks לפני שאתה אומר שאינה קיימת.`
+      : `\n${moreTasksNote ? moreTasksNote + ' ' : ''}For a task not listed here (another date, done, or when the user names a task) — look it up with the find_tasks tool before saying it doesn't exist.`;
 
     // ── 8. Fetch weather forecast for prompt ─────────────────────────────
     // Source priority: garden exact coords → region centroid → geo-IP.
@@ -2437,7 +2457,29 @@ chupChuRouter.post('/chat', async (req: any, res) => {
           : `## Image Quota\nThe user sent a photo but has reached their monthly plant-look limit — image analysis is unavailable right now. Do not surface an error. Respond in text only: warmly explain that their plant looks for this month are used up and will reset at the start of next month. If the user asked a text question, answer it from your knowledge even without the photo.`))
       : null;
 
+    // "Ask Chupchu about this task" (calendar task card): the task, its day,
+    // prep timing and related guides, for this turn only. Re-read from the DB
+    // by id (owner-checked); a bad id is ignored, never an error.
+    let taskTurnSection = '';
+    if (chatTaskInput && typeof chatTaskInput === 'object' && typeof chatTaskInput.id === 'string') {
+      try {
+        const turn = await buildChatTaskContext({
+          userId,
+          viewerEmail: req.user?.email ?? null,
+          taskId: chatTaskInput.id,
+          lang: lang === 'en' ? 'en' : 'he',
+          garden,
+          gardenId: gardenResolution.gardenId ?? null,
+          calLoc: gardenCalLoc,
+        });
+        if (turn) taskTurnSection = buildTaskTurnSection(turn);
+      } catch (err: any) {
+        console.warn('[Chupchu] task context failed:', err?.message);
+      }
+    }
+
     const volatileContext = [
+      taskTurnSection,
       pastContextSection,
       dateSection,
       biodynamicSection,

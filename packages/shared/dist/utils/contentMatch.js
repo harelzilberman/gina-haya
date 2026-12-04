@@ -6,6 +6,7 @@ exports.articleToContentItem = articleToContentItem;
 exports.manualToContentItem = manualToContentItem;
 exports.relatedContentForTask = relatedContentForTask;
 exports.searchContent = searchContent;
+exports.titleMatchScore = titleMatchScore;
 const contentTags_1 = require("../constants/contentTags");
 const bdPrepRules_1 = require("../constants/bdPrepRules");
 // ── Matching tasks and search queries to manuals and articles ────────────────
@@ -196,5 +197,28 @@ function searchContent(query, items, max = 12) {
         return { ix, score: textScore(ix, tokens, textTags, true) };
     });
     return rank(scored, max, MIN_SEARCH_SCORE);
+}
+// ── Task title lookup ────────────────────────────────────────────────────────
+/**
+ * How well `query` matches a task `title`, 0..1 (0 = no match), with the same
+ * Hebrew normalization. 1 = every query word is in the title; a query word
+ * that is the start of a title word (≥ 2 letters) counts as a hit too, so
+ * "השקיה עציצ" finds "השקיה של העציצים בבית". Stopwords are ignored.
+ */
+function titleMatchScore(query, title) {
+    const q = [...new Set(contentTokens(query))];
+    if (q.length === 0)
+        return 0;
+    const t = contentTokens(title);
+    if (t.length === 0)
+        return 0;
+    let hits = 0;
+    for (const word of q) {
+        if (t.includes(word))
+            hits += 1;
+        else if (word.length >= 2 && t.some(w => w.startsWith(word) || (w.length >= 3 && word.startsWith(w))))
+            hits += 0.75;
+    }
+    return hits / q.length;
 }
 //# sourceMappingURL=contentMatch.js.map

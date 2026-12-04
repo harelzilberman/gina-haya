@@ -62,4 +62,11 @@ export interface TaskForMatching {
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */
 export declare function searchContent(query: string, items: ContentItem[], max?: number): ScoredContentItem[];
+/**
+ * How well `query` matches a task `title`, 0..1 (0 = no match), with the same
+ * Hebrew normalization. 1 = every query word is in the title; a query word
+ * that is the start of a title word (≥ 2 letters) counts as a hit too, so
+ * "השקיה עציצ" finds "השקיה של העציצים בבית". Stopwords are ignored.
+ */
+export declare function titleMatchScore(query: string, title: string): number;
 //# sourceMappingURL=contentMatch.d.ts.map

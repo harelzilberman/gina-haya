@@ -428,10 +428,27 @@ export function TaskDetails({
   }, [mode, headingId]);
 
   const openChupchu = useChupChuPanelStore(s => s.open);
+  // Opens the chat with the visible prefill AND the task as structured context
+  // (sent with the next message; the server re-reads it by id and adds the
+  // day's calendar info, prep timing and these guides for that turn).
   const askChupchu = useCallback(() => {
+    const when = formatLocalDate(task.date, locale, { day: 'numeric', month: 'long', year: 'numeric' });
     onClose();
-    openChupchu(isHe ? `שאלה על המשימה "${task.title}": ` : `About my task "${task.title}": `);
-  }, [onClose, openChupchu, isHe, task.title]);
+    openChupchu(
+      isHe ? `שאלה על המשימה "${task.title}" (${when}): ` : `About my task "${task.title}" (${when}): `,
+      {
+        id: task.id,
+        title: task.title,
+        date: task.date,
+        type: task.type,
+        category: task.category ?? null,
+        status: task.status,
+        description: task.notes,
+        source: task.source_action,
+        relatedSlugs: related.items.map(i => ({ type: i.type, slug: i.slug })),
+      },
+    );
+  }, [onClose, openChupchu, isHe, locale, task, related.items]);
 
   if (mode === 'edit') {
     return (

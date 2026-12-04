@@ -7,6 +7,7 @@ import type { ChupChuMessage } from '@gina-haya/shared';
 import type { ChupChuExpression, MobileTool } from '../../stores/chupChuStore';
 import { useChupChu } from '../../hooks/useChupChu';
 import { useAuthStore } from '../../stores/authStore';
+import { useChupChuPanelStore } from '../../stores/chupChuPanelStore';
 import { ChupChuGreeting } from './ChupChuGreeting';
 import { RateLimitBanner } from './RateLimitBanner';
 import { PlantConfirmBubble } from '../journal/PlantConfirmBubble';
@@ -810,6 +811,9 @@ export function ChupChuChat({ compact, initialMessage, onInitialMessageConsumed,
     }
   };
 
+  const attachedTask = useChupChuPanelStore(s => s.taskContext);
+  const clearAttachedTask = useChupChuPanelStore(s => s.clearTaskContext);
+
   const handleSend = (forceText?: string) => {
     const text = (forceText ?? input).trim();
     const hasImg = !!imageBase64;
@@ -843,7 +847,10 @@ export function ChupChuChat({ compact, initialMessage, onInitialMessageConsumed,
     const imgB64   = imageBase64 ?? undefined;
     const imgDUrl  = imageDataUrl ?? undefined;
     clearImageSelection();
-    sendMessage(text, undefined, imgB64, imgDUrl);
+    // The task from "ask Chupchu about this task" goes with this one message.
+    const task = attachedTask ?? undefined;
+    if (task) clearAttachedTask();
+    sendMessage(text, undefined, imgB64, imgDUrl, task);
   };
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1105,6 +1112,29 @@ export function ChupChuChat({ compact, initialMessage, onInitialMessageConsumed,
             if (file) handleImageSelect(file);
           }}
         />
+
+        {attachedTask && !isGuest && (
+          <div
+            role="status"
+            style={{
+              display: 'flex', alignItems: 'center', gap: '8px', margin: '0 0 6px',
+              padding: '4px 6px 4px 10px', borderRadius: '99px', width: 'fit-content', maxWidth: '100%',
+              background: 'rgba(0,229,195,0.1)', border: '1px solid rgba(0,229,195,0.3)',
+              fontFamily: EN_HEADING, fontSize: '12px', color: BIO_CYAN,
+            }}
+          >
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              📋 {isHe ? 'מצורפת משימה:' : 'Task attached:'} {attachedTask.title}
+            </span>
+            <button
+              onClick={clearAttachedTask}
+              aria-label={isHe ? 'הסרת המשימה המצורפת' : 'Remove the attached task'}
+              style={{ background: 'none', border: 'none', color: BIO_CYAN, cursor: 'pointer', fontSize: '13px', padding: '0 4px', lineHeight: 1 }}
+            >
+              ✕
+            </button>
+          </div>
+        )}
 
         <div className="chupchu-input-wrapper" style={{
           display:         'flex',
