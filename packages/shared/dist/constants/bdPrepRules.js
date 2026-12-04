@@ -4,7 +4,8 @@
 // TypeScript twin of apply_prep_cooldowns() + prep_recommendations() in
 // packages/api/scripts/generate_calendar.py — that script applies these rules
 // when it marks the calendar's prep windows (prep_500_recommended, …). Here
-// they are checked against a garden's REAL prep history (applied + scheduled),
+// they are checked against a garden's REAL prep history (applications only:
+// logged bd_prep events and tasks marked done — see prepEventsFromTasks),
 // e.g. before a guided manual adds a prep to the calendar. Keep the two in sync.
 //
 //   פרפרט 500: min 28 days between applications
@@ -15,8 +16,9 @@
 // (The generator's per-season / per-month caps only thin out the calendar's
 // suggested windows; they are not applied to user scheduling.)
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
+exports.PREP_COOLDOWN_STATUSES = exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
 exports.normalizePrepCode = normalizePrepCode;
+exports.prepEventsFromTasks = prepEventsFromTasks;
 exports.findPrepConflict = findPrepConflict;
 exports.earliestAllowedPrepDate = earliestAllowedPrepDate;
 exports.describePrepConflict = describePrepConflict;
@@ -55,6 +57,24 @@ function dayDiff(a, b) {
 function addDays(dateISO, n) {
     const [y, m, d] = dateISO.split('-').map(Number);
     return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+/**
+ * Task statuses that count as an APPLICATION for the cooldown rules. Only
+ * "done": a pending task has not happened yet and a skipped one never will,
+ * so neither may block (or justify) another application.
+ */
+exports.PREP_COOLDOWN_STATUSES = ['done'];
+/** garden_tasks rows → cooldown events (only done tasks; `prepOf` names the prep, or null). */
+function prepEventsFromTasks(rows, prepOf) {
+    const out = [];
+    for (const row of rows) {
+        if (!row.date || !exports.PREP_COOLDOWN_STATUSES.includes(row.status))
+            continue;
+        const code = prepOf(row);
+        if (code)
+            out.push({ prepCode: code, date: String(row.date).slice(0, 10), source: 'applied' });
+    }
+    return out;
 }
 /** The first rule `prep` on `date` breaks against `history`, or null when it is allowed. */
 function findPrepConflict(prep, date, history) {

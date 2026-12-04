@@ -1,12 +1,24 @@
 import { Router, type IRouter } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { todayIn, addDaysISO } from '@gina-haya/shared';
+import { todayIn, addDaysISO, dropRecreatedPrepTasks } from '@gina-haya/shared';
 import { getUserHomeZone } from '../utils/zone';
 import {
   getTasksForWeek, getTasksForRange, updateTaskStatus, updateTask,
   createCustomTask, deleteTask,
 } from '../db/queries/tasks';
 import { db } from '../db/client';
+import {
+  autoSkipOverdueBiodynamic, getOverdueTasks, bulkSetTaskStatus, markSkipMetadata,
+  recordPrepDismissals, loadPrepDismissals, BULK_STATUS_MAX, type TaskStatus,
+} from '../services/taskHygiene';
+
+const TASK_STATUSES: readonly TaskStatus[] = ['pending', 'done', 'skipped'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The user's "today" (home zone) — tasks are per user, across gardens. */
+async function userToday(req: any): Promise<string> {
+  return todayIn((await getUserHomeZone(req.user!.id, req)).timezone);
+}
 
 export const tasksRouter: IRouter = Router();
 tasksRouter.use(verifyToken);
@@ -18,6 +30,7 @@ tasksRouter.get('/week', async (req, res) => {
   try {
     // The user's tasks across gardens: "today" in their home zone.
     const today = todayIn((await getUserHomeZone(req.user!.id, req)).timezone);
+    await autoSkipOverdueBiodynamic(db, req.user!.id, today);
     const includeArchived = req.query.include_archived === 'true';
     const tasks = await getTasksForWeek(req.user!.id, today, addDaysISO(today, 6), includeArchived);
     res.json(tasks);
@@ -33,6 +46,8 @@ tasksRouter.get('/range', async (req, res) => {
     const { from, to, include_archived } = req.query as { from?: string; to?: string; include_archived?: string };
     if (!from || !to) return res.status(400).json({ error: 'from and to required' });
     const includeArchived = include_archived === 'true';
+    // Lazy, idempotent: old pending biodynamic tasks → skipped (auto_overdue)
+    await autoSkipOverdueBiodynamic(db, req.user!.id, await userToday(req));
     const tasks = await getTasksForRange(req.user!.id, from, to, includeArchived);
     res.json(tasks);
   } catch (err: any) {
@@ -53,11 +68,48 @@ tasksRouter.post('/', async (req, res) => {
 });
 
 // PATCH /api/tasks/:id — update task (status, notes, date, title, plant_name)
+// GET /api/tasks/overdue — pending custom / maintenance tasks dated before
+// today (the calendar asks the user about them), plus biodynamic tasks
+// auto-skipped in the last 14 days (reported once by the client).
+tasksRouter.get('/overdue', async (req, res) => {
+  try {
+    const today = await userToday(req);
+    const { overdue, autoSkipped } = await getOverdueTasks(db, req.user!.id, today);
+    res.json({ today, overdue, autoSkipped });
+  } catch (err: any) {
+    console.error('[GET /api/tasks/overdue]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
+// POST /api/tasks/bulk-status { taskIds: string[], status } — owner-checked:
+// ids that aren't the caller's are reported in notFound and never touched.
+tasksRouter.post('/bulk-status', async (req, res) => {
+  const { taskIds, status } = (req.body ?? {}) as { taskIds?: unknown; status?: unknown };
+  if (!Array.isArray(taskIds) || taskIds.length === 0 || taskIds.length > BULK_STATUS_MAX
+      || !taskIds.every(id => typeof id === 'string' && UUID.test(id))) {
+    return res.status(400).json({ error: 'invalid_task_ids', max: BULK_STATUS_MAX });
+  }
+  if (typeof status !== 'string' || !TASK_STATUSES.includes(status as TaskStatus)) {
+    return res.status(400).json({ error: 'invalid_status' });
+  }
+  try {
+    const result = await bulkSetTaskStatus(db, req.user!.id, taskIds as string[], status as TaskStatus);
+    res.json({ ok: true, ...result });
+  } catch (err: any) {
+    console.error('[POST /api/tasks/bulk-status]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
 tasksRouter.patch('/:id', async (req, res) => {
   try {
     const { status, notes, date, title, plant_name } = req.body;
     if (status || date || title !== undefined || plant_name !== undefined) {
       const task = await updateTask(req.params.id, req.user!.id, { status, notes: notes ?? undefined, date, title, plant_name });
+      if (task && status && TASK_STATUSES.includes(status)) {
+        await markSkipMetadata(db, req.user!.id, task as any, status);
+      }
       return res.json(task);
     }
     return res.status(400).json({ error: 'at least one field required' });
@@ -69,7 +121,14 @@ tasksRouter.patch('/:id', async (req, res) => {
 // DELETE /api/tasks/:id
 tasksRouter.delete('/:id', async (req, res) => {
   try {
+    // Remember a deleted prep task so nothing automatic recreates it for that date
+    const { data: gone } = await db.from('garden_tasks')
+      .select('date, title, source_action, type')
+      .eq('id', req.params.id)
+      .eq('user_id', req.user!.id)
+      .maybeSingle();
     await deleteTask(req.params.id, req.user!.id);
+    if (gone) await recordPrepDismissals(db, req.user!.id, [gone], 'deleted');
     res.json({ ok: true });
   } catch (err: any) {
     res.status(500).json({ error: err.message });
@@ -159,6 +218,17 @@ tasksRouter.post('/bulk', async (req, res) => {
       };
     });
 
+    // ── Don't recreate a prep task the user skipped or deleted that day ─────
+    let candidateRows = rows;
+    let skippedDismissed = 0;
+    if (rows.length > 0) {
+      const dates = rows.map(r => r.date).sort();
+      const dismissed = await loadPrepDismissals(db, userId, dates[0], dates[dates.length - 1]);
+      const { keep, dropped } = dropRecreatedPrepTasks(rows, dismissed);
+      candidateRows = keep;
+      skippedDismissed = dropped.length;
+    }
+
     // ── Pre-insert dedup guard ───────────────────────────────────────────────
     // Mirrors the pattern in garden.ts starter-tasks endpoint (line ~549).
     // Only status='pending' rows block re-add — completed/skipped tasks leave
@@ -196,7 +266,7 @@ tasksRouter.post('/bulk', async (req, res) => {
     );
 
     const existingMatched: typeof existingRows = [];
-    const newRows = rows.filter(r => {
+    const newRows = candidateRows.filter(r => {
       if (r.garden_plants_id != null) {
         const key = `${r.garden_plants_id}::${r.title}`;
         if (pendingWithPlant.has(key)) { existingMatched.push(r); return false; }
@@ -214,6 +284,7 @@ tasksRouter.post('/bulk', async (req, res) => {
         count:            0,
         tasks:            [],
         skipped_existing: existingMatched.length,
+        skipped_dismissed: skippedDismissed,
       });
     }
 
@@ -296,6 +367,7 @@ tasksRouter.post('/bulk', async (req, res) => {
       count:            insertedTasks.length,
       tasks:            insertedTasks,
       skipped_existing: existingMatched.length + dbSkipped,
+      skipped_dismissed: skippedDismissed,
     });
   } catch (err: any) {
     console.error('[POST /api/tasks/bulk]', err.message);

@@ -3,7 +3,8 @@
 // TypeScript twin of apply_prep_cooldowns() + prep_recommendations() in
 // packages/api/scripts/generate_calendar.py — that script applies these rules
 // when it marks the calendar's prep windows (prep_500_recommended, …). Here
-// they are checked against a garden's REAL prep history (applied + scheduled),
+// they are checked against a garden's REAL prep history (applications only:
+// logged bd_prep events and tasks marked done — see prepEventsFromTasks),
 // e.g. before a guided manual adds a prep to the calendar. Keep the two in sync.
 //
 //   פרפרט 500: min 28 days between applications
@@ -50,7 +51,7 @@ export interface PrepEvent {
   prepCode: PrepCode;
   /** "YYYY-MM-DD" (garden-local date). */
   date: string;
-  /** 'applied' = logged in the garden timeline; 'scheduled' = a pending task. */
+  /** 'applied' = logged in the garden timeline or a task marked done. 'scheduled' is kept for callers that pass planned dates explicitly; the app's history (getPrepHistory) no longer includes pending tasks. */
   source: 'applied' | 'scheduled';
 }
 
@@ -69,6 +70,27 @@ function dayDiff(a: string, b: string): number {
 function addDays(dateISO: string, n: number): string {
   const [y, m, d] = dateISO.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
+}
+
+/**
+ * Task statuses that count as an APPLICATION for the cooldown rules. Only
+ * "done": a pending task has not happened yet and a skipped one never will,
+ * so neither may block (or justify) another application.
+ */
+export const PREP_COOLDOWN_STATUSES: readonly string[] = ['done'];
+
+/** garden_tasks rows → cooldown events (only done tasks; `prepOf` names the prep, or null). */
+export function prepEventsFromTasks<T extends { date: string | null; status: string }>(
+  rows: T[],
+  prepOf: (row: T) => PrepCode | null,
+): PrepEvent[] {
+  const out: PrepEvent[] = [];
+  for (const row of rows) {
+    if (!row.date || !PREP_COOLDOWN_STATUSES.includes(row.status)) continue;
+    const code = prepOf(row);
+    if (code) out.push({ prepCode: code, date: String(row.date).slice(0, 10), source: 'applied' });
+  }
+  return out;
 }
 
 /** The first rule `prep` on `date` breaks against `history`, or null when it is allowed. */

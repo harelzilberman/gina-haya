@@ -47,8 +47,8 @@ export async function buildChatTaskContext(opts: {
   if (prep) {
     const history = opts.gardenId
       ? (await getPrepHistory(opts.gardenId, userId, task.date).catch(() => []))
-        // The task itself is in the history (a scheduled prep); don't let it conflict with itself.
-        .filter(e => !(e.date === task.date && e.source === 'scheduled'))
+        // A done task is itself in the history; don't let it conflict with itself.
+        .filter(e => !(e.date === task.date && e.prepCode === prep))
       : [];
     const coords = opts.garden ? gardenSunCoords(opts.garden, timezone) : null;
     prepInfo = {

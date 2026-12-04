@@ -35,11 +35,13 @@ export function TaskRow({ task, onStatusToggle, onEdit }: {
 }) {
   const { t } = useTranslation('tasks');
   const isDone = task.status === 'done';
+  const isSkipped = task.status === 'skipped';
   const src    = SOURCE_STYLES[getTaskSource(task)];
   const priorityColor = priorityColorOf(task);
 
   return (
     <div style={{
+      opacity: isSkipped ? 0.55 : 1,
       display: 'flex', alignItems: 'center', gap: '10px',
       padding: '10px 12px', marginBottom: '6px',
       background: isDone ? 'rgba(0,229,195,0.06)' : src.bg,
@@ -73,6 +75,11 @@ export function TaskRow({ task, onStatusToggle, onEdit }: {
       >
         {task.title}
       </button>
+      {isSkipped && (
+        <span style={{ fontFamily: EN_HEADING, fontSize: '10px', color: `${PARCH}CC`, border: '1px solid rgba(255,255,255,0.2)', borderRadius: '4px', padding: '1px 6px', flexShrink: 0 }}>
+          {t('modal.statuses.skipped')}
+        </span>
+      )}
       <span style={{
         fontFamily: EN_HEADING, fontSize: '10px',
         background: src.badgeBg, color: src.badgeColor,

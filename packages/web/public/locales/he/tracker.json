@@ -45,7 +45,7 @@
     "uploadPrompt": "צלם או העלה תמונה של הצמח",
     "dropHere": "גרור ושחרר כאן",
     "notesLabel": "הערות נוספות (אופציונלי)",
-    "notesPlaceholder": "מה שמת לב? האם יש בעיה ספציפית שמטרידה אותך?",
+    "notesPlaceholder": "למה שמת לב? יש בעיה מסוימת שמטרידה אותך?",
     "submitButton": "נתח עם צ'ופצ'ו 🌱",
     "sizeHint": "JPG / PNG / WEBP · עד {{size}}"
   },

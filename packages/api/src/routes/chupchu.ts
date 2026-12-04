@@ -16,6 +16,7 @@ import { isAdminEmail } from '../services/manuals';
 import { getRecentCompletedTasks } from '../db/queries/tasks';
 import { fetchPendingTasksForPrompt, buildTaskTurnSection, type PromptTasks } from '../services/chupchuTasks';
 import { buildChatTaskContext } from '../services/chupchuTaskContext';
+import { autoSkipOverdueBiodynamic } from '../services/taskHygiene';
 import { getLimits } from '../config/tiers';
 import { checkVisionQuota, recordVisionUse, checkAndRecordVisionUse, recordFreeRetryVisionUse, buildVisionQuotaError } from '../services/visionQuota';
 import { logApiUsage } from '../services/apiUsage';
@@ -1925,6 +1926,7 @@ chupChuRouter.post('/chat', async (req: any, res) => {
     // created for a few days ahead never reached the prompt.
     let promptTasks: PromptTasks = { from: calToday, to: calToday, tasks: [], truncated: false, olderPendingCount: 0 };
     try {
+      await autoSkipOverdueBiodynamic(db, userId, calToday);
       promptTasks = await fetchPendingTasksForPrompt(db, userId, calToday);
     } catch (err: any) {
       console.warn('[Chupchu] pending tasks query failed:', err?.message);
@@ -2268,7 +2270,7 @@ chupChuRouter.post('/chat', async (req: any, res) => {
 
       const flags: string[] = [];
       if (row.node_active)           flags.push(isHe ? 'מעבר קשר — הימנע משתילה' : 'node crossing — avoid planting');
-      if (row.perigee_active)        flags.push(isHe ? 'פריגי פעיל'               : 'perigee active');
+      if (row.perigee_active)        flags.push(isHe ? 'הירח קרוב לכדור הארץ (פריגאה)' : 'perigee active');
       if (row.prep_500_recommended)  flags.push(isHe ? 'מומלץ פרפרט 500'          : 'prep 500 recommended');
       if (row.prep_501_recommended)  flags.push(isHe ? 'מומלץ פרפרט 501'          : 'prep 501 recommended');
       if (flags.length > 0) lines.push(flags.join(', '));

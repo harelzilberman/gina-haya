@@ -155,7 +155,7 @@ function buildVisionSystemPrompt(context: AnalysisContext): string {
 - ציון זריעה: ${cal.plantingScore}/10 (${cal.scoreColour})
 - פרפרט 500 מומלץ: ${prep500Str}
 - פרפרט 501 מומלץ: ${prep501Str}
-- ירח בפריגיאה: ${cal.perigeeActive ? 'כן' : 'לא'}`;
+- הירח בנקודה הקרובה ביותר לכדור הארץ (פריגאה): ${cal.perigeeActive ? 'כן' : 'לא'}`;
   }
 
   // Weather data

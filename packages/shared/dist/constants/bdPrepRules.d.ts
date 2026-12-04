@@ -15,7 +15,7 @@ export interface PrepEvent {
     prepCode: PrepCode;
     /** "YYYY-MM-DD" (garden-local date). */
     date: string;
-    /** 'applied' = logged in the garden timeline; 'scheduled' = a pending task. */
+    /** 'applied' = logged in the garden timeline or a task marked done. 'scheduled' is kept for callers that pass planned dates explicitly; the app's history (getPrepHistory) no longer includes pending tasks. */
     source: 'applied' | 'scheduled';
 }
 export type PrepConflictRule = 'interval' | 'same_day_500_501' | 'buffer_after_500';
@@ -24,6 +24,17 @@ export interface PrepConflict {
     other: PrepEvent;
     minDays: number;
 }
+/**
+ * Task statuses that count as an APPLICATION for the cooldown rules. Only
+ * "done": a pending task has not happened yet and a skipped one never will,
+ * so neither may block (or justify) another application.
+ */
+export declare const PREP_COOLDOWN_STATUSES: readonly string[];
+/** garden_tasks rows → cooldown events (only done tasks; `prepOf` names the prep, or null). */
+export declare function prepEventsFromTasks<T extends {
+    date: string | null;
+    status: string;
+}>(rows: T[], prepOf: (row: T) => PrepCode | null): PrepEvent[];
 /** The first rule `prep` on `date` breaks against `history`, or null when it is allowed. */
 export declare function findPrepConflict(prep: PrepCode, date: string, history: PrepEvent[]): PrepConflict | null;
 /** First date ≥ `from` with no conflict (searches `horizonDays`), or null. */

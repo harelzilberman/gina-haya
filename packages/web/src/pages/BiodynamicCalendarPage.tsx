@@ -22,6 +22,7 @@ import { EN_HEADING } from '../styles/fonts';
 import { DayPanel, DayPanelSheet } from '../components/calendar/DayPanel';
 import { TaskDialog, TaskEditForm, TaskDetails, type TaskFormValues } from '../components/calendar/TaskDetails';
 import { useGardenLocation } from '../hooks/useGardenLocation';
+import { OverdueBanner } from '../components/calendar/OverdueBanner';
 import {
   EARTH, GOLD, PARCH, FRANK, TYPE_CONFIG, DAY_TYPE_STYLES, DAY_TYPE_DESCS_HE, SOURCE_STYLES,
   getTaskSource, priorityColorOf, moonEmoji, formatLocalDate,
@@ -245,6 +246,7 @@ function DraggableTaskCard({
         display: 'inline-flex', alignItems: 'center', gap: '3px', lineHeight: 1.4,
       }}>
         {src.icon} {t(src.labelKey)}
+        {isSkipped && <span style={{ color: `${PARCH}CC` }}>· {t('modal.statuses.skipped')}</span>}
       </span>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -1052,6 +1054,15 @@ export function BiodynamicCalendarPage() {
               ))}
             </div>
           </div>
+
+          {token && (
+            <OverdueBanner
+              token={token}
+              todayISO={todayISO}
+              sheet={isMobile}
+              onChanged={() => { void loadTasks(from, to); }}
+            />
+          )}
 
           {(visibleMonthEmpty || visibleMonthBeyondData) && (
             <p role="status" style={{ fontFamily: EN_HEADING, fontSize: '12px', color: `${PARCH}99`, margin: '0 0 8px', textAlign: 'center' }}>

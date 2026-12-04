@@ -37,4 +37,5 @@ __exportStar(require("./utils/prepHours"), exports);
 __exportStar(require("./utils/prepDayCheck"), exports);
 __exportStar(require("./constants/contentTags"), exports);
 __exportStar(require("./utils/contentMatch"), exports);
+__exportStar(require("./utils/taskHygiene"), exports);
 //# sourceMappingURL=index.js.map

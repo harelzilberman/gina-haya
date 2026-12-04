@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import {
   normalizePrepCode,
+  prepEventsFromTasks,
+  PREP_COOLDOWN_STATUSES,
   addDaysISO,
   type Manual,
   type ManualIndexEntry,
@@ -124,8 +126,9 @@ export const manualTaskSource = (slug: string) => `manual:${slug}`;
 /**
  * A garden's BD prep events: applications logged in garden_timeline
  * (event_type 'bd_prep', the same rows Chupchu's log_bd_prep writes and
- * get_bd_prep_history reads) plus the user's pending / done biodynamic prep
- * tasks (garden_tasks has no garden_id, so tasks are per user).
+ * get_bd_prep_history reads) plus the user's biodynamic prep tasks marked
+ * DONE (garden_tasks has no garden_id, so tasks are per user). Pending and
+ * skipped tasks never count as an application (PREP_COOLDOWN_STATUSES).
  */
 export async function getPrepHistory(gardenId: string, userId: string, aroundDate: string): Promise<PrepEvent[]> {
   const from = addDaysISO(aroundDate, -400);
@@ -143,7 +146,7 @@ export async function getPrepHistory(gardenId: string, userId: string, aroundDat
       .select('title, date, source_action, status')
       .eq('user_id', userId)
       .eq('type', 'biodynamic')
-      .in('status', ['pending', 'done'])
+      .in('status', [...PREP_COOLDOWN_STATUSES])
       .gte('date', from)
       .lte('date', to),
   ]);
@@ -155,13 +158,10 @@ export async function getPrepHistory(gardenId: string, userId: string, aroundDat
     const code = normalizePrepCode(row.prep_name);
     if (code && row.event_date) events.push({ prepCode: code, date: String(row.event_date).slice(0, 10), source: 'applied' });
   }
-  for (const row of tasks.data ?? []) {
+  events.push(...prepEventsFromTasks(tasks.data ?? [], row => {
     const src = String(row.source_action ?? '');
     const fromManual = src.startsWith('manual:') ? load().bySlug.get(src.slice(7))?.prepCode ?? null : null;
-    const code = fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
-    if (code && row.date) {
-      events.push({ prepCode: code, date: String(row.date).slice(0, 10), source: row.status === 'done' ? 'applied' : 'scheduled' });
-    }
-  }
+    return fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
+  }));
   return events;
 }
