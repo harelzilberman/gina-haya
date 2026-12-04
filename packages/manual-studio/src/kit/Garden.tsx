@@ -6,8 +6,8 @@ import { TAU, fract, rand, useLoop, wave } from './loop';
 
 const STEEL = '#8d949a';
 const STEEL_DARK = '#5d6469';
-const SKIN = '#e2a77f';
-const SKIN_DARK = '#c48660';
+export const SKIN = '#e2a77f';
+export const SKIN_DARK = '#c48660';
 const STRAW = ['#e8cd7a', '#d9b45a', '#f0dc98', '#c99d45'];
 
 /** A point on SoilBed's curved top edge (same quadratic as Nature.tsx), u: 0..1. */
