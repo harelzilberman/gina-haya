@@ -1,7 +1,7 @@
 [
   {
     "id": "compost-tea",
-    "tags": ["compost", "fertilizer", "soil"],
+    "tags": ["compost", "fertilizer", "soil", "pests"],
     "titleHe": "תה קומפוסט — המדריך המלא לקרקע חיה",
     "titleEn": "Compost Tea — The Complete Guide to Living Soil",
     "metaDescriptionHe": "כך תכינו תה קומפוסט נכון, תחזקו את החיים בקרקע ותעזרו לצמחים לצמוח בצורה מאוזנת וטבעית.",
@@ -248,7 +248,7 @@
   },
   {
     "id": "cpp",
-    "tags": ["cpp", "compost"],
+    "tags": ["cpp", "compost", "soil"],
     "titleHe": "CPP",
     "titleEn": "Cow Pat Pit — Fermented Medicine for Soil",
     "metaDescriptionHe": "CPP הוא הפרפרט הנגיש ביותר — זבל פרה, עשבי מרפא ואגרוף של פרפרט 500 שמייצרים דשן מרוכז בפחות זמן.",
