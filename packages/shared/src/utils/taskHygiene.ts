@@ -1,5 +1,5 @@
 import { addDaysISO } from './calendarVariant';
-import { normalizePrepCode, type PrepCode } from '../constants/bdPrepRules';
+import { normalizePrepCode, findPrepConflict, type PrepCode, type PrepConflict, type PrepEvent } from '../constants/bdPrepRules';
 
 // ── Old overdue tasks ────────────────────────────────────────────────────────
 //
@@ -64,4 +64,39 @@ export function dropRecreatedPrepTasks<T extends { date: string; title?: string 
     else keep.push(c);
   }
   return { keep, dropped };
+}
+
+// ── Planning check for new / moved prep tasks ────────────────────────────────
+
+export interface BlockedPrepTask<T> {
+  task: T;
+  conflict: PrepConflict;
+}
+
+/**
+ * Splits candidate tasks into those that may be PLANNED and those that break
+ * a spacing rule against `history` (planning mode: done + pending tasks and
+ * logged applications). Candidates are taken in date order and each accepted
+ * prep task joins the history, so two in the same batch can't clash either.
+ * Non-prep tasks always pass.
+ */
+export function filterPlannablePrepTasks<T extends { date: string; title?: string | null; source_action?: string | null }>(
+  candidates: T[],
+  history: PrepEvent[],
+): { keep: T[]; blocked: Array<BlockedPrepTask<T>> } {
+  const events = [...history];
+  const keep: T[] = [];
+  const blocked: Array<BlockedPrepTask<T>> = [];
+  const ordered = candidates.map((task, i) => ({ task, i })).sort((a, b) => a.task.date.localeCompare(b.task.date) || a.i - b.i);
+  const keptIdx = new Set<number>();
+  for (const { task, i } of ordered) {
+    const prep = prepCodeOfTask(task);
+    if (!prep) { keptIdx.add(i); continue; }
+    const conflict = findPrepConflict(prep, task.date, events);
+    if (conflict) { blocked.push({ task, conflict }); continue; }
+    events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
+    keptIdx.add(i);
+  }
+  candidates.forEach((t, i) => { if (keptIdx.has(i)) keep.push(t); });
+  return { keep, blocked };
 }

@@ -793,9 +793,26 @@ export function BiodynamicCalendarPage() {
     setTasks(prev => prev.map(x => x.id === taskId ? { ...x, date: newDate } : x));
     try {
       await tasksApi.reschedule(taskId, newDate, token);
-    } catch {
+    } catch (err) {
       setTasks(prev => prev.map(x => x.id === taskId ? { ...x, date: task.date } : x));
+      showPrepNotice(err);
     }
+  };
+
+  // A prep task moved too close to another 500 / 501 / CPP (409 prep_cooldown):
+  // the move is undone and the reason shown for a few seconds.
+  const [prepNotice, setPrepNotice] = useState<string | null>(null);
+  const prepNoticeTimer = useRef<number | null>(null);
+  const showPrepNotice = (err: unknown) => {
+    const data = (err as { errorData?: { error?: string; reason?: { he: string; en: string }; earliestAllowedDate?: string | null } })?.errorData;
+    if (data?.error !== 'prep_cooldown' || !data.reason) return;
+    const earliest = data.earliestAllowedDate
+      ? (isHe ? ` התאריך הכי מוקדם שאפשר: ${formatLocalDate(data.earliestAllowedDate, locale, { day: 'numeric', month: 'long' })}.`
+              : ` Earliest possible date: ${formatLocalDate(data.earliestAllowedDate, locale, { day: 'numeric', month: 'long' })}.`)
+      : '';
+    setPrepNotice(`${isHe ? data.reason.he : data.reason.en}${earliest}`);
+    if (prepNoticeTimer.current) window.clearTimeout(prepNoticeTimer.current);
+    prepNoticeTimer.current = window.setTimeout(() => setPrepNotice(null), 8000);
   };
 
   const handleStatusToggle = async (task: GardenTask) => {
@@ -824,8 +841,9 @@ export function BiodynamicCalendarPage() {
     setTasks(prev => prev.map(x => x.id === task.id ? updated : x));
     try {
       await tasksApi.update(task.id, { date: values.date, title: values.title, notes: values.notes ?? null, status: values.status }, token);
-    } catch {
+    } catch (err) {
       setTasks(prev => prev.map(x => x.id === task.id ? task : x));
+      showPrepNotice(err);
     }
   };
 
@@ -1054,6 +1072,17 @@ export function BiodynamicCalendarPage() {
               ))}
             </div>
           </div>
+
+          {prepNotice && (
+            <div role="alert" style={{
+              display: 'flex', gap: '10px', alignItems: 'flex-start', margin: '0 0 10px', padding: '10px 12px', borderRadius: '10px',
+              background: 'rgba(243,184,74,0.1)', border: '1px solid rgba(243,184,74,0.35)',
+              fontFamily: EN_HEADING, fontSize: '13px', color: PARCH, lineHeight: 1.5,
+            }}>
+              <span style={{ flex: 1 }}>{prepNotice}</span>
+              <button onClick={() => setPrepNotice(null)} aria-label={isHe ? 'סגירה' : 'Close'} style={{ background: 'none', border: 'none', color: `${PARCH}99`, cursor: 'pointer', fontSize: '14px' }}>✕</button>
+            </div>
+          )}
 
           {token && (
             <OverdueBanner

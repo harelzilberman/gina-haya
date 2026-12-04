@@ -132,7 +132,7 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
 
     const [days, history] = await Promise.all([
       getVariantDays(datesBetween(today, addDaysISO(today, TIMING_HORIZON_DAYS - 1)), calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, today),
+      getPrepHistory(g.garden.id, req.user!.id, today, 'planning'),
     ]);
 
     const timingDays: ManualTimingDay[] = days.map(day => {
@@ -141,6 +141,8 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
     });
 
     const todayVerdict = evaluatePrepDay(prep, today, days.find(d => d.date === today), history, 'today');
+    // "Last application" is HISTORY: only what was actually applied (logged events + done tasks;
+    // pending tasks come in as 'scheduled' and are left out here).
     const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
     const coords = gardenSunCoords(g.garden, zone.timezone);
     const hoursOn = (date: string) => hoursFor(prep, date, coords, zone.timezone);
@@ -186,7 +188,7 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
 
     const [[day], history] = await Promise.all([
       getVariantDays([date], calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, date),
+      getPrepHistory(g.garden.id, req.user!.id, date, 'planning'),
     ]);
     const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date');
     const body: ManualDayResponse = {
@@ -233,7 +235,7 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     const from = addDaysISO(date, -SUGGEST_RANGE_DAYS) < today ? today : addDaysISO(date, -SUGGEST_RANGE_DAYS);
     const [days, history] = await Promise.all([
       getVariantDays(datesBetween(from, addDaysISO(date, SUGGEST_RANGE_DAYS)), calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, date),
+      getPrepHistory(g.garden.id, req.user!.id, date, 'planning'),
     ]);
 
     const decision = decideManualSchedule({ prep, date, today, days, history, force });

@@ -1,12 +1,14 @@
 import { Router, type IRouter } from 'express';
 import { verifyToken } from '../middleware/auth';
-import { todayIn, addDaysISO, dropRecreatedPrepTasks } from '@gina-haya/shared';
+import { todayIn, addDaysISO, dropRecreatedPrepTasks, prepCodeOfTask } from '@gina-haya/shared';
 import { getUserHomeZone } from '../utils/zone';
 import {
   getTasksForWeek, getTasksForRange, updateTaskStatus, updateTask,
   createCustomTask, deleteTask,
 } from '../db/queries/tasks';
 import { db } from '../db/client';
+import { resolveGardenId } from '../utils/garden';
+import { checkPrepPlanning } from '../services/prepPlanning';
 import {
   autoSkipOverdueBiodynamic, getOverdueTasks, bulkSetTaskStatus, markSkipMetadata,
   recordPrepDismissals, loadPrepDismissals, BULK_STATUS_MAX, type TaskStatus,
@@ -106,6 +108,28 @@ tasksRouter.patch('/:id', async (req, res) => {
   try {
     const { status, notes, date, title, plant_name } = req.body;
     if (status || date || title !== undefined || plant_name !== undefined) {
+      // Moving a prep task: planning spacing check, the task itself left out
+      if (date) {
+        const { data: current } = await db.from('garden_tasks')
+          .select('id, date, title, source_action, status')
+          .eq('id', req.params.id)
+          .eq('user_id', req.user!.id)
+          .maybeSingle();
+        const nextStatus = status ?? current?.status;
+        const moved = { date: String(date).slice(0, 10), title: title ?? current?.title, source_action: current?.source_action ?? null };
+        if (current && moved.date !== current.date && nextStatus !== 'skipped' && prepCodeOfTask(moved)) {
+          const { gardenId: planGardenId } = await resolveGardenId(req.user!.id, (req.body?.gardenId as string | undefined) ?? null);
+          const planned = await checkPrepPlanning(req.user!.id, planGardenId ?? null, [moved], { excludeTaskId: current.id });
+          const block = planned.blocked[0];
+          if (block) {
+            return res.status(409).json({
+              error: 'prep_cooldown',
+              reason: block.reason,
+              earliestAllowedDate: block.earliestAllowedDate,
+            });
+          }
+        }
+      }
       const task = await updateTask(req.params.id, req.user!.id, { status, notes: notes ?? undefined, date, title, plant_name });
       if (task && status && TASK_STATUSES.includes(status)) {
         await markSkipMetadata(db, req.user!.id, task as any, status);
@@ -229,6 +253,17 @@ tasksRouter.post('/bulk', async (req, res) => {
       skippedDismissed = dropped.length;
     }
 
+    // ── Prep spacing (planning: done + pending count) ────────────────────────
+    let skippedCooldown: Array<{ title: string; date: string; reason: { he: string; en: string }; earliestAllowedDate: string | null }> = [];
+    if (candidateRows.some(r => prepCodeOfTask(r))) {
+      const { gardenId: planGardenId } = await resolveGardenId(userId, (req.body?.gardenId as string | undefined) ?? null);
+      const planned = await checkPrepPlanning(userId, planGardenId ?? null, candidateRows);
+      candidateRows = planned.keep;
+      skippedCooldown = planned.blocked.map(b => ({
+        title: b.task.title, date: b.task.date, reason: b.reason, earliestAllowedDate: b.earliestAllowedDate,
+      }));
+    }
+
     // ── Pre-insert dedup guard ───────────────────────────────────────────────
     // Mirrors the pattern in garden.ts starter-tasks endpoint (line ~549).
     // Only status='pending' rows block re-add — completed/skipped tasks leave
@@ -285,6 +320,7 @@ tasksRouter.post('/bulk', async (req, res) => {
         tasks:            [],
         skipped_existing: existingMatched.length,
         skipped_dismissed: skippedDismissed,
+        skipped_cooldown: skippedCooldown,
       });
     }
 
@@ -368,6 +404,7 @@ tasksRouter.post('/bulk', async (req, res) => {
       tasks:            insertedTasks,
       skipped_existing: existingMatched.length + dbSkipped,
       skipped_dismissed: skippedDismissed,
+      skipped_cooldown: skippedCooldown,
     });
   } catch (err: any) {
     console.error('[POST /api/tasks/bulk]', err.message);

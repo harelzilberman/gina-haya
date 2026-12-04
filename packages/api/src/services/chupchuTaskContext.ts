@@ -46,8 +46,9 @@ export async function buildChatTaskContext(opts: {
   let prepInfo: TaskTurnContext['prep'] = null;
   if (prep) {
     const history = opts.gardenId
-      ? (await getPrepHistory(opts.gardenId, userId, task.date).catch(() => []))
-        // A done task is itself in the history; don't let it conflict with itself.
+      // Planning check for this task's date, with the task itself left out;
+      // a logged application of the same prep that day is this task too.
+      ? (await getPrepHistory(opts.gardenId, userId, task.date, 'planning', { excludeTaskId: task.id }).catch(() => []))
         .filter(e => !(e.date === task.date && e.prepCode === prep))
       : [];
     const coords = opts.garden ? gardenSunCoords(opts.garden, timezone) : null;

@@ -3,7 +3,8 @@ import path from 'path';
 import {
   normalizePrepCode,
   prepEventsFromTasks,
-  PREP_COOLDOWN_STATUSES,
+  PREP_COUNTED_STATUSES,
+  type PrepCountMode,
   addDaysISO,
   type Manual,
   type ManualIndexEntry,
@@ -126,27 +127,39 @@ export const manualTaskSource = (slug: string) => `manual:${slug}`;
 /**
  * A garden's BD prep events: applications logged in garden_timeline
  * (event_type 'bd_prep', the same rows Chupchu's log_bd_prep writes and
- * get_bd_prep_history reads) plus the user's biodynamic prep tasks marked
- * DONE (garden_tasks has no garden_id, so tasks are per user). Pending and
- * skipped tasks never count as an application (PREP_COOLDOWN_STATUSES).
+ * get_bd_prep_history reads) plus the user's biodynamic prep tasks
+ * (garden_tasks has no garden_id, so tasks are per user):
+ *   mode 'planning' — done + pending tasks (can a prep be planned on a date?);
+ *                     opts.excludeTaskId leaves out the task being edited
+ *   mode 'history'  — done tasks only (what was actually applied)
+ * Skipped tasks never count.
  */
-export async function getPrepHistory(gardenId: string, userId: string, aroundDate: string): Promise<PrepEvent[]> {
+export async function getPrepHistory(
+  /** null: no garden → no timeline events, tasks only. */
+  gardenId: string | null,
+  userId: string,
+  aroundDate: string,
+  mode: PrepCountMode,
+  opts: { excludeTaskId?: string | null } = {},
+): Promise<PrepEvent[]> {
   const from = addDaysISO(aroundDate, -400);
   const to   = addDaysISO(aroundDate, 400);
 
   const [timeline, tasks] = await Promise.all([
-    db.from('garden_timeline')
-      .select('prep_name, event_date')
-      .eq('garden_id', gardenId)
-      .eq('event_type', 'bd_prep')
-      .is('deleted_at', null)
-      .gte('event_date', from)
-      .lte('event_date', to),
+    gardenId
+      ? db.from('garden_timeline')
+        .select('prep_name, event_date')
+        .eq('garden_id', gardenId)
+        .eq('event_type', 'bd_prep')
+        .is('deleted_at', null)
+        .gte('event_date', from)
+        .lte('event_date', to)
+      : Promise.resolve({ data: [] as Array<{ prep_name: string | null; event_date: string }>, error: null }),
     db.from('garden_tasks')
-      .select('title, date, source_action, status')
+      .select('id, title, date, source_action, status')
       .eq('user_id', userId)
       .eq('type', 'biodynamic')
-      .in('status', [...PREP_COOLDOWN_STATUSES])
+      .in('status', [...PREP_COUNTED_STATUSES[mode]])
       .gte('date', from)
       .lte('date', to),
   ]);
@@ -162,6 +175,6 @@ export async function getPrepHistory(gardenId: string, userId: string, aroundDat
     const src = String(row.source_action ?? '');
     const fromManual = src.startsWith('manual:') ? load().bySlug.get(src.slice(7))?.prepCode ?? null : null;
     return fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
-  }));
+  }, mode, opts));
   return events;
 }

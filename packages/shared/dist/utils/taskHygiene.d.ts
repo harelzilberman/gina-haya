@@ -1,4 +1,4 @@
-import { type PrepCode } from '../constants/bdPrepRules';
+import { type PrepCode, type PrepConflict, type PrepEvent } from '../constants/bdPrepRules';
 /** A pending biodynamic task dated more than this many days ago is auto-skipped. */
 export declare const AUTO_SKIP_AFTER_DAYS = 7;
 export declare const AUTO_SKIP_REASON = "auto_overdue";
@@ -40,5 +40,24 @@ export declare function dropRecreatedPrepTasks<T extends {
 }>(candidates: T[], dismissed: PrepDismissal[]): {
     keep: T[];
     dropped: T[];
+};
+export interface BlockedPrepTask<T> {
+    task: T;
+    conflict: PrepConflict;
+}
+/**
+ * Splits candidate tasks into those that may be PLANNED and those that break
+ * a spacing rule against `history` (planning mode: done + pending tasks and
+ * logged applications). Candidates are taken in date order and each accepted
+ * prep task joins the history, so two in the same batch can't clash either.
+ * Non-prep tasks always pass.
+ */
+export declare function filterPlannablePrepTasks<T extends {
+    date: string;
+    title?: string | null;
+    source_action?: string | null;
+}>(candidates: T[], history: PrepEvent[]): {
+    keep: T[];
+    blocked: Array<BlockedPrepTask<T>>;
 };
 //# sourceMappingURL=taskHygiene.d.ts.map

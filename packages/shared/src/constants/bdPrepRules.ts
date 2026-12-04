@@ -3,8 +3,9 @@
 // TypeScript twin of apply_prep_cooldowns() + prep_recommendations() in
 // packages/api/scripts/generate_calendar.py — that script applies these rules
 // when it marks the calendar's prep windows (prep_500_recommended, …). Here
-// they are checked against a garden's REAL prep history (applications only:
-// logged bd_prep events and tasks marked done — see prepEventsFromTasks),
+// they are checked against a garden's REAL prep history: logged bd_prep events
+// plus tasks — done + pending when PLANNING, done only for HISTORY (see
+// PrepCountMode / prepEventsFromTasks); skipped tasks never count,
 // e.g. before a guided manual adds a prep to the calendar. Keep the two in sync.
 //
 //   פרפרט 500: min 28 days between applications
@@ -51,7 +52,7 @@ export interface PrepEvent {
   prepCode: PrepCode;
   /** "YYYY-MM-DD" (garden-local date). */
   date: string;
-  /** 'applied' = logged in the garden timeline or a task marked done. 'scheduled' is kept for callers that pass planned dates explicitly; the app's history (getPrepHistory) no longer includes pending tasks. */
+  /** 'applied' = logged in the garden timeline or a task marked done; 'scheduled' = a pending task (planning mode only). */
   source: 'applied' | 'scheduled';
 }
 
@@ -73,22 +74,39 @@ function addDays(dateISO: string, n: number): string {
 }
 
 /**
- * Task statuses that count as an APPLICATION for the cooldown rules. Only
- * "done": a pending task has not happened yet and a skipped one never will,
- * so neither may block (or justify) another application.
+ * Which tasks count, by purpose:
+ *   'planning' — can a prep be PLANNED on a date? (scheduling, the timing
+ *                check, the day check, Chupchu's task inserts, rescheduling):
+ *                done AND pending tasks count, so two planned 500s can't sit
+ *                10 days apart. The task being edited / rescheduled is left
+ *                out (excludeTaskId), so it never blocks itself.
+ *   'history'  — what was actually APPLIED ("last application"): done only.
+ * "skipped" never counts.
  */
-export const PREP_COOLDOWN_STATUSES: readonly string[] = ['done'];
+export type PrepCountMode = 'planning' | 'history';
 
-/** garden_tasks rows → cooldown events (only done tasks; `prepOf` names the prep, or null). */
-export function prepEventsFromTasks<T extends { date: string | null; status: string }>(
+export const PREP_COUNTED_STATUSES: Record<PrepCountMode, readonly string[]> = {
+  planning: ['done', 'pending'],
+  history: ['done'],
+};
+
+/**
+ * garden_tasks rows → spacing events for `mode`. done → 'applied', pending →
+ * 'scheduled' (planning only). `prepOf` names the row's prep, or null.
+ */
+export function prepEventsFromTasks<T extends { id?: string; date: string | null; status: string }>(
   rows: T[],
   prepOf: (row: T) => PrepCode | null,
+  mode: PrepCountMode,
+  opts: { excludeTaskId?: string | null } = {},
 ): PrepEvent[] {
+  const counted = PREP_COUNTED_STATUSES[mode];
   const out: PrepEvent[] = [];
   for (const row of rows) {
-    if (!row.date || !PREP_COOLDOWN_STATUSES.includes(row.status)) continue;
+    if (!row.date || !counted.includes(row.status)) continue;
+    if (opts.excludeTaskId && row.id === opts.excludeTaskId) continue;
     const code = prepOf(row);
-    if (code) out.push({ prepCode: code, date: String(row.date).slice(0, 10), source: 'applied' });
+    if (code) out.push({ prepCode: code, date: String(row.date).slice(0, 10), source: row.status === 'done' ? 'applied' : 'scheduled' });
   }
   return out;
 }

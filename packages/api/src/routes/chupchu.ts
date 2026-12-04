@@ -10,13 +10,14 @@ import { hemisphereOf } from '../services/geo';
 import { buildGardenFactsBlock, type GardenFactsInput, type GardenCalendarToday } from '../services/gardenFacts';
 import { getVariantRawRows, type CalendarLocation, type RawCalendarRow } from '../db/queries/calendar';
 import type { ChupChuMessage, ChupChuContext } from '@gina-haya/shared';
-import { todayIn, startOfTodayIsrael, startOfCurrentMonthIsrael, localTodayISO, addDaysISO, resolveVariant, isValidIanaTimeZone } from '@gina-haya/shared';
+import { prepCodeOfTask, todayIn, startOfTodayIsrael, startOfCurrentMonthIsrael, localTodayISO, addDaysISO, resolveVariant, isValidIanaTimeZone } from '@gina-haya/shared';
 import { getGardenZoneById, getUserHomeZone } from '../utils/zone';
 import { isAdminEmail } from '../services/manuals';
 import { getRecentCompletedTasks } from '../db/queries/tasks';
 import { fetchPendingTasksForPrompt, buildTaskTurnSection, type PromptTasks } from '../services/chupchuTasks';
 import { buildChatTaskContext } from '../services/chupchuTaskContext';
 import { autoSkipOverdueBiodynamic } from '../services/taskHygiene';
+import { checkPrepPlanning } from '../services/prepPlanning';
 import { getLimits } from '../config/tiers';
 import { checkVisionQuota, recordVisionUse, checkAndRecordVisionUse, recordFreeRetryVisionUse, buildVisionQuotaError } from '../services/visionQuota';
 import { logApiUsage } from '../services/apiUsage';
@@ -2808,10 +2809,25 @@ chupChuRouter.post('/execute-tool', async (req: any, res) => {
             (dateGardenId ? await getGardenZoneById(dateGardenId, userId) : await getUserHomeZone(userId, req)).timezone,
           );
         }
+        // Prep tasks: planning spacing check (done + pending prep tasks count)
+        const plannedDate = ((params.due_date as string | undefined) || taskDefaultDate!).slice(0, 10);
+        if (prepCodeOfTask({ title: params.title })) {
+          const { gardenId: planGardenId } = await resolveGardenId(userId, req.body.gardenId as string | null | undefined);
+          const planned = await checkPrepPlanning(userId, planGardenId ?? null, [{ date: plannedDate, title: params.title as string }]);
+          const block = planned.blocked[0];
+          if (block) {
+            return res.status(409).json({
+              error: block.reason.he,
+              code: 'prep_cooldown',
+              reason: block.reason,
+              earliestAllowedDate: block.earliestAllowedDate,
+            });
+          }
+        }
         const { error: taskInsertError } = await db.from('garden_tasks').insert({
           user_id:          userId,
           title:            params.title,
-          date:             (params.due_date as string | undefined) || taskDefaultDate!,
+          date:             plannedDate,
           type:             'custom',
           status:           'pending',
           priority:         params.priority ?? 'medium',

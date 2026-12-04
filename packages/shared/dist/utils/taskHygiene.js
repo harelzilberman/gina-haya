@@ -6,6 +6,7 @@ exports.shouldAutoSkip = shouldAutoSkip;
 exports.isAskableOverdue = isAskableOverdue;
 exports.prepCodeOfTask = prepCodeOfTask;
 exports.dropRecreatedPrepTasks = dropRecreatedPrepTasks;
+exports.filterPlannablePrepTasks = filterPlannablePrepTasks;
 const calendarVariant_1 = require("./calendarVariant");
 const bdPrepRules_1 = require("../constants/bdPrepRules");
 // ── Old overdue tasks ────────────────────────────────────────────────────────
@@ -55,5 +56,36 @@ function dropRecreatedPrepTasks(candidates, dismissed) {
             keep.push(c);
     }
     return { keep, dropped };
+}
+/**
+ * Splits candidate tasks into those that may be PLANNED and those that break
+ * a spacing rule against `history` (planning mode: done + pending tasks and
+ * logged applications). Candidates are taken in date order and each accepted
+ * prep task joins the history, so two in the same batch can't clash either.
+ * Non-prep tasks always pass.
+ */
+function filterPlannablePrepTasks(candidates, history) {
+    const events = [...history];
+    const keep = [];
+    const blocked = [];
+    const ordered = candidates.map((task, i) => ({ task, i })).sort((a, b) => a.task.date.localeCompare(b.task.date) || a.i - b.i);
+    const keptIdx = new Set();
+    for (const { task, i } of ordered) {
+        const prep = prepCodeOfTask(task);
+        if (!prep) {
+            keptIdx.add(i);
+            continue;
+        }
+        const conflict = (0, bdPrepRules_1.findPrepConflict)(prep, task.date, events);
+        if (conflict) {
+            blocked.push({ task, conflict });
+            continue;
+        }
+        events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
+        keptIdx.add(i);
+    }
+    candidates.forEach((t, i) => { if (keptIdx.has(i))
+        keep.push(t); });
+    return { keep, blocked };
 }
 //# sourceMappingURL=taskHygiene.js.map
