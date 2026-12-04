@@ -1,0 +1,6 @@
+# Optional tools for building the reference clip (extract_reference.py).
+# Installed into the same .venv by: setup.ps1 -Tools  (or pnpm ... voice:setup -- -Tools)
+# torch/torchaudio stay pinned by constraints-torch.txt so demucs cannot replace the CUDA build.
+yt-dlp[default]   # + yt-dlp-ejs; YouTube extraction runs on Node (already required by the repo)
+demucs==4.0.1
+faster-whisper

@@ -1,7 +1,8 @@
 # Creates voice-local/.venv and installs the local TTS stack, then checks the GPU.
 #   pnpm --filter @gina-haya/manual-studio voice:setup
-#   (or: powershell -ExecutionPolicy Bypass -File setup.ps1 [-Python <path to python.exe>])
-param([string]$Python = "")
+#   (or: powershell -ExecutionPolicy Bypass -File setup.ps1 [-Python <path to python.exe>] [-Tools])
+#   -Tools also installs yt-dlp, demucs and faster-whisper for extract_reference.py (voice:ref).
+param([string]$Python = "", [switch]$Tools)
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $venv = Join-Path $here ".venv"
@@ -31,6 +32,15 @@ if (-not (Test-Path $venvPy)) {
 & $venvPy -m pip install --upgrade pip
 & $venvPy -m pip install -r (Join-Path $here "requirements.txt")
 if ($LASTEXITCODE -ne 0) { Write-Host "pip install failed" -ForegroundColor Red; exit 1 }
+
+if ($Tools) {
+  & $venvPy -m pip install --extra-index-url https://download.pytorch.org/whl/cu124 `
+    -r (Join-Path $here "requirements-tools.txt") -c (Join-Path $here "constraints-torch.txt")
+  if ($LASTEXITCODE -ne 0) { Write-Host "tools install failed" -ForegroundColor Red; exit 1 }
+  if (-not (Get-Command node -ErrorAction SilentlyContinue)) {
+    Write-Host "yt-dlp needs Node.js (or deno) for YouTube" -ForegroundColor Yellow
+  }
+}
 
 if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
   Write-Host "ffmpeg not on PATH - finalize needs it: winget install Gyan.FFmpeg" -ForegroundColor Yellow

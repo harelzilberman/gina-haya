@@ -1,0 +1,3 @@
+# Keep the CUDA build of PyTorch from requirements.txt when installing extra tools.
+torch==2.6.0+cu124
+torchaudio==2.6.0+cu124

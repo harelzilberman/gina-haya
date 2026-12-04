@@ -34,6 +34,7 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--force", action="store_true", help="regenerate even when the hash is unchanged")
     p.add_argument("--takes", type=int, help="override takesPerLine for this run")
     p.add_argument("--ref", help='override the reference clip path; "builtin" = the model\'s default voice (pipeline test only)')
+    p.add_argument("--out-root", help="write takes under this folder instead of out/voice-takes (voice tests)")
     return p.parse_args()
 
 
@@ -72,6 +73,8 @@ def main() -> int:
     vl.utf8_stdio()
     args = parse_args()
     cfg = vl.load_config()
+    if args.out_root:
+        vl.TAKES_DIR = vl.Path(args.out_root).resolve()
 
     if args.ref == "builtin":
         ref, ref_hash = None, "builtin"

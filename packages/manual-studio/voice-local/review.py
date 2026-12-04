@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -20,6 +21,99 @@ from urllib.parse import unquote, urlparse
 import voicelib as vl
 
 GEN_LOCK = threading.Lock()  # one generation at a time (one GPU)
+
+# ── Reference voice (candidates from extract_reference.py) ────────────────────
+CAND_DIR = vl.HERE / "voices" / "candidates"
+REF_TEST_DIR = vl.STUDIO / "out" / "voice-ref-tests"
+REF_TARGET = "voices/chupchu_ref.wav"
+TEST_MANUAL = "bd500"  # "test this voice" = BD 500 step 1, Hebrew, 1 take
+TEST_LANG = "he"
+
+
+def test_step_id() -> str:
+    return vl.read_manual(TEST_MANUAL)["steps"][0]["id"]
+
+
+def candidate_path(name: str) -> vl.Path | None:
+    p = (CAND_DIR / name).resolve()
+    return p if p.parent == CAND_DIR.resolve() and p.suffix == ".wav" and p.exists() else None
+
+
+def test_root(cand: vl.Path) -> vl.Path:
+    # Keyed by the clip's content, so a re-extracted candidate never reuses an old test.
+    return REF_TEST_DIR / f"{cand.stem}-{vl.file_hash(cand)[:8]}"
+
+
+def ref_state() -> dict:
+    cfg = vl.load_config()
+    current = vl.reference_clip(cfg)
+    cur_hash = vl.file_hash(current) if current.exists() else None
+    meta = {}
+    if (CAND_DIR / "candidates.json").exists():
+        meta = json.loads((CAND_DIR / "candidates.json").read_text(encoding="utf-8"))
+    step = test_step_id()
+    cands = []
+    for c in meta.get("candidates", []):
+        p = candidate_path(c["file"])
+        if not p:
+            continue
+        root = test_root(p)
+        take = root / TEST_MANUAL / TEST_LANG / step / "take-1.wav"
+        tmeta = json.loads((take.parent / "meta.json").read_text(encoding="utf-8")) if take.exists() else None
+        cands.append({
+            **{k: c.get(k) for k in ("file", "text", "start", "end", "duration", "score", "similarityMin",
+                                     "musicBleedDb", "sourceStem", "overlapsOther")},
+            "url": f"/refaudio/candidates/{c['file']}?h={vl.file_hash(p)[:8]}",
+            "test": {"url": f"/refaudio/tests/{root.name}/{TEST_MANUAL}/{TEST_LANG}/{step}/take-1.wav?h={tmeta['hash']}",
+                     "seconds": tmeta["takes"][0]["seconds"]} if tmeta else None,
+            "isCurrent": cur_hash is not None and vl.file_hash(p) == cur_hash,
+        })
+    return {
+        "current": {"clip": cfg["referenceClip"], "exists": current.exists(),
+                    "source": cfg.get("referenceSource"),
+                    "url": f"/refaudio/current?h={cur_hash[:8]}" if cur_hash else None},
+        "source": meta.get("source"),
+        "language": meta.get("language"),
+        "testLine": {"manual": TEST_MANUAL, "step": step, "lang": TEST_LANG},
+        "candidates": cands,
+    }
+
+
+def ref_test(name: str) -> tuple[bool, str]:
+    p = candidate_path(name)
+    if not p:
+        return False, "no such candidate"
+    cmd = [sys.executable, str(vl.HERE / "generate.py"), "--manual", TEST_MANUAL, "--step", test_step_id(),
+           "--lang", TEST_LANG, "--takes", "1", "--ref", str(p), "--out-root", str(test_root(p))]
+    with GEN_LOCK:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env={**os.environ, "PYTHONIOENCODING": "utf-8", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"})
+    log = (r.stdout + r.stderr)[-4000:]
+    print(log)
+    return r.returncode == 0, log
+
+
+def ref_use(name: str) -> tuple[bool, str]:
+    """Copy the candidate to voices/chupchu_ref.wav and point referenceClip at it. Every
+    line hash includes the clip's content hash, so all lines regenerate on voice:gen."""
+    p = candidate_path(name)
+    if not p:
+        return False, "no such candidate"
+    meta = json.loads((CAND_DIR / "candidates.json").read_text(encoding="utf-8"))
+    c = next((x for x in meta["candidates"] if x["file"] == name), {})
+    src = meta.get("source") or {}
+    shutil.copyfile(p, vl.HERE / REF_TARGET)
+    cfg = vl.load_config()
+    new = {}
+    for k, v in cfg.items():  # keep key order; referenceSource right after referenceClip
+        if k == "referenceSource":
+            continue
+        new[k] = REF_TARGET if k == "referenceClip" else v
+        if k == "referenceClip":
+            new["referenceSource"] = (f"{src.get('id', '?')} {c.get('start', 0):.2f}–{c.get('end', 0):.2f} s "
+                                      f"({name}, {c.get('sourceStem', '')}): {c.get('text', '')}")
+    vl.write_json(vl.CONFIG_FILE, new)
+    return True, f"{name} → {REF_TARGET}"
 
 
 def lines() -> list[dict]:
@@ -122,12 +216,29 @@ class Handler(BaseHTTPRequestHandler):
             if vl.TAKES_DIR.resolve() not in f.parents or f.suffix != ".wav" or not f.exists():
                 return self._send(404, b"not found", "text/plain")
             return self._send(200, f.read_bytes(), "audio/wav")
+        if path == "/api/ref":
+            return self._json(ref_state())
+        if path.startswith("/refaudio/"):
+            rel = unquote(path[len("/refaudio/"):])
+            if rel == "current":
+                f = vl.reference_clip(vl.load_config())
+                root = f.parent
+            else:
+                kind, _, rest = rel.partition("/")
+                root = {"candidates": CAND_DIR, "tests": REF_TEST_DIR}.get(kind)
+                f = (root / rest).resolve() if root else None
+            if not f or root.resolve() not in f.parents or f.suffix != ".wav" or not f.exists():
+                return self._send(404, b"not found", "text/plain")
+            return self._send(200, f.read_bytes(), "audio/wav")
         self._send(404, b"not found", "text/plain")
 
     def do_POST(self):
         path = urlparse(self.path).path
         n = int(self.headers.get("Content-Length") or 0)
         body = json.loads(self.rfile.read(n) or b"{}")
+        if path in ("/api/ref/test", "/api/ref/use"):
+            ok, log = (ref_test if path.endswith("test") else ref_use)(str(body.get("file", "")))
+            return self._json({"ok": ok, "log": log}, 200 if ok else 500)
         slug, step_id, lang = body.get("manual"), body.get("step"), body.get("lang")
         if slug not in vl.manual_slugs() or lang not in vl.LANGS:
             return self._json({"error": "bad line"}, 400)
@@ -195,6 +306,10 @@ PAGE = r"""<!doctype html>
   .actions { display:flex; gap:8px; margin-top:6px; align-items:center; }
   [dir=ltr] { text-align:left; }
   .busy { opacity:.5; pointer-events:none; }
+  #ref { padding:16px 20px 0; max-width:1100px; }
+  #ref h2 { font-size:16px; margin:0 0 4px; }
+  #ref .card.current { border-inline-start:4px solid #8fb3ff; }
+  .sub { color:var(--dim); font-size:13px; margin-bottom:10px; }
   .msg { font-size:12px; color:var(--dim); }
 </style>
 </head>
@@ -206,6 +321,7 @@ PAGE = r"""<!doctype html>
   <label><input type="checkbox" id="fu"> רק בלי בחירה</label>
   <span class="stats" id="stats"></span>
 </header>
+<section id="ref"></section>
 <main id="list"></main>
 <script>
 let data = [];
@@ -276,6 +392,47 @@ async function regen(k) {
   msg(k, r.ok ? 'נוצר ✓' : 'שגיאה — ראו את הטרמינל');
 }
 ['#fl', '#fm', '#fu'].forEach(s => $(s).addEventListener('change', render));
+// ── Reference voice ──
+async function loadRef() {
+  const r = await (await fetch('/api/ref')).json();
+  const cur = r.current;
+  const src = r.source ? `${esc(r.source.title)} (${esc(r.source.id)}, ${r.language || '?'})` : '';
+  const curHtml = cur.exists
+    ? `<div class="card current"><div class="head"><b>הקול הנוכחי</b><span class="tag" dir="ltr">${esc(cur.clip)}</span></div>
+        <div class="row"><audio controls preload="none" src="${cur.url}"></audio></div>
+        ${cur.source ? `<div class="row msg" dir="ltr">${esc(cur.source)}</div>` : ''}</div>`
+    : `<div class="card"><span class="warn">אין עדיין קול ייחוס (${esc(cur.clip)}) — בחרו מועמד למטה.</span></div>`;
+  const cands = r.candidates.length ? r.candidates.map(c => `
+    <div class="card ${c.isCurrent ? 'current' : ''}">
+      <div class="head"><b>${esc(c.file)}</b>
+        <span class="tag" dir="ltr">${c.start.toFixed(1)}–${c.end.toFixed(1)} s · ${c.duration.toFixed(1)} s</span>
+        <span class="tag">ציון ${c.score}</span><span class="tag" dir="ltr">sim ${c.similarityMin} · music ${c.musicBleedDb} dB</span>
+        ${c.overlapsOther ? '<span class="tag">חופף מועמד אחר</span>' : ''}${c.isCurrent ? '<span class="tag">✓ בשימוש</span>' : ''}</div>
+      <div class="row" dir="auto">${esc(c.text)}</div>
+      <div class="takes"><div class="take"><span>מקור</span><audio controls preload="none" src="${c.url}"></audio></div>
+        ${c.test ? `<div class="take"><span>בדיקה (${r.testLine.manual}/${r.testLine.step}, ${r.testLine.lang})</span><audio controls preload="none" src="${c.test.url}"></audio><span class="msg">${c.test.seconds}s</span></div>` : ''}</div>
+      <div class="actions">
+        <button onclick="testRef('${esc(c.file)}', this)">▶ בדיקת הקול הזה</button>
+        <button onclick="useRef('${esc(c.file)}', this)" ${c.isCurrent ? 'disabled' : ''}>זה הקול של צ'ופצ'ו</button>
+        <span class="msg"></span></div>
+    </div>`).join('') : '<div class="card msg">אין מועמדים — הריצו voice:ref -- --url &lt;youtube&gt;</div>';
+  $('#ref').innerHTML = `<h2>🎤 קול הייחוס</h2><div class="sub">${src}</div><div style="display:grid;gap:10px">${curHtml}${cands}</div>`;
+}
+async function testRef(file, btn) {
+  const card = btn.closest('.card'); const m = card.querySelector('.actions .msg');
+  card.classList.add('busy'); m.textContent = 'מייצר שלב 1 בעברית עם הקול הזה…';
+  const r = await (await fetch('/api/ref/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({file})})).json();
+  await loadRef();
+  if (!r.ok) alert('שגיאה:
+' + r.log.slice(-800));
+}
+async function useRef(file, btn) {
+  if (!confirm(`להשתמש ב-${file} כקול של צ'ופצ'ו? כל השורות ייוצרו מחדש ב-voice:gen הבא.`)) return;
+  const r = await (await fetch('/api/ref/use', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({file})})).json();
+  await loadRef(); await load();
+  if (!r.ok) alert('שגיאה: ' + r.log);
+}
+loadRef();
 load();
 </script>
 </body>

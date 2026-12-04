@@ -62,7 +62,8 @@ phonetic name). The API does not send `voiceText` to the app.
 
 **Flow** (prefix every script with `pnpm --filter @gina-haya/manual-studio`; works from PowerShell):
 
-1. **Clip**: put 10–20 s of clean speech at `voice-local/voices/chupchu_ref.wav`.
+1. **Clip**: put 10–20 s of clean speech at `voice-local/voices/chupchu_ref.wav`, or
+   build candidates from one of your own videos (see "Reference clip from a video" below).
 2. **Setup** (once): `voice:setup` creates `voice-local/.venv` (Python 3.10–3.12,
    torch 2.6.0 + CUDA 12.4, chatterbox-tts 0.1.7, phonikud) and prints a GPU check.
    Model weights (~3 GB) download to the Hugging Face cache on the first run.
@@ -85,6 +86,29 @@ nikud, set `useNikud: true` (top level or under `perLanguage.he`) and run
 `voice:gen -- --lang he`: the hash changes, so new takes are made. (Chatterbox's own
 Hebrew step wants `dicta_onnx`, which is not installed, so without `useNikud` the
 text goes in unpointed.) `--ref builtin` uses the model's default voice, only to test the pipeline.
+
+### Reference clip from a video
+
+For your own content only. Once: `voice:setup:tools` (yt-dlp, demucs, faster-whisper in the
+same venv; YouTube downloads use Node as yt-dlp's JS runtime). Then:
+
+```powershell
+pnpm --filter @gina-haya/manual-studio voice:ref -- --url <url>
+```
+
+It downloads the audio (`out/voice-source/<id>/`), separates the voice from the music
+(demucs htdemucs, GPU) and transcribes it (faster-whisper large-v3-turbo, word timestamps).
+It then cuts 3–5 candidates of 10–20 s at sentence boundaries into `voice-local/voices/candidates/`
+(`cand-<n>.wav`: mono 24 kHz, −18 LUFS, 30 ms fades, gentle `afftdn` only when noisy, plus
+`cand-<n>.txt`). Candidates are scored on: the main narrator (Chatterbox's speaker encoder),
+music bleed, word confidence, calm pace, and pauses (< 0.6 s inside a sentence, < 1 s between
+sentences). Both folders are git-ignored.
+
+In `voice:review`, the **קול הייחוס** section plays each candidate. **Test this voice**
+generates BD 500 step 1 in Hebrew with it (1 take, in `out/voice-ref-tests/`, the manual is
+not touched). **Use as Chupchu's voice** copies it to `voices/chupchu_ref.wav` and notes the
+source in `referenceSource`. Every line's hash includes the clip, so the next `voice:gen`
+regenerates all lines.
 
 ## Builds
 

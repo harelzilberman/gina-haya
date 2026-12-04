@@ -133,10 +133,14 @@ def _format(v, original: str, indent: int = 0) -> str:
     return "[\n" + ",\n".join(items) + f"\n{pad}]"
 
 
-def write_manual(slug: str, data: dict) -> None:
-    path = manual_path(slug)
+def write_json(path: Path, data) -> None:
+    """Write JSON keeping the file's one-line containers (see _format)."""
     original = path.read_text(encoding="utf-8") if path.exists() else ""
     path.write_text(_format(data, original) + "\n", encoding="utf-8", newline="\n")
+
+
+def write_manual(slug: str, data: dict) -> None:
+    write_json(manual_path(slug), data)
 
 
 def display_text(step: dict, lang: str) -> str:
