@@ -16,6 +16,8 @@ interface WaterSurfaceProps {
   chaos?: number;
   /** Ripple rings per loop (integer keeps the loop seamless). */
   rippleCycles?: number;
+  /** Visibility of the vortex arms (1 default; lower for still, unstirred water). */
+  arms?: number;
 }
 
 /**
@@ -24,7 +26,7 @@ interface WaterSurfaceProps {
  * ripples, and churning flecks when the vortex breaks into chaos.
  */
 export const WaterSurface: React.FC<WaterSurfaceProps> = ({
-  id, cx, cy, rx, ry, spin = 0, angle = 0, chaos = 0, rippleCycles = 2,
+  id, cx, cy, rx, ry, spin = 0, angle = 0, chaos = 0, rippleCycles = 2, arms: armsVis = 1,
 }) => {
   const { p } = useLoop();
   const s = Math.abs(spin);
@@ -108,7 +110,7 @@ export const WaterSurface: React.FC<WaterSurfaceProps> = ({
 
         {/* vortex arms */}
         {armPaths.map((d, i) => (
-          <g key={i} opacity={0.25 + 0.55 * s * (1 - chaos * 0.6)}>
+          <g key={i} opacity={armsVis * (0.25 + 0.55 * s * (1 - chaos * 0.6))}>
             <path d={d} fill="none" stroke={C.waterLight} strokeWidth={14} strokeLinecap="round" opacity={0.35} />
             <path d={d} fill="none" stroke={C.foam} strokeWidth={4} strokeLinecap="round" opacity={0.8} />
           </g>

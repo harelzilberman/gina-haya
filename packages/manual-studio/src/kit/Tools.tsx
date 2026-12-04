@@ -52,6 +52,26 @@ export const Brush: React.FC<{ x: number; y: number; rotate?: number; scale?: nu
   </g>
 );
 
+/**
+ * A sprayer lance: a thin brass-tipped tube with a grip and a small valve.
+ * (x, y) = the nozzle; the tube runs back from it at `rotate` degrees
+ * (0 = to the right, 90 = straight down).
+ */
+export const SprayLance: React.FC<{ x: number; y: number; rotate?: number; length?: number; scale?: number }> = ({ x, y, rotate = 50, length = 640, scale = 1 }) => (
+  <g transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`} filter="url(#shadow)">
+    <line x1={20} y1={0} x2={length} y2={0} stroke="#8d949a" strokeWidth={14} strokeLinecap="round" />
+    <line x1={20} y1={-3} x2={length} y2={-3} stroke="#c7ccd0" strokeWidth={4} strokeLinecap="round" opacity={0.7} />
+    {/* nozzle */}
+    <path d="M 0 -11 L 30 -9 L 30 9 L 0 11 Z" fill="#c9a050" />
+    <rect x={-6} y={-12} width={10} height={24} rx={3} fill="#a77f36" />
+    {/* valve + grip */}
+    <rect x={length * 0.62} y={-14} width={34} height={28} rx={6} fill="#5d6469" />
+    <path d={`M ${length * 0.62 + 17} -14 L ${length * 0.62 + 4} -48`} stroke={C.amber} strokeWidth={10} strokeLinecap="round" />
+    <rect x={length * 0.7} y={-17} width={length * 0.3} height={34} rx={14} fill={C.woodDark} />
+    <rect x={length * 0.7} y={-17} width={length * 0.3} height={10} rx={5} fill={C.wood} opacity={0.7} />
+  </g>
+);
+
 /** A simple watering can silhouette with volume. */
 export const WateringCan: React.FC<{ x: number; y: number; rotate?: number; scale?: number }> = ({ x, y, rotate = 0, scale = 1 }) => (
   <g transform={`translate(${x} ${y}) rotate(${rotate}) scale(${scale})`} filter="url(#shadow)">

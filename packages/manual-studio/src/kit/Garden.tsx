@@ -281,6 +281,41 @@ export const SoilHand: React.FC<{ x: number; y: number; close: number; crumble: 
   );
 };
 
+/**
+ * A hand reaching in from the upper right, thumb and forefinger pinching at
+ * (x, y) — for "a pinch of" powders. rub (−1 … 1) slides the thumb along the
+ * finger, the way you rub a pinch to let it fall.
+ */
+export const PinchHand: React.FC<{ x: number; y: number; scale?: number; rub?: number }> = ({ x, y, scale = 1, rub = 0 }) => {
+  const r = rub * 7;
+  const stroke = (d: string, w: number, fill: string) => (
+    <>
+      <path d={d} stroke={SKIN_DARK} strokeWidth={w + 4} strokeLinecap="round" fill="none" />
+      <path d={d} stroke={fill} strokeWidth={w} strokeLinecap="round" fill="none" />
+    </>
+  );
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`} filter="url(#shadow)">
+      {/* sleeve + forearm from off-frame */}
+      <path d="M 150 -250 C 260 -330 420 -470 560 -600 L 700 -440 C 560 -330 380 -200 250 -120 Z" fill={SKIN_DARK} />
+      <path d="M 300 -360 L 620 -660 L 760 -500 L 430 -230 Z" fill="#a8774a" />
+      <path d="M 300 -360 L 430 -230" stroke="#8a5f38" strokeWidth={18} strokeLinecap="round" />
+      {/* middle finger, tucked behind */}
+      {stroke('M 112 -150 C 84 -118 64 -88 58 -56', 28, '#d4956c')}
+      {/* forefinger reaches down to the pinch (its base hides under the hand) */}
+      {stroke('M 96 -160 C 44 -128 10 -76 2 -12', 31, SKIN)}
+      <ellipse cx={-2} cy={-22} rx={7} ry={11} fill="#f6dcc8" opacity={0.85} transform="rotate(12 -2 -22)" />
+      {/* back of the hand */}
+      <ellipse cx={150} cy={-170} rx={92} ry={66} fill={SKIN} transform="rotate(-36 150 -170)" />
+      <path d="M 104 -214 C 140 -236 190 -236 220 -214" stroke={SKIN_DARK} strokeWidth={3} fill="none" opacity={0.35} />
+      {/* thumb: comes in from below and meets the fingertip */}
+      <ellipse cx={168} cy={-112} rx={46} ry={34} fill="#e8b08a" transform="rotate(-30 168 -112)" />
+      {stroke(`M 168 -110 C 118 -64 70 -18 ${16 + r} ${4 - r * 0.3}`, 33, '#e8b08a')}
+      <ellipse cx={24 + r} cy={0} rx={11} ry={7} fill="#f6dcc8" opacity={0.85} transform={`rotate(-38 ${24 + r} 0)`} />
+    </g>
+  );
+};
+
 /** Straw / dry-leaf mulch along a SoilBed's top. density: pieces per 100 px. */
 export const StrawLayer: React.FC<{ x: number; y: number; w: number; thickness?: number; density?: number; seed?: number }> = ({ x, y, w, thickness = 26, density = 9, seed = 0 }) => {
   const n = Math.round((w / 100) * density);

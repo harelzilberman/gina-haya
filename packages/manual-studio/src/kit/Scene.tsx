@@ -3,9 +3,10 @@ import { AbsoluteFill } from 'remotion';
 import { C } from './palette';
 import { CLIP_SIZE, useLoop, wave } from './loop';
 
-export type Mood = 'morning' | 'afternoon' | 'dusk';
+export type Mood = 'dawn' | 'morning' | 'afternoon' | 'dusk';
 
 const SKIES: Record<Mood, [string, string, string]> = {
+  dawn:      ['#b9a6bd', '#f1c79c', '#f8e4c0'],
   morning:   ['#f2e2bd', '#f6ecd3', '#eef0d8'],
   afternoon: ['#f0c98c', '#f5ddb0', '#f3e8cc'],
   dusk:      ['#6f5d86', '#d98f62', '#f2c48a'],
@@ -17,6 +18,8 @@ interface SceneProps {
   light?: { x: number; y: number };
   /** Draw the rolling hills + ground band. */
   landscape?: boolean;
+  /** SVG content drawn in the sky, behind the hills (a rising sun or moon). */
+  sky?: React.ReactNode;
   /** SVG content (drawn in a 1080×1080 viewBox). */
   children?: React.ReactNode;
   /** HTML layers above the SVG (e.g. Chupchu). */
@@ -27,7 +30,7 @@ interface SceneProps {
  * Shared backdrop: sky gradient, soft light bloom, layered hills with gentle
  * parallax breathing, paper-grain texture and a warm vignette. No text.
  */
-export const Scene: React.FC<SceneProps> = ({ mood = 'afternoon', light = { x: 820, y: 230 }, landscape = true, children, overlay }) => {
+export const Scene: React.FC<SceneProps> = ({ mood = 'afternoon', light = { x: 820, y: 230 }, landscape = true, sky, children, overlay }) => {
   const { p } = useLoop();
   const [top, mid, low] = SKIES[mood];
   const drift = wave(p, 1) * 6;
@@ -82,6 +85,17 @@ export const Scene: React.FC<SceneProps> = ({ mood = 'afternoon', light = { x: 8
 
         <rect width={CLIP_SIZE} height={CLIP_SIZE} fill="url(#sky)" />
         <circle cx={light.x} cy={light.y} r={420} fill="url(#bloom)" />
+        {sky && (
+          <>
+            {/* the sky layer only shows above the far hill's (soft) ridge, so a sun or moon can rise from behind it */}
+            <clipPath id="sky-above-hills">
+              <path d={landscape
+                ? `M-40 ${650 + drift} C 180 ${570 + drift} 360 ${620 + drift} 560 ${590 + drift} S 920 ${550 + drift} 1120 ${610 + drift} L 1120 -40 L -40 -40 Z`
+                : `M -40 -40 H 1120 V 1120 H -40 Z`} />
+            </clipPath>
+            <g clipPath="url(#sky-above-hills)">{sky}</g>
+          </>
+        )}
 
         {landscape && (
           <g>

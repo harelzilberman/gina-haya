@@ -3,6 +3,7 @@ import { Bd500Gather, Bd500Water, Bd500Stir, Bd500Timing, Bd500Spray, Bd500Done 
 import {
   BedprepGather, BedprepTiming, BedprepSoiltest, BedprepWeeds, BedprepLoosen, BedprepCompost, BedprepMulch, BedprepDone,
 } from './bedprep';
+import { Bd501Gather, Bd501Timing, Bd501Dose, Bd501Mist, Bd501Done } from './bd501';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -24,4 +25,10 @@ export const CLIPS: Record<string, React.FC> = {
   'bedprep-compost':  BedprepCompost,
   'bedprep-mulch':    BedprepMulch,
   'bedprep-done':     BedprepDone,
+  // bd501 (horn silica; the stirring step reuses bd500-stir)
+  'bd501-gather': Bd501Gather,
+  'bd501-timing': Bd501Timing,
+  'bd501-dose':   Bd501Dose,
+  'bd501-mist':   Bd501Mist,
+  'bd501-done':   Bd501Done,
 };

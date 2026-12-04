@@ -44,6 +44,79 @@ export const SunPosition: React.FC<{ t: number; horizonY?: number; opacity?: num
 };
 
 /**
+ * A free-standing sun disc at (cx, cy) with halo and slow-turning soft rays —
+ * for sunrise / low morning light. warm: 0 golden midday … 1 orange near the horizon.
+ */
+export const Sun: React.FC<{ id: string; cx: number; cy: number; r?: number; opacity?: number; warm?: number }> = ({ id, cx, cy, r = 78, opacity = 1, warm = 0.5 }) => {
+  const { p } = useLoop();
+  const rays = 12;
+  return (
+    <g opacity={opacity}>
+      <defs>
+        <radialGradient id={`${id}-core`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#fffbe8" />
+          <stop offset="0.6" stopColor={warm > 0.5 ? '#ffc067' : C.sun} />
+          <stop offset="1" stopColor={warm > 0.5 ? '#f08a4b' : '#ffbf55'} />
+        </radialGradient>
+        <radialGradient id={`${id}-halo`} cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="#ffe2a0" stopOpacity="0.75" />
+          <stop offset="1" stopColor="#ffe2a0" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <circle cx={cx} cy={cy} r={r * 3.2} fill={`url(#${id}-halo)`} />
+      <g transform={`rotate(${(p * 360) / 6} ${cx} ${cy})`} opacity={0.35}>
+        {Array.from({ length: rays }, (_, i) => {
+          const a = (i / rays) * TAU;
+          return (
+            <path
+              key={i}
+              d={`M ${cx + Math.cos(a - 0.06) * r * 1.3} ${cy + Math.sin(a - 0.06) * r * 1.3} L ${cx + Math.cos(a) * r * 2.4} ${cy + Math.sin(a) * r * 2.4} L ${cx + Math.cos(a + 0.06) * r * 1.3} ${cy + Math.sin(a + 0.06) * r * 1.3} Z`}
+              fill="#fff0c4"
+            />
+          );
+        })}
+      </g>
+      <circle cx={cx} cy={cy} r={r} fill={`url(#${id}-core)`} />
+    </g>
+  );
+};
+
+/**
+ * Soft slanting light beams (god rays) fanning out from a low sun.
+ * angle: centre direction in degrees (0 = to the right, 90 = straight down).
+ * Each beam breathes gently (one cycle per loop).
+ */
+export const LightBeams: React.FC<{
+  id: string; from: { x: number; y: number }; angle: number; spread?: number; count?: number; length?: number; width?: number; opacity?: number;
+}> = ({ id, from, angle, spread = 30, count = 5, length = 1300, width = 90, opacity = 0.5 }) => {
+  const { p } = useLoop();
+  return (
+    <g style={{ mixBlendMode: 'screen' }}>
+      <defs>
+        <linearGradient id={`${id}-beam`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stopColor="#fff3cf" stopOpacity="0.9" />
+          <stop offset="0.5" stopColor="#ffe6a8" stopOpacity="0.4" />
+          <stop offset="1" stopColor="#ffe6a8" stopOpacity="0" />
+        </linearGradient>
+        <filter id={`${id}-blur`} x="-20%" y="-50%" width="140%" height="200%">
+          <feGaussianBlur stdDeviation="14" />
+        </filter>
+      </defs>
+      {Array.from({ length: count }, (_, i) => {
+        const a = angle + (count === 1 ? 0 : (i / (count - 1) - 0.5) * spread);
+        const w = width * (0.6 + rand(i + 1200) * 0.8);
+        const o = opacity * (0.55 + 0.45 * (0.5 + 0.5 * wave(p, 1, rand(i + 1210))));
+        return (
+          <g key={i} transform={`translate(${from.x} ${from.y}) rotate(${a})`} filter={`url(#${id}-blur)`} opacity={o}>
+            <path d={`M 0 -6 L ${length} ${-w} L ${length} ${w} L 0 6 Z`} fill={`url(#${id}-beam)`} />
+          </g>
+        );
+      })}
+    </g>
+  );
+};
+
+/**
  * Moon drawn by the app's rules: dark base circle, then the lit part as one
  * shape = a half-disc plus/minus the terminator half-ellipse; the shading
  * gradient and the maria are clipped to that lit shape only.
