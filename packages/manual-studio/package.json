@@ -12,6 +12,7 @@
     "voice:setup:tools": "powershell -NoProfile -ExecutionPolicy Bypass -File voice-local/setup.ps1 -Tools",
     "voice:gen": "node voice-local/run.mjs generate.py",
     "voice:review": "node voice-local/run.mjs review.py",
+    "voice:test": "node voice-local/run.mjs test_review.py",
     "voice:final": "node voice-local/run.mjs finalize.py",
     "voice:ref": "node voice-local/run.mjs extract_reference.py"
   },

@@ -2,7 +2,9 @@
 
   pnpm --filter @gina-haya/manual-studio voice:review [-- --port 8765]
 
-Python stdlib only (the venv is used so "regenerate" can run generate.py).
+Python stdlib only (the venv is used so "regenerate" can run generate.py). The page is
+review_static/ (index.html, review.js, review.css); data comes from the JSON endpoints.
+Self-check: voice:test (test_review.py, runs node --check on the served JS).
 Choices → out/voice-takes/choices.json; voiceText edits → the manual JSON.
 """
 from __future__ import annotations
@@ -21,6 +23,12 @@ from urllib.parse import unquote, urlparse
 import voicelib as vl
 
 GEN_LOCK = threading.Lock()  # one generation at a time (one GPU)
+STATIC_DIR = vl.HERE / "review_static"
+STATIC_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+}
 
 # ── Reference voice (candidates from extract_reference.py) ────────────────────
 CAND_DIR = vl.HERE / "voices" / "candidates"
@@ -203,8 +211,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlparse(self.path).path
-        if path == "/":
-            return self._send(200, PAGE.encode(), "text/html; charset=utf-8")
+        if path == "/" or path.startswith("/static/"):
+            # The page is plain files in review_static/ (never Python string literals, so
+            # Python escapes cannot break the JS); data comes only from the JSON endpoints.
+            name = "index.html" if path == "/" else unquote(path[len("/static/"):])
+            f = (STATIC_DIR / name).resolve()
+            ctype = STATIC_TYPES.get(f.suffix)
+            if f.parent != STATIC_DIR.resolve() or not ctype or not f.exists():
+                return self._send(404, b"not found", "text/plain")
+            return self._send(200, f.read_bytes(), ctype)
         if path == "/api/lines":
             return self._json(lines())
         if path.startswith("/audio/"):
@@ -267,174 +282,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": ok, "log": log}, 200 if ok else 500)
 
         self._json({"error": "not found"}, 404)
-
-
-PAGE = r"""<!doctype html>
-<html lang="he" dir="rtl">
-<head>
-<meta charset="utf-8">
-<title>Chupchu voice review</title>
-<style>
-  :root { color-scheme: dark; --bg:#14161a; --card:#1d2026; --line:#2c313a; --fg:#e7e9ee; --dim:#8b93a3; --acc:#7cc79a; --warn:#e5b45a; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 system-ui, "Segoe UI", Arial, sans-serif; }
-  header { position:sticky; top:0; z-index:2; background:var(--bg); border-bottom:1px solid var(--line); padding:12px 20px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
-  h1 { font-size:17px; margin:0; }
-  .stats { color:var(--dim); font-size:13px; }
-  select, button, textarea { font:inherit; color:var(--fg); background:#262a32; border:1px solid var(--line); border-radius:6px; }
-  button { padding:4px 10px; cursor:pointer; }
-  button:hover { border-color:var(--dim); }
-  button.on { background:var(--acc); color:#0d1a12; border-color:var(--acc); font-weight:600; }
-  main { padding:16px 20px; display:grid; gap:12px; max-width:1100px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
-  .card.done { border-inline-start:4px solid var(--acc); }
-  .head { display:flex; gap:10px; align-items:baseline; color:var(--dim); font-size:13px; }
-  .head b { color:var(--fg); font-size:15px; }
-  .tag { padding:0 6px; border-radius:4px; background:#2c313a; font-size:12px; }
-  .warn { color:var(--warn); }
-  .row { margin-top:8px; }
-  .lbl { color:var(--dim); font-size:12px; display:block; }
-  .spoken { color:#b9c8f0; }
-  .takes { display:flex; flex-wrap:wrap; gap:10px; margin-top:10px; }
-  .take { display:flex; align-items:center; gap:6px; background:#23272e; border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
-  .take.chosen { border-color:var(--acc); }
-  audio { height:32px; width:240px; }
-  textarea { width:100%; min-height:52px; padding:6px 8px; resize:vertical; }
-  .actions { display:flex; gap:8px; margin-top:6px; align-items:center; }
-  [dir=ltr] { text-align:left; }
-  .busy { opacity:.5; pointer-events:none; }
-  #ref { padding:16px 20px 0; max-width:1100px; }
-  #ref h2 { font-size:16px; margin:0 0 4px; }
-  #ref .card.current { border-inline-start:4px solid #8fb3ff; }
-  .sub { color:var(--dim); font-size:13px; margin-bottom:10px; }
-  .msg { font-size:12px; color:var(--dim); }
-</style>
-</head>
-<body>
-<header>
-  <h1>🎙️ Chupchu voice review</h1>
-  <label>שפה <select id="fl"><option value="">הכול</option><option>he</option><option>en</option></select></label>
-  <label>מדריך <select id="fm"><option value="">הכול</option></select></label>
-  <label><input type="checkbox" id="fu"> רק בלי בחירה</label>
-  <span class="stats" id="stats"></span>
-</header>
-<section id="ref"></section>
-<main id="list"></main>
-<script>
-let data = [];
-const $ = s => document.querySelector(s);
-const esc = s => (s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-async function api(path, body) {
-  const r = await fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)});
-  return r.json();
-}
-async function load() {
-  data = await (await fetch('/api/lines')).json();
-  const ms = [...new Set(data.map(l => l.manual))];
-  const fm = $('#fm'); const cur = fm.value;
-  fm.innerHTML = '<option value="">הכול</option>' + ms.map(m => `<option>${esc(m)}</option>`).join('');
-  fm.value = cur;
-  render();
-}
-function render() {
-  const fl = $('#fl').value, fm = $('#fm').value, fu = $('#fu').checked;
-  const shown = data.filter(l => (!fl || l.lang === fl) && (!fm || l.manual === fm) && (!fu || l.chosen == null));
-  const chosen = data.filter(l => l.chosen != null).length;
-  $('#stats').textContent = `${chosen}/${data.length} שורות נבחרו`;
-  $('#list').innerHTML = shown.map(card).join('');
-}
-function card(l) {
-  const dir = l.lang === 'he' ? 'rtl' : 'ltr';
-  const spoken = l.spokenGenerated ?? l.spokenPreview;
-  const changed = l.spokenGenerated && l.spokenGenerated.replace(/[֑-ׇ]/g,'') !== l.spokenPreview;
-  const takes = l.takes.length
-    ? l.takes.map(t => `<div class="take ${l.chosen === t.n ? 'chosen' : ''}">
-        <span>#${t.n}</span><audio controls preload="none" src="${t.url}"></audio>
-        <span class="msg">${t.seconds}s · seed ${t.seed}</span>
-        <button class="${l.chosen === t.n ? 'on' : ''}" onclick="choose('${l.key}', ${l.chosen === t.n ? 'null' : t.n})">${l.chosen === t.n ? '✓ נבחר' : 'בחירה'}</button>
-      </div>`).join('')
-    : '<span class="msg">אין טייקים עדיין — "יצירה מחדש" או voice:gen</span>';
-  return `<section class="card ${l.chosen != null ? 'done' : ''}" id="c-${esc(l.key)}">
-    <div class="head"><b>${esc(l.title)}</b><span class="tag">${l.manual} / ${l.step}</span><span class="tag">${l.lang}</span>
-      ${l.staleChoice ? '<span class="warn">הבחירה הקודמת כבר לא תקפה (הטקסט/ההגדרות השתנו)</span>' : ''}
-      ${l.published ? '<span class="tag">מפורסם</span>' : ''}</div>
-    <div class="row" dir="${dir}"><span class="lbl">מוצג</span>${esc(l.displayed)}</div>
-    <div class="row spoken" dir="${dir}"><span class="lbl">נאמר${changed ? ' <span class="warn">(הטקסט השתנה מאז היצירה)</span>' : ''}</span>${esc(spoken)}</div>
-    <div class="takes">${takes}</div>
-    <div class="row"><span class="lbl">voiceText (ריק = קוראים את השורה המוצגת)</span>
-      <textarea dir="${dir}" id="t-${esc(l.key)}">${esc(l.voiceText)}</textarea>
-      <div class="actions">
-        <button onclick="saveText('${l.key}')">שמירת voiceText</button>
-        <button onclick="regen('${l.key}')">↻ יצירה מחדש</button>
-        <span class="msg" id="m-${esc(l.key)}"></span>
-      </div></div>
-  </section>`;
-}
-const byKey = k => data.find(l => l.key === k);
-const msg = (k, s) => { const e = document.getElementById('m-' + k); if (e) e.textContent = s; };
-async function choose(k, n) {
-  const l = byKey(k); await api('/api/choose', {manual:l.manual, step:l.step, lang:l.lang, take:n}); await load();
-}
-async function saveText(k) {
-  const l = byKey(k); const text = document.getElementById('t-' + k).value;
-  await api('/api/voicetext', {manual:l.manual, step:l.step, lang:l.lang, text}); msg(k, 'נשמר ✓'); await load(); msg(k, 'נשמר ✓');
-}
-async function regen(k) {
-  const l = byKey(k); const c = document.getElementById('c-' + k);
-  const text = document.getElementById('t-' + k).value;
-  if (text !== (l.voiceText ?? '')) await api('/api/voicetext', {manual:l.manual, step:l.step, lang:l.lang, text});
-  c.classList.add('busy'); msg(k, 'מייצר… (טעינת המודל לוקחת זמן)');
-  const r = await api('/api/regenerate', {manual:l.manual, step:l.step, lang:l.lang});
-  await load();
-  msg(k, r.ok ? 'נוצר ✓' : 'שגיאה — ראו את הטרמינל');
-}
-['#fl', '#fm', '#fu'].forEach(s => $(s).addEventListener('change', render));
-// ── Reference voice ──
-async function loadRef() {
-  const r = await (await fetch('/api/ref')).json();
-  const cur = r.current;
-  const curHtml = cur.exists
-    ? `<div class="card current"><div class="head"><b>הקול הנוכחי</b><span class="tag" dir="ltr">${esc(cur.clip)}</span></div>
-        <div class="row"><audio controls preload="none" src="${cur.url}"></audio></div>
-        ${cur.source ? `<div class="row msg" dir="ltr">${esc(cur.source)}</div>` : ''}</div>`
-    : `<div class="card"><span class="warn">אין עדיין קול ייחוס (${esc(cur.clip)}) — בחרו מועמד למטה.</span></div>`;
-  const cands = r.candidates.length ? r.candidates.map(c => `
-    <div class="card ${c.isCurrent ? 'current' : ''}">
-      <div class="head"><b>${esc(c.file)}</b>
-        <span class="tag" dir="ltr">${c.start.toFixed(1)}–${c.end.toFixed(1)} s · ${c.duration.toFixed(1)} s</span>
-        <span class="tag">ציון ${c.score}</span><span class="tag" dir="ltr">sim ${c.similarityMin} · music ${c.musicBleedDb} dB</span>
-        ${c.overlapsOther ? '<span class="tag">חופף מועמד אחר</span>' : ''}${c.isCurrent ? '<span class="tag">✓ בשימוש</span>' : ''}</div>
-      <div class="row" dir="auto">${esc(c.text)}</div>
-      <div class="row msg" dir="ltr">${c.sourceKind === 'file' ? '📁' : '▶'} ${esc(c.sourceTitle || '')} · ${esc(c.language || '?')}</div>
-      <div class="takes"><div class="take"><span>מקור</span><audio controls preload="none" src="${c.url}"></audio></div>
-        ${c.test ? `<div class="take"><span>בדיקה (${r.testLine.manual}/${r.testLine.step}, ${r.testLine.lang})</span><audio controls preload="none" src="${c.test.url}"></audio><span class="msg">${c.test.seconds}s</span></div>` : ''}</div>
-      <div class="actions">
-        <button onclick="testRef('${esc(c.file)}', this)">▶ בדיקת הקול הזה</button>
-        <button onclick="useRef('${esc(c.file)}', this)" ${c.isCurrent ? 'disabled' : ''}>זה הקול של צ'ופצ'ו</button>
-        <span class="msg"></span></div>
-    </div>`).join('') : '<div class="card msg">אין מועמדים — הריצו voice:ref -- --url &lt;youtube&gt;</div>';
-  $('#ref').innerHTML = `<h2>🎤 קול הייחוס</h2><div class="sub">${r.candidates.length} מועמדים</div><div style="display:grid;gap:10px">${curHtml}${cands}</div>`;
-}
-async function testRef(file, btn) {
-  const card = btn.closest('.card'); const m = card.querySelector('.actions .msg');
-  card.classList.add('busy'); m.textContent = 'מייצר שלב 1 בעברית עם הקול הזה…';
-  const r = await (await fetch('/api/ref/test', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({file})})).json();
-  await loadRef();
-  if (!r.ok) alert('שגיאה:
-' + r.log.slice(-800));
-}
-async function useRef(file, btn) {
-  if (!confirm(`להשתמש ב-${file} כקול של צ'ופצ'ו? כל השורות ייוצרו מחדש ב-voice:gen הבא.`)) return;
-  const r = await (await fetch('/api/ref/use', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({file})})).json();
-  await loadRef(); await load();
-  if (!r.ok) alert('שגיאה: ' + r.log);
-}
-loadRef();
-load();
-</script>
-</body>
-</html>
-"""
 
 
 def main() -> int:

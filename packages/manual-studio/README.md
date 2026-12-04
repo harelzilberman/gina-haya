@@ -70,7 +70,8 @@ phonetic name). The API does not send `voiceText` to the app.
 3. **Generate**: `voice:gen` (optional `--manual bd500 --step gather --lang he --force --takes 1`)
    → `out/voice-takes/<manual>/<lang>/<step>/take-<n>.wav` (3 seeds per line by default).
    Unchanged lines (same spoken text, clip and settings) are skipped.
-4. **Review**: `voice:review` opens http://127.0.0.1:8765. Play the takes, **choose** one
+4. **Review**: `voice:review` opens http://127.0.0.1:8765 (page: `voice-local/review_static/`;
+   self-check: `voice:test`). Play the takes, **choose** one
    per line, edit `voiceText` (saved into the manual JSON) and **regenerate** a line.
    Choices → `out/voice-takes/choices.json`.
 5. **Finalize**: `voice:final` (`--dry-run` only encodes) runs the ffmpeg chain on each
