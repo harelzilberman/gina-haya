@@ -1,0 +1,65 @@
+import { type ContentTag } from '../constants/contentTags';
+import type { LocalizedText } from '../types/manual';
+/**
+ * Text → match tokens. Lowercases; strips niqqud / cantillation; drops
+ * geresh, gershayim and apostrophes inside words (צ'ופצ'ו → צופצו); turns other
+ * punctuation into spaces; maps final letters to their base form (ך→כ ם→מ ן→נ
+ * ף→פ ץ→צ); and drops ONE leading prefix letter (ו ה ב ל מ ש כ) from Hebrew
+ * words longer than 3 letters (הקומפוסט → קומפוסט, ולגזום → לגזומ).
+ */
+export declare function normalizeForMatch(text: string | null | undefined): string[];
+/** Tags whose keywords appear in the tokens. */
+export declare function tagsInText(tokens: string[]): ContentTag[];
+export type ContentItemType = 'manual' | 'article';
+export interface ContentItem {
+    type: ContentItemType;
+    slug: string;
+    title: LocalizedText;
+    summary: LocalizedText;
+    tags: ContentTag[];
+    /** App path: /manuals/<slug> or /articles/<slug>. */
+    url: string;
+    /** Manual poster / article hero image, or null. */
+    image: string | null;
+}
+export interface ScoredContentItem extends ContentItem {
+    score: number;
+}
+/** An entry of data/articles.json (the fields used here). */
+export interface ArticleSource {
+    id: string;
+    titleHe: string;
+    titleEn: string;
+    metaDescriptionHe?: string | null;
+    metaDescriptionEn?: string | null;
+    images?: {
+        hero?: string | null;
+    } | null;
+    tags?: string[];
+}
+export declare function articleToContentItem(a: ArticleSource): ContentItem;
+export declare function manualToContentItem(m: {
+    slug: string;
+    title: LocalizedText;
+    summary: LocalizedText;
+    tags?: string[];
+}, posterUrl: string | null): ContentItem;
+/** The task fields the matcher reads (a garden_tasks row fits). */
+export interface TaskForMatching {
+    title: string;
+    notes?: string | null;
+    category?: string | null;
+    type?: string | null;
+    source_action?: string | null;
+}
+/**
+ * Up to `max` manuals / articles for a calendar task, best first:
+ *   a) source_action "manual:<slug>" → that manual first;
+ *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
+ *      and its category, matched to tags;
+ *   c) keywords in title + notes vs. tag keywords, titles and summaries.
+ */
+export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
+/** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */
+export declare function searchContent(query: string, items: ContentItem[], max?: number): ScoredContentItem[];
+//# sourceMappingURL=contentMatch.d.ts.map

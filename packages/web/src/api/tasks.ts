@@ -10,6 +10,8 @@ export interface GardenTask {
   status: 'pending' | 'done' | 'skipped';
   notes: string | null;
   source_action: string | null;
+  /** e.g. 'bd_prep', 'watering', 'pest_control' (garden_tasks.category). */
+  category?: string | null;
   created_at: string;
   updated_at: string;
 }

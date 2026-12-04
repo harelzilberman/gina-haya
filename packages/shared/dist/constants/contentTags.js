@@ -1,0 +1,81 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.TASK_CATEGORY_TAG = exports.PREP_CONTENT_TAG = exports.CONTENT_TAG_SLUGS = exports.CONTENT_TAGS = void 0;
+exports.isContentTag = isContentTag;
+// ── Content tags ─────────────────────────────────────────────────────────────
+//
+// Stable English slugs on every manual (data/manuals/*.json + index.json) and
+// every article (data/articles.json). Used to find the guides that fit a task
+// (relatedContentForTask) and for content search. `keywords` are matched after
+// normalizeForMatch(), so write them naturally (niqqud, final letters and a
+// leading ו/ה/ב/ל/מ/ש/כ don't matter).
+exports.CONTENT_TAGS = {
+    bd500: {
+        he: 'פרפרט 500', en: 'BD 500',
+        keywords: ['500', 'פרפרט 500', 'זבל קרן', 'קרן זבל', 'bd500', 'bd 500', 'horn manure'],
+    },
+    bd501: {
+        he: 'פרפרט 501', en: 'BD 501',
+        keywords: ['501', 'פרפרט 501', 'צורן', 'סיליקה', 'קרן סיליקה', 'bd501', 'bd 501', 'horn silica'],
+    },
+    cpp: {
+        he: 'CPP', en: 'CPP',
+        keywords: ['cpp', 'פרפרט cpp', 'בור זבל', 'cow pat'],
+    },
+    compost: {
+        he: 'קומפוסט', en: 'Compost',
+        keywords: ['קומפוסט', 'ערימה', 'ערימת קומפוסט', 'רקבובית', 'ורמיקומפוסט', 'תולעים', 'קומפוסטר', 'compost', 'composting', 'vermicompost'],
+    },
+    pests: {
+        he: 'מזיקים', en: 'Pests',
+        keywords: ['מזיקים', 'מזיק', 'הדברה', 'כנימות', 'כנימה', 'חרקים', 'שבלולים', 'חילזונות', 'זבוב לבן', 'נים', 'pests', 'pest', 'aphids', 'pest control'],
+    },
+    fertilizer: {
+        he: 'דישון', en: 'Fertilizing',
+        keywords: ['דשן', 'דישון', 'לדשן', 'הזנה', 'תה קומפוסט', 'אצות', 'fertilizer', 'fertilizing', 'feed', 'feeding'],
+    },
+    'companion-planting': {
+        he: 'צמחים מלווים', en: 'Companion planting',
+        keywords: ['צמחים מלווים', 'צמחי מלווים', 'צמח מלווה', 'שילוב צמחים', 'שכנים טובים', 'companion', 'companion planting'],
+    },
+    sowing: {
+        he: 'זריעה ושתילה', en: 'Sowing & planting',
+        keywords: ['זריעה', 'לזרוע', 'זרעים', 'שתילה', 'לשתול', 'שתילים', 'sowing', 'sow', 'seeds', 'planting', 'transplant'],
+    },
+    pruning: {
+        he: 'גיזום', en: 'Pruning',
+        keywords: ['גיזום', 'לגזום', 'גזם', 'pruning', 'prune'],
+    },
+    soil: {
+        he: 'קרקע', en: 'Soil',
+        keywords: ['קרקע', 'אדמה', 'חיפוי', 'חיפוי קרקע', 'מבנה קרקע', 'soil', 'mulch', 'mulching'],
+    },
+    watering: {
+        he: 'השקיה', en: 'Watering',
+        keywords: ['השקיה', 'להשקות', 'השקאה', 'טפטוף', 'עציצים', 'watering', 'water', 'irrigation'],
+    },
+    calendar: {
+        he: 'הלוח הביודינמי', en: 'Biodynamic calendar',
+        keywords: ['לוח ביודינמי', 'הלוח הביודינמי', 'יום שורש', 'יום פרי', 'יום עלה', 'יום פרח', 'biodynamic calendar', 'root day', 'fruit day', 'leaf day', 'flower day'],
+    },
+};
+exports.CONTENT_TAG_SLUGS = Object.keys(exports.CONTENT_TAGS);
+function isContentTag(v) {
+    return typeof v === 'string' && Object.prototype.hasOwnProperty.call(exports.CONTENT_TAGS, v);
+}
+/** Prep code → its tag. */
+exports.PREP_CONTENT_TAG = {
+    BD500: 'bd500',
+    BD501: 'bd501',
+    CPP: 'cpp',
+};
+/** garden_tasks.category → tag (task categories from Chupchu's create_tasks and the manuals). */
+exports.TASK_CATEGORY_TAG = {
+    watering: 'watering',
+    fertilizing: 'fertilizer',
+    pruning: 'pruning',
+    planting: 'sowing',
+    pest_control: 'pests',
+    composting: 'compost',
+};
+//# sourceMappingURL=contentTags.js.map

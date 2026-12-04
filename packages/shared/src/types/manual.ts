@@ -7,6 +7,7 @@
 
 import type { PrepCode } from '../constants/bdPrepRules';
 import type { PrepDayHours } from '../utils/prepHours';
+import type { ContentTag } from '../constants/contentTags';
 
 export interface LocalizedText {
   he: string;
@@ -107,6 +108,8 @@ export interface Manual {
   /** Draft: visible only to ADMIN_EMAIL until quantities and practices are verified. */
   needsReview: boolean;
   category: string;
+  /** Content tags (constants/contentTags.ts), for related content and search. */
+  tags: ContentTag[];
   title: LocalizedText;
   summary: LocalizedText;
   estimatedMinutes: number;
@@ -120,6 +123,7 @@ export interface ManualIndexEntry {
   slug: string;
   title: LocalizedText;
   category: string;
+  tags: ContentTag[];
   stepCount: number;
   estimatedMinutes: number;
   order: number;

@@ -1,6 +1,7 @@
 [
   {
     "id": "compost-tea",
+    "tags": ["compost", "fertilizer", "soil"],
     "titleHe": "תה קומפוסט — המדריך המלא לקרקע חיה",
     "titleEn": "Compost Tea — The Complete Guide to Living Soil",
     "metaDescriptionHe": "כך תכינו תה קומפוסט נכון, תחזקו את החיים בקרקע ותעזרו לצמחים לצמוח בצורה מאוזנת וטבעית.",
@@ -19,6 +20,7 @@
   },
   {
     "id": "seaweed-spray",
+    "tags": ["fertilizer"],
     "titleHe": "ריסוס אצות ים",
     "titleEn": "Seaweed Spray — The Ocean's Gift",
     "metaDescriptionHe": "כך תשתמשו בריסוס אצות ים כדי לחזק צמחים, לשפר עמידות ולעודד צמיחה מאוזנת בגינה.",
@@ -37,6 +39,7 @@
   },
   {
     "id": "green-manure",
+    "tags": ["fertilizer", "soil", "sowing"],
     "titleHe": "דשן ירוק",
     "titleEn": "Green Manure — Grow to Give Back",
     "metaDescriptionHe": "כך משתמשים בדשן ירוק כדי לשפר פוריות, מבנה קרקע וחיוניות של הערוגה לאורך זמן.",
@@ -55,6 +58,7 @@
   },
   {
     "id": "diluted-urine",
+    "tags": ["fertilizer"],
     "titleHe": "שתן מדולל",
     "titleEn": "Diluted Urine — The Alchemist's Fertilizer",
     "metaDescriptionHe": "שתן אנושי מדולל הוא אחד מדשני החנקן הטהורים והמיידיים ביותר בטבע — פשוט, חינמי, ואפקטיבי.",
@@ -73,6 +77,7 @@
   },
   {
     "id": "neem-oil",
+    "tags": ["pests"],
     "titleHe": "שמן נים",
     "titleEn": "Neem Oil — Nature's Pesticide Laboratory",
     "metaDescriptionHe": "כך משתמשים בשמן נים בצורה נכונה כדי להפחית לחץ מזיקים בגינה בלי לפעול באגרסיביות מיותרת.",
@@ -91,6 +96,7 @@
   },
   {
     "id": "beneficial-beetles",
+    "tags": ["pests"],
     "titleHe": "חיפושיות טובות",
     "titleEn": "Beneficial Beetles — Your Garden's Tiny Army",
     "metaDescriptionHe": "חיפושיות טובות, זבובי רחף וצרעות טפיל — כך מזמינים אותם לגינה ומניחים להם לעשות את העבודה.",
@@ -109,6 +115,7 @@
   },
   {
     "id": "yellow-traps",
+    "tags": ["pests"],
     "titleHe": "מלכודות צהובות",
     "titleEn": "Yellow Sticky Traps — Simple. Brutal. Effective.",
     "metaDescriptionHe": "מלכודות צהובות דביקות — הכלי הפשוט ביותר לניטור והדברת מזיקים בגינה ללא כימיקלים.",
@@ -127,6 +134,7 @@
   },
   {
     "id": "companion-plants",
+    "tags": ["companion-planting", "pests"],
     "titleHe": "צמחי מלווים להדברה",
     "titleEn": "Companion Plants — The Art of Garden Friendships",
     "metaDescriptionHe": "צמחי מלווים דוחים מזיקים, מושכים חרקים מועילים ומגינים זה על זה — כך בוחרים ומשלבים אותם.",
@@ -145,6 +153,7 @@
   },
   {
     "id": "compost-pile",
+    "tags": ["compost", "soil"],
     "titleHe": "ערימת קומפוסט",
     "titleEn": "Compost Pile — The Complete Guide",
     "metaDescriptionHe": "ערימת קומפוסט היא לב הגינה הביודינמית — מפעל חיים שהופך שאריות מטבח וגן לאדמה פורייה, שחורה ועשירה.",
@@ -163,6 +172,7 @@
   },
   {
     "id": "vermicompost",
+    "tags": ["compost", "fertilizer"],
     "titleHe": "ורמיקומפוסט",
     "titleEn": "Vermicompost — The Worm Factory",
     "metaDescriptionHe": "תולעת אחת קטנה ואדומה אוכלת פסולת מטבח ומפרישה את הדשן העשיר ביותר שידע הגננות הביודינמית.",
@@ -181,6 +191,7 @@
   },
   {
     "id": "compost-dont",
+    "tags": ["compost"],
     "titleHe": "מה לא לשים בקומפוסט",
     "titleEn": "What Not to Compost — The No-List",
     "metaDescriptionHe": "חלק מהחומרים יהרסו את כל הערימה — ריח, מחלות, מזיקים. הנה הרשימה שצריך לדעת בעל פה.",
@@ -199,6 +210,7 @@
   },
   {
     "id": "bd500",
+    "tags": ["bd500", "soil"],
     "titleHe": "פרפרט 500",
     "titleEn": "Horn Manure — The Earth's Awakening",
     "metaDescriptionHe": "בסתיו, קרן פרה מלאה בזבל נקברת בעומק האדמה. באביב, כשחופרים, מה שיצא הוא לא זבל — זה משהו אחר לגמרי.",
@@ -217,6 +229,7 @@
   },
   {
     "id": "bd501",
+    "tags": ["bd501"],
     "titleHe": "פרפרט 501",
     "titleEn": "Horn Silica — The Light Preparation",
     "metaDescriptionHe": "אם פרפרט 500 הוא כוח האדמה — פרפרט 501 הוא כוח האור. אבקת קוורץ בקרן פרה, קבורה בקיץ, סופגת כוחות קוסמיים של אור.",
@@ -235,6 +248,7 @@
   },
   {
     "id": "cpp",
+    "tags": ["cpp", "compost"],
     "titleHe": "CPP",
     "titleEn": "Cow Pat Pit — Fermented Medicine for Soil",
     "metaDescriptionHe": "CPP הוא הפרפרט הנגיש ביותר — זבל פרה, עשבי מרפא ואגרוף של פרפרט 500 שמייצרים דשן מרוכז בפחות זמן.",
@@ -253,6 +267,7 @@
   },
   {
     "id": "biodynamic-calendar",
+    "tags": ["calendar", "sowing"],
     "titleHe": "הלוח הביודינמי",
     "titleEn": "The Biodynamic Calendar — Planting by the Stars",
     "metaDescriptionHe": "הלוח הביודינמי קובע שלא כל יום שווה לכל מטרה — ארבעה ימים, ארבעה כוחות, ומה לעשות בכל אחד מהם.",
@@ -271,6 +286,7 @@
   },
   {
     "id": "tomato-basil",
+    "tags": ["companion-planting", "pests", "sowing"],
     "titleHe": "עגבנייה + בזיליקום",
     "titleEn": "Tomato & Basil — The Mediterranean Romance",
     "metaDescriptionHe": "הזוג הכי מפורסם בגינה — עגבנייה ובזיליקום מגינים אחד על השני ושניהם יוצאים מרוויחים.",
@@ -289,6 +305,7 @@
   },
   {
     "id": "three-sisters",
+    "tags": ["companion-planting", "sowing"],
     "titleHe": "שלוש האחיות",
     "titleEn": "The Three Sisters — Ancient Native American Wisdom",
     "metaDescriptionHe": "תירס, שעועית ודלעת — שלושה צמחים שגדלים יחד בהרמוניה מושלמת. כל אחת נותנת לשתיים האחרות מה שהן צריכות.",
@@ -307,6 +324,7 @@
   },
   {
     "id": "flowers-vegetables",
+    "tags": ["companion-planting", "pests"],
     "titleHe": "פרחים בין ירקות",
     "titleEn": "Flowers Among Vegetables — Beauty That Works",
     "metaDescriptionHe": "פרחים בגינת ירקות הם לא סתם יפים — כל פרח הוא כלי עבודה שמרחיק מזיקים, מושך מאביקים ומסייע לשכניו.",
@@ -325,6 +343,7 @@
   },
   {
     "id": "watering-pots",
+    "tags": ["watering"],
     "titleHe": "השקיית עציצים — המדריך המקצועי",
     "titleEn": "Watering Potted Plants — The Professional Guide",
     "metaDescriptionHe": "למדו את הדרך המקצועית להשקות עציצים — עמוק, לעיתים רחוקות, ובמועד הנכון.",
@@ -343,6 +362,7 @@
   },
   {
     "id": "ground-mulching",
+    "tags": ["soil", "watering"],
     "titleHe": "חיפוי קרקע לחיסכון במים ולהפחתת עשבייה",
     "titleEn": "Ground Mulching for Water Saving and Weed Reduction",
     "metaDescriptionHe": "חיפוי קרקע הוא דרך טבעית ויעילה לחסוך במים, להפחית עשבייה, לשמור על לחות הקרקע ולשפר את פוריות האדמה. מדריך מקצועי בגישה ביודינמית.",
@@ -359,6 +379,7 @@
   },
   {
     "id": "plant-stress-signs",
+    "tags": ["watering", "soil"],
     "titleHe": "סימני סטרס בצמחים — מה הגינה מנסה להגיד לך",
     "titleEn": "Plant Stress Signs — What Your Garden Is Trying to Tell You",
     "metaDescriptionHe": "למדו לזהות סימני סטרס בצמחים — צהבה, כמישה, כתמים ועוד — ומה הם אומרים על מצב הגינה שלכם בגישה ביודינמית.",

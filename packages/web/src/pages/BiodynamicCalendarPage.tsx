@@ -20,6 +20,8 @@ import { calendarApi } from '../api/calendar';
 import { useCalendarZone } from '../hooks/useCalendarZone';
 import { EN_HEADING } from '../styles/fonts';
 import { DayPanel, DayPanelSheet } from '../components/calendar/DayPanel';
+import { TaskDialog, TaskEditForm, TaskDetails, type TaskFormValues } from '../components/calendar/TaskDetails';
+import { useGardenLocation } from '../hooks/useGardenLocation';
 import {
   EARTH, GOLD, PARCH, FRANK, TYPE_CONFIG, DAY_TYPE_STYLES, DAY_TYPE_DESCS_HE, SOURCE_STYLES,
   getTaskSource, priorityColorOf, moonEmoji, formatLocalDate,
@@ -199,12 +201,12 @@ function weekRange(anchor: string, weekStart: number): { from: string; to: strin
 
 // ── Draggable task card (inside day cells) ───────────────────────────────────
 function DraggableTaskCard({
-  task, onEdit, onStatusToggle, onDelete, isDragging = false,
+  task, onOpen, onStatusToggle, isDragging = false,
 }: {
   task: GardenTask;
-  onEdit: (t: GardenTask) => void;
+  /** Opens the task card (view mode). Delete lives there, not on the chip. */
+  onOpen: (t: GardenTask) => void;
   onStatusToggle: (t: GardenTask) => void;
-  onDelete: (id: string) => void;
   isDragging?: boolean;
 }) {
   const { t, i18n } = useTranslation('tasks');
@@ -270,7 +272,7 @@ function DraggableTaskCard({
 
         <span
           onPointerDown={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); onEdit(task); }}
+          onClick={e => { e.stopPropagation(); onOpen(task); }}
           style={{
             fontFamily: EN_HEADING, fontSize: '12px', color: isDone ? `${PARCH}60` : PARCH,
             flex: 1, textDecoration: isDone ? 'line-through' : 'none',
@@ -286,29 +288,6 @@ function DraggableTaskCard({
           <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: priorityColor, flexShrink: 0 }} />
         )}
 
-        <button
-          tabIndex={-1}
-          onPointerDown={e => e.stopPropagation()}
-          onClick={e => { e.stopPropagation(); onDelete(task.id); }}
-          title={t('modal.delete')}
-          aria-label={t('modal.delete')}
-          style={{
-            flexShrink: 0, width: '28px', height: '28px', borderRadius: '6px',
-            background: 'transparent', border: 'none', cursor: 'pointer',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            color: 'rgba(255,255,255,0.3)', fontSize: '14px', transition: 'all 0.15s',
-          }}
-          onMouseEnter={e => {
-            e.currentTarget.style.background = 'rgba(200,60,60,0.15)';
-            e.currentTarget.style.color = '#e05555';
-          }}
-          onMouseLeave={e => {
-            e.currentTarget.style.background = 'transparent';
-            e.currentTarget.style.color = 'rgba(255,255,255,0.3)';
-          }}
-        >
-          🗑
-        </button>
       </div>
     </div>
   );
@@ -347,9 +326,8 @@ interface DayCellProps {
   compact: boolean;
   isMobileView?: boolean;
   onAdd: (date: string) => void;
-  onEdit: (t: GardenTask) => void;
+  onOpen: (t: GardenTask) => void;
   onStatusToggle: (t: GardenTask) => void;
-  onDelete: (id: string) => void;
   onSelect: (date: string) => void;
   onArrow: (date: string, key: string) => void;
   draggingId: string | null;
@@ -357,7 +335,7 @@ interface DayCellProps {
 
 function DroppableDayCell({
   date, bd, tasks, isCurrentMonth, isToday, isSelected, tabbable, compact, isMobileView = false,
-  onAdd, onEdit, onStatusToggle, onDelete, onSelect, onArrow, draggingId,
+  onAdd, onOpen, onStatusToggle, onSelect, onArrow, draggingId,
 }: DayCellProps) {
   const { t, i18n } = useTranslation('tasks');
   const { t: tc } = useTranslation('calendar');
@@ -532,9 +510,8 @@ function DroppableDayCell({
           <DraggableTaskCard
             key={task.id}
             task={task}
-            onEdit={onEdit}
+            onOpen={onOpen}
             onStatusToggle={onStatusToggle}
-            onDelete={onDelete}
             isDragging={draggingId === task.id}
           />
         ))}
@@ -565,147 +542,6 @@ function DroppableDayCell({
             {done}/{tasks.length}
           </span>
         )}
-      </div>
-    </div>
-  );
-}
-
-// ── Add / edit task modal ────────────────────────────────────────────────────
-function TaskModal({
-  initialDate, task, onSave, onClose, onDelete,
-}: {
-  initialDate: string;
-  task: GardenTask | null;
-  onSave: (values: { date: string; title: string; notes?: string; status?: GardenTask['status'] }) => void;
-  onClose: () => void;
-  onDelete?: () => void;
-}) {
-  const { t, i18n } = useTranslation('tasks');
-  const isHe = i18n.language === 'he';
-
-  const [title, setTitle]   = useState(task?.title ?? '');
-  const [date,  setDate]    = useState(task?.date ?? initialDate);
-  const [notes, setNotes]   = useState(task?.notes ?? '');
-  const [status, setStatus] = useState<GardenTask['status']>(task?.status ?? 'pending');
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const inputStyle: React.CSSProperties = {
-    width: '100%', boxSizing: 'border-box',
-    background: 'rgba(255,255,255,0.05)', border: '1px solid rgba(0,229,195,0.2)',
-    borderRadius: '6px', padding: '8px 10px',
-    fontFamily: EN_HEADING, fontSize: '14px', color: PARCH,
-    outline: 'none', direction: isHe ? 'rtl' : 'ltr',
-  };
-
-  return (
-    <div
-      style={{
-        position: 'fixed', inset: 0, zIndex: 300,
-        display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)',
-      }}
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}
-    >
-      <div role="dialog" aria-modal="true" aria-labelledby="task-modal-title" style={{
-        background: '#111f18', border: '1px solid rgba(0,229,195,0.2)',
-        borderRadius: '12px', padding: '24px', width: '100%', maxWidth: '400px',
-        direction: isHe ? 'rtl' : 'ltr', margin: '0 16px',
-      }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h3 id="task-modal-title" style={{ fontFamily: FRANK, fontSize: '18px', color: GOLD, margin: 0 }}>
-            {task ? t('modal.editTask') : t('modal.newTask')}
-          </h3>
-          <button onClick={onClose} aria-label={t('modal.cancel')} style={{ background: 'none', border: 'none', color: `${PARCH}60`, cursor: 'pointer', fontSize: '18px' }}>✕</button>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <input
-            type="text"
-            value={title}
-            onChange={e => setTitle(e.target.value)}
-            placeholder={t('modal.titlePlaceholder')}
-            aria-label={t('modal.titlePlaceholder')}
-            style={inputStyle}
-            autoFocus
-            onKeyDown={e => { if (e.key === 'Enter' && title.trim()) onSave({ date, title: title.trim(), notes: notes || undefined, status }); }}
-          />
-          <input
-            type="date"
-            value={date}
-            onChange={e => setDate(e.target.value)}
-            style={{ ...inputStyle, direction: 'ltr', textAlign: 'left' }}
-          />
-          <textarea
-            value={notes}
-            onChange={e => setNotes(e.target.value)}
-            placeholder={t('modal.notesPlaceholder')}
-            aria-label={t('modal.notesPlaceholder')}
-            rows={2}
-            style={{ ...inputStyle, resize: 'vertical', minHeight: '60px' }}
-          />
-          {task && (
-            <div style={{ display: 'flex', gap: '6px' }}>
-              {(['pending', 'done', 'skipped'] as const).map(s => (
-                <button
-                  key={s}
-                  onClick={() => setStatus(s)}
-                  aria-pressed={status === s}
-                  style={{
-                    flex: 1, padding: '6px', borderRadius: '6px', cursor: 'pointer',
-                    border: `1px solid ${status === s ? GOLD : 'rgba(255,255,255,0.1)'}`,
-                    background: status === s ? 'rgba(0,229,195,0.12)' : 'transparent',
-                    color: status === s ? GOLD : `${PARCH}60`,
-                    fontFamily: EN_HEADING, fontSize: '11px',
-                  }}
-                >
-                  {t(`modal.statuses.${s}`)}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', gap: '8px', marginTop: '20px', justifyContent: 'space-between' }}>
-          {task && onDelete && (
-            <button
-              onClick={onDelete}
-              style={{
-                padding: '8px 14px', borderRadius: '6px', border: '1px solid rgba(220,80,80,0.3)',
-                color: 'rgba(220,80,80,0.8)', background: 'transparent', cursor: 'pointer', fontFamily: EN_HEADING, fontSize: '13px',
-              }}
-            >
-              {t('modal.delete')}
-            </button>
-          )}
-          <div style={{ display: 'flex', gap: '8px', marginInlineStart: 'auto' }}>
-            <button
-              onClick={onClose}
-              style={{
-                padding: '8px 14px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.1)',
-                color: `${PARCH}60`, background: 'transparent', cursor: 'pointer', fontFamily: EN_HEADING, fontSize: '13px',
-              }}
-            >
-              {t('modal.cancel')}
-            </button>
-            <button
-              onClick={() => { if (title.trim()) onSave({ date, title: title.trim(), notes: notes || undefined, status }); }}
-              disabled={!title.trim()}
-              style={{
-                padding: '8px 18px', borderRadius: '6px', border: 'none',
-                background: title.trim() ? GOLD : 'rgba(0,229,195,0.3)',
-                color: EARTH, cursor: title.trim() ? 'pointer' : 'not-allowed',
-                fontFamily: FRANK, fontSize: '14px', fontWeight: 700,
-              }}
-            >
-              {t('modal.save')}
-            </button>
-          </div>
-        </div>
       </div>
     </div>
   );
@@ -876,7 +712,8 @@ export function BiodynamicCalendarPage() {
 
   // ── UI state ──
   const [addDate,       setAddDate]       = useState<string | null>(null);
-  const [editTask,      setEditTask]      = useState<GardenTask | null>(null);
+  /** The task open in the card (view / edit), by id so it reflects live updates. */
+  const [openTaskId,    setOpenTaskId]    = useState<string | null>(null);
   const [draggingId,    setDraggingId]    = useState<string | null>(null);
   const [filter,        setFilter]        = useState<'all' | 'pending' | 'done'>('all');
   const [showDayLegend, setShowDayLegend] = useState(false);
@@ -979,27 +816,30 @@ export function BiodynamicCalendarPage() {
     setAddDate(null);
   };
 
-  const handleEditTask = async (values: { date: string; title: string; notes?: string; status?: GardenTask['status'] }) => {
-    if (!editTask) return;
-    const updated = { ...editTask, ...values };
-    setTasks(prev => prev.map(x => x.id === editTask.id ? updated : x));
+  /** Save from the card's edit mode; the card goes back to view mode with the new data. */
+  const handleEditTask = async (task: GardenTask, values: TaskFormValues) => {
+    const updated: GardenTask = { ...task, ...values, notes: values.notes ?? null };
+    setTasks(prev => prev.map(x => x.id === task.id ? updated : x));
     try {
-      await tasksApi.update(editTask.id, { date: values.date, title: values.title, notes: values.notes ?? null, status: values.status }, token);
+      await tasksApi.update(task.id, { date: values.date, title: values.title, notes: values.notes ?? null, status: values.status }, token);
     } catch {
-      setTasks(prev => prev.map(x => x.id === editTask.id ? editTask : x));
+      setTasks(prev => prev.map(x => x.id === task.id ? task : x));
     }
-    setEditTask(null);
   };
 
   const handleDeleteTask = async (id: string) => {
+    setOpenTaskId(null);
     setTasks(prev => prev.filter(x => x.id !== id));
     try {
       await tasksApi.delete(id, token);
     } catch {
       await loadTasks(from, to);
     }
-    setEditTask(null);
   };
+
+  const openTask = useCallback((task: GardenTask) => setOpenTaskId(task.id), []);
+  const openedTask = openTaskId ? tasks.find(x => x.id === openTaskId) ?? null : null;
+  const { coords } = useGardenLocation();
 
   const handleAddFromPanel = async (date: string, title: string) => {
     try {
@@ -1034,7 +874,7 @@ export function BiodynamicCalendarPage() {
     tasks: tasks.filter(x => x.date === selectedDate),
     onBackToToday: goToday,
     onStatusToggle: handleStatusToggle,
-    onEdit: setEditTask,
+    onEdit: openTask,
     onAddTask: handleAddFromPanel,
   };
 
@@ -1051,9 +891,8 @@ export function BiodynamicCalendarPage() {
       compact={compact}
       isMobileView={isMobile}
       onAdd={setAddDate}
-      onEdit={setEditTask}
+      onOpen={openTask}
       onStatusToggle={handleStatusToggle}
-      onDelete={id => handleDeleteTask(id)}
       onSelect={handleSelect}
       onArrow={handleArrow}
       draggingId={draggingId}
@@ -1294,16 +1133,30 @@ export function BiodynamicCalendarPage() {
       )}
 
       {addDate && (
-        <TaskModal initialDate={addDate} task={null} onSave={handleAddTask} onClose={() => setAddDate(null)} />
+        <TaskDialog labelledBy="task-new-heading" sheet={isMobile} onClose={() => setAddDate(null)}>
+          <TaskEditForm
+            headingId="task-new-heading"
+            initialDate={addDate}
+            task={null}
+            onSave={handleAddTask}
+            onCancel={() => setAddDate(null)}
+          />
+        </TaskDialog>
       )}
-      {editTask && (
-        <TaskModal
-          initialDate={editTask.date}
-          task={editTask}
-          onSave={handleEditTask}
-          onClose={() => setEditTask(null)}
-          onDelete={editTask.type === 'custom' ? () => handleDeleteTask(editTask.id) : undefined}
-        />
+      {openedTask && (
+        <TaskDialog labelledBy={`task-details-${openedTask.id}`} sheet={isMobile} onClose={() => setOpenTaskId(null)}>
+          <TaskDetails
+            task={openedTask}
+            bd={bdFor(openedTask.date)}
+            timezone={zone.timezone}
+            coords={coords}
+            token={token}
+            onToggleStatus={handleStatusToggle}
+            onSave={handleEditTask}
+            onDelete={t => handleDeleteTask(t.id)}
+            onClose={() => setOpenTaskId(null)}
+          />
+        </TaskDialog>
       )}
     </div>
   );

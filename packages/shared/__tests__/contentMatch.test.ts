@@ -1,0 +1,117 @@
+/**
+ * Hebrew normalization and related-content ranking, on the real articles.json
+ * and manuals data.
+ * Run with: npx tsx packages/shared/__tests__/contentMatch.test.ts
+ */
+import assert from 'assert';
+import articlesData from '../data/articles.json';
+import manualsIndex from '../data/manuals/index.json';
+import bd500 from '../data/manuals/bd500.json';
+import {
+  normalizeForMatch,
+  tagsInText,
+  articleToContentItem,
+  manualToContentItem,
+  relatedContentForTask,
+  searchContent,
+  type ArticleSource,
+} from '../src/utils/contentMatch';
+import { CONTENT_TAG_SLUGS, isContentTag } from '../src/constants/contentTags';
+
+// ── normalizeForMatch ───────────────────────────────────────────────────────
+assert.deepEqual(normalizeForMatch('זְרִיעָה'), ['זריעה'], 'niqqud stripped');
+assert.deepEqual(normalizeForMatch('גָּדוֹלִים'), ['גדולימ'], 'niqqud stripped, final mem');
+assert.deepEqual(normalizeForMatch('שלום'), ['לומ'], 'the rule is mechanical: a leading ש on a 4+ letter word goes');
+assert.deepEqual(normalizeForMatch('אךםןףץ'), ['אכמנפצ'], 'all five final letters');
+assert.deepEqual(normalizeForMatch('הקומפוסט'), ['קומפוסט'], 'leading ה dropped');
+assert.deepEqual(normalizeForMatch('ולגזום'), ['לגזומ'], 'only ONE prefix letter');
+assert.deepEqual(normalizeForMatch('בית'), ['בית'], '3 letters: no prefix strip');
+assert.deepEqual(normalizeForMatch('שמש'), ['שמש'], '3 letters: no prefix strip');
+assert.deepEqual(normalizeForMatch("צ'ופצ'ו"), ['צופצו'], 'geresh dropped inside a word');
+assert.deepEqual(normalizeForMatch('פרפרט 500, היום!'), ['פרפרט', '500', 'יומ'], 'punctuation → spaces');
+assert.deepEqual(normalizeForMatch('Horn MANURE'), ['horn', 'manure'], 'English lowercased');
+assert.deepEqual(normalizeForMatch('Make'), ['make'], 'English words keep their first letter');
+assert.deepEqual(normalizeForMatch('/manuals/bd500'), ['manuals', 'bd500']);
+assert.deepEqual(normalizeForMatch(''), []);
+assert.deepEqual(normalizeForMatch(null), []);
+assert.deepEqual(tagsInText(normalizeForMatch('להפוך את ערימת הקומפוסט')), ['compost']);
+assert.deepEqual(tagsInText(normalizeForMatch('יישום פרפרט 500')), ['bd500']);
+
+// ── Data: every article and manual is tagged with known tags ────────────────
+const rawArticles = articlesData as Array<ArticleSource & { comingSoon?: boolean }>;
+for (const a of rawArticles) {
+  assert.ok(Array.isArray(a.tags) && a.tags.length > 0, `article ${a.id} has tags`);
+  for (const t of a.tags!) assert.ok(isContentTag(t), `article ${a.id}: unknown tag ${t}`);
+}
+for (const m of manualsIndex) {
+  assert.ok(m.tags.length > 0 && m.tags.every(isContentTag), `manual ${m.slug} tags`);
+}
+assert.deepEqual(bd500.tags, manualsIndex.find(m => m.slug === 'bd500')!.tags, 'bd500.json and index.json agree');
+assert.ok(CONTENT_TAG_SLUGS.length >= 11);
+
+const articles = rawArticles.filter(a => !a.comingSoon).map(articleToContentItem);
+const manuals = [manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://example/poster.jpg')];
+
+// ── relatedContentForTask ───────────────────────────────────────────────────
+
+// A BD 500 task created from the manual → the bd500 manual first
+{
+  const r = relatedContentForTask({
+    title: 'יישום פרפרט 500',
+    notes: 'מומלץ אחר הצהריים 14:10–16:40\n/manuals/bd500',
+    category: 'bd_prep',
+    type: 'biodynamic',
+    source_action: 'manual:bd500',
+  }, articles, manuals);
+  assert.equal(r[0].type, 'manual');
+  assert.equal(r[0].slug, 'bd500');
+  assert.ok(r.some(x => x.type === 'article' && x.slug === 'bd500'), 'the BD 500 article follows');
+  assert.ok(r.length <= 3);
+}
+
+// A calendar prep task (no manual source) → still BD 500 content first
+{
+  const r = relatedContentForTask({ title: 'פרפרט 500', category: 'bd_prep', type: 'biodynamic', source_action: 'prep500' }, articles, manuals);
+  assert.equal(r[0].slug, 'bd500');
+}
+
+// A 501 task → the 501 article, not the 500 manual
+{
+  const r = relatedContentForTask({ title: 'ריסוס 501 בבוקר', type: 'biodynamic', source_action: 'prep501' }, articles, manuals);
+  assert.equal(r[0].slug, 'bd501');
+  assert.ok(!r.some(x => x.type === 'manual'), 'no BD 500 manual for a 501 task');
+}
+
+// A compost task → a compost article
+{
+  const r = relatedContentForTask({ title: 'להפוך את ערימת הקומפוסט', type: 'custom', category: 'general' }, articles, manuals);
+  assert.ok(r.length > 0);
+  assert.equal(r[0].type, 'article');
+  assert.ok(r[0].tags.includes('compost'), `compost first, got ${r[0].slug}`);
+  assert.equal(r[0].slug, 'compost-pile', 'the title match wins');
+}
+
+// Category alone (Chupchu's create_tasks) → a tagged article
+{
+  const r = relatedContentForTask({ title: 'לטפל בעגבניות', category: 'pest_control' }, articles, manuals);
+  assert.ok(r.length > 0 && r[0].tags.includes('pests'));
+}
+
+// Nothing in common → nothing
+{
+  const r = relatedContentForTask({ title: 'לקנות כפפות חדשות', type: 'custom' }, articles, manuals);
+  assert.deepEqual(r, []);
+}
+
+// ── searchContent ───────────────────────────────────────────────────────────
+{
+  const r = searchContent('קומפוסט', [...manuals, ...articles]);
+  assert.ok(r.length >= 3 && r.every(x => x.tags.includes('compost') || x.title.he.includes('קומפוסט')));
+  const half = searchContent('ורמי', [...manuals, ...articles]);
+  assert.equal(half[0]?.slug, 'vermicompost', 'a half-typed word matches a title prefix');
+  const manual = searchContent('איך מיישמים 500', [...manuals, ...articles]);
+  assert.equal(manual[0].type, 'manual', 'the guided manual first on a tie');
+  assert.deepEqual(searchContent('   ', articles), []);
+}
+
+console.log('contentMatch: all assertions passed');

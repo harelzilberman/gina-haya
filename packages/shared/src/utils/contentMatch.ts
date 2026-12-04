@@ -1,0 +1,265 @@
+import {
+  CONTENT_TAGS,
+  CONTENT_TAG_SLUGS,
+  PREP_CONTENT_TAG,
+  TASK_CATEGORY_TAG,
+  isContentTag,
+  type ContentTag,
+} from '../constants/contentTags';
+import { normalizePrepCode } from '../constants/bdPrepRules';
+import type { LocalizedText } from '../types/manual';
+
+// ── Matching tasks and search queries to manuals and articles ────────────────
+//
+// One scorer for both GET /api/content/related (a calendar task) and
+// GET /api/content/search (free text), so the web and the mobile app get the
+// same ranking. Visibility (manual drafts → admin only, articles marked
+// comingSoon) is the caller's job: pass only what the viewer may see.
+
+// ── Hebrew-aware normalization ───────────────────────────────────────────────
+
+const FINAL_LETTERS: Record<string, string> = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const PREFIX_LETTERS = new Set(['ו', 'ה', 'ב', 'ל', 'מ', 'ש', 'כ']);
+const HEBREW_LETTER = /[א-ת]/;
+
+/**
+ * Text → match tokens. Lowercases; strips niqqud / cantillation; drops
+ * geresh, gershayim and apostrophes inside words (צ'ופצ'ו → צופצו); turns other
+ * punctuation into spaces; maps final letters to their base form (ך→כ ם→מ ן→נ
+ * ף→פ ץ→צ); and drops ONE leading prefix letter (ו ה ב ל מ ש כ) from Hebrew
+ * words longer than 3 letters (הקומפוסט → קומפוסט, ולגזום → לגזומ).
+ */
+export function normalizeForMatch(text: string | null | undefined): string[] {
+  if (!text) return [];
+  const cleaned = text
+    .toLowerCase()
+    .replace(/[֑-ׇ]/g, '')            // niqqud + cantillation
+    .replace(/[׳״'"`’‘”“]/g, '')     // geresh, gershayim, quotes
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/[ךםןףץ]/g, ch => FINAL_LETTERS[ch]);
+  const out: string[] = [];
+  for (const word of cleaned.split(' ')) {
+    if (!word) continue;
+    const chars = [...word];
+    if (chars.length > 3 && HEBREW_LETTER.test(chars[0]) && PREFIX_LETTERS.has(chars[0])) {
+      out.push(chars.slice(1).join(''));
+    } else {
+      out.push(word);
+    }
+  }
+  return out;
+}
+
+const STOPWORDS = new Set(
+  ['את', 'של', 'על', 'עם', 'או', 'גם', 'כל', 'לא', 'זה', 'זו', 'הוא', 'היא', 'מה', 'איך', 'אם', 'כי', 'יש', 'אין', 'אל', 'עד',
+    'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'for', 'with', 'on', 'how', 'your', 'my', 'is', 'it', 'at', 'by']
+    .flatMap(w => normalizeForMatch(w)),
+);
+
+/** Tokens worth scoring on (no stopwords, no single characters). */
+function contentTokens(text: string | null | undefined): string[] {
+  return normalizeForMatch(text).filter(t => t.length > 1 && !STOPWORDS.has(t));
+}
+
+/** Does `phrase` (already tokenized) appear as consecutive tokens in `tokens`? */
+function hasPhrase(tokens: string[], phrase: string[]): boolean {
+  if (phrase.length === 0 || phrase.length > tokens.length) return false;
+  outer: for (let i = 0; i + phrase.length <= tokens.length; i++) {
+    for (let j = 0; j < phrase.length; j++) {
+      if (tokens[i + j] !== phrase[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
+}
+
+const TAG_KEYWORD_TOKENS: Record<ContentTag, string[][]> = Object.fromEntries(
+  CONTENT_TAG_SLUGS.map(tag => [
+    tag,
+    [...CONTENT_TAGS[tag].keywords, CONTENT_TAGS[tag].he, CONTENT_TAGS[tag].en]
+      .map(k => normalizeForMatch(k))
+      .filter(k => k.length > 0),
+  ]),
+) as Record<ContentTag, string[][]>;
+
+/** Tags whose keywords appear in the tokens. */
+export function tagsInText(tokens: string[]): ContentTag[] {
+  return CONTENT_TAG_SLUGS.filter(tag => TAG_KEYWORD_TOKENS[tag].some(k => hasPhrase(tokens, k)));
+}
+
+// ── Content items ────────────────────────────────────────────────────────────
+
+export type ContentItemType = 'manual' | 'article';
+
+export interface ContentItem {
+  type: ContentItemType;
+  slug: string;
+  title: LocalizedText;
+  summary: LocalizedText;
+  tags: ContentTag[];
+  /** App path: /manuals/<slug> or /articles/<slug>. */
+  url: string;
+  /** Manual poster / article hero image, or null. */
+  image: string | null;
+}
+
+export interface ScoredContentItem extends ContentItem {
+  score: number;
+}
+
+/** An entry of data/articles.json (the fields used here). */
+export interface ArticleSource {
+  id: string;
+  titleHe: string;
+  titleEn: string;
+  metaDescriptionHe?: string | null;
+  metaDescriptionEn?: string | null;
+  images?: { hero?: string | null } | null;
+  tags?: string[];
+}
+
+export function articleToContentItem(a: ArticleSource): ContentItem {
+  return {
+    type: 'article',
+    slug: a.id,
+    title: { he: a.titleHe, en: a.titleEn },
+    summary: { he: a.metaDescriptionHe ?? '', en: a.metaDescriptionEn ?? '' },
+    tags: (a.tags ?? []).filter(isContentTag),
+    url: `/articles/${a.id}`,
+    image: a.images?.hero ?? null,
+  };
+}
+
+export function manualToContentItem(
+  m: { slug: string; title: LocalizedText; summary: LocalizedText; tags?: string[] },
+  posterUrl: string | null,
+): ContentItem {
+  return {
+    type: 'manual',
+    slug: m.slug,
+    title: m.title,
+    summary: m.summary,
+    tags: (m.tags ?? []).filter(isContentTag),
+    url: `/manuals/${m.slug}`,
+    image: posterUrl,
+  };
+}
+
+// ── Scoring ──────────────────────────────────────────────────────────────────
+
+const SCORE = {
+  /** The manual the task was created from (source_action "manual:<slug>"). */
+  sourceManual: 1000,
+  /** The task's prep (bd_prep / biodynamic task naming 500 / 501 / CPP). */
+  prepTag: 100,
+  /** garden_tasks.category mapped to a tag. */
+  categoryTag: 40,
+  /** A tag whose keywords appear in the text. */
+  keywordTag: 12,
+  titleToken: 3,
+  summaryToken: 1,
+  /** Prefix match while typing (search only). */
+  titlePrefix: 2,
+  /** Tie-break: a guided manual before an article. */
+  manualBonus: 0.5,
+} as const;
+
+/** Below this a task match is noise (e.g. one shared summary word). */
+const MIN_RELATED_SCORE = 4;
+/** Search is explicit, so one title word (or a half-typed one) is enough. */
+const MIN_SEARCH_SCORE = 2;
+
+interface ItemIndex {
+  item: ContentItem;
+  title: Set<string>;
+  titleList: string[];
+  summary: Set<string>;
+}
+
+function indexItem(item: ContentItem): ItemIndex {
+  const titleList = [...contentTokens(item.title.he), ...contentTokens(item.title.en)];
+  return {
+    item,
+    title: new Set(titleList),
+    titleList,
+    summary: new Set([...contentTokens(item.summary.he), ...contentTokens(item.summary.en)]),
+  };
+}
+
+function textScore(ix: ItemIndex, tokens: string[], textTags: ContentTag[], prefixLast: boolean): number {
+  let score = 0;
+  for (const tag of textTags) if (ix.item.tags.includes(tag)) score += SCORE.keywordTag;
+  const seen = new Set<string>();
+  tokens.forEach((t, i) => {
+    if (seen.has(t)) return;
+    seen.add(t);
+    if (ix.title.has(t)) score += SCORE.titleToken;
+    else if (prefixLast && i === tokens.length - 1 && t.length >= 2 && ix.titleList.some(w => w.startsWith(t))) score += SCORE.titlePrefix;
+    if (ix.summary.has(t)) score += SCORE.summaryToken;
+  });
+  return score;
+}
+
+function rank(scored: Array<{ ix: ItemIndex; score: number }>, max: number, minScore: number): ScoredContentItem[] {
+  return scored
+    .filter(s => s.score >= minScore)
+    .map(s => ({ ...s.ix.item, score: s.score + (s.ix.item.type === 'manual' ? SCORE.manualBonus : 0) }))
+    .sort((a, b) => b.score - a.score || a.title.he.localeCompare(b.title.he))
+    .slice(0, max);
+}
+
+/** The task fields the matcher reads (a garden_tasks row fits). */
+export interface TaskForMatching {
+  title: string;
+  notes?: string | null;
+  category?: string | null;
+  type?: string | null;
+  source_action?: string | null;
+}
+
+/**
+ * Up to `max` manuals / articles for a calendar task, best first:
+ *   a) source_action "manual:<slug>" → that manual first;
+ *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
+ *      and its category, matched to tags;
+ *   c) keywords in title + notes vs. tag keywords, titles and summaries.
+ */
+export function relatedContentForTask(
+  task: TaskForMatching,
+  articles: ContentItem[],
+  manuals: ContentItem[],
+  max = 3,
+): ScoredContentItem[] {
+  const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
+  const textTags = tagsInText(normalizeForMatch(`${task.title} ${task.notes ?? ''}`));
+
+  const source = task.source_action ?? '';
+  const sourceManual = source.startsWith('manual:') ? source.slice('manual:'.length) : null;
+
+  const isPrepTask = task.category === 'bd_prep' || task.type === 'biodynamic' || /^prep\d+/.test(source);
+  const prep = isPrepTask ? normalizePrepCode(`${task.title} ${source}`) : null;
+  const prepTag = prep ? PREP_CONTENT_TAG[prep] : null;
+  const categoryTag = task.category ? TASK_CATEGORY_TAG[task.category] ?? null : null;
+
+  const scored = [...manuals, ...articles].map(item => {
+    const ix = indexItem(item);
+    let score = textScore(ix, tokens, textTags, false);
+    if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
+    if (prepTag && item.tags.includes(prepTag)) score += SCORE.prepTag;
+    if (categoryTag && item.tags.includes(categoryTag)) score += SCORE.categoryTag;
+    return { ix, score };
+  });
+  return rank(scored, max, MIN_RELATED_SCORE);
+}
+
+/** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */
+export function searchContent(query: string, items: ContentItem[], max = 12): ScoredContentItem[] {
+  const tokens = contentTokens(query);
+  if (tokens.length === 0) return [];
+  const textTags = tagsInText(normalizeForMatch(query));
+  const scored = items.map(item => {
+    const ix = indexItem(item);
+    return { ix, score: textScore(ix, tokens, textTags, true) };
+  });
+  return rank(scored, max, MIN_SEARCH_SCORE);
+}
