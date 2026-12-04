@@ -6,6 +6,7 @@
 // poster paths resolved to public Supabase Storage URLs.
 
 import type { PrepCode } from '../constants/bdPrepRules';
+import type { PrepDayHours } from '../utils/prepHours';
 
 export interface LocalizedText {
   he: string;
@@ -149,6 +150,8 @@ export interface ManualTimingWindow {
   end: string;
   days: number;
   calendarRecommended: boolean;
+  /** Application hours on the window's first day (null: no rule for this prep, or no location). */
+  hours: PrepDayHours | null;
 }
 
 export interface ManualTimingResponse {
@@ -161,6 +164,8 @@ export interface ManualTimingResponse {
     date: string;
     good: boolean;
     reasons: LocalizedText[];
+    /** Application hours today (null: no rule for this prep, or no location). */
+    hours: PrepDayHours | null;
   };
   windows: ManualTimingWindow[];
   lastApplied: string | null;

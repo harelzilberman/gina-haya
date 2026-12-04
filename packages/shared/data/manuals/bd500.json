@@ -21,8 +21,8 @@
         "en": "What you need"
       },
       "chupchuLine": {
-        "he": "בוקר-בוקר! היום נכין יחד פרפרט 500. קודם כול, בואו נאסוף את כל מה שצריך.",
-        "en": "Morning-morning! Today we'll make BD 500 together. First, let's gather everything we need."
+        "he": "שלום-שלום! היום נכין יחד פרפרט 500. הזמן הכי טוב הוא אחר הצהריים, כשהשמש נמוכה: מתחילים לערבב שעה וחצי לפני השקיעה, ומיישמים מיד בסיום. קודם כול, בואו נאסוף את מה שצריך.",
+        "en": "Hello-hello! Today we'll make BD 500 together. The best time is the late afternoon, when the sun is low: start stirring an hour and a half before sunset, and apply right when you finish. First, let's gather what we need."
       },
       "body": {
         "he": "סמנו כל פריט כשהוא מוכן לידכם.",
@@ -125,12 +125,12 @@
         "en": "When to spray"
       },
       "chupchuLine": {
-        "he": "ה... הלוח יודע מתי! פרפרט 500 אוהב ירח יורד ואת שעות אחר הצהריים.",
-        "en": "The... the calendar knows when! BD 500 loves a descending moon and the afternoon hours."
+        "he": "ה... הלוח יודע באיזה יום! והשעה הכי טובה היא אחר הצהריים, כשהשמש נמוכה. אפשר גם מוקדם בבוקר, אבל אף פעם לא בצהריים.",
+        "en": "The... the calendar knows which day! And the best hour is the late afternoon, when the sun is low. Early morning works too, but never midday."
       },
       "body": {
-        "he": "מרססים בימי ירח יורד, לא ביום צומת, אחר הצהריים כשהאדמה נושמת פנימה. כדאי לרסס בתוך שעה מסוף הערבוב.",
-        "en": "Spray on descending-moon days, never on a node day, in the afternoon as the soil breathes in. Try to spray within an hour of finishing the stirring."
+        "he": "מרססים בימי ירח יורד, לא ביום צומת. השעה המומלצת: אחר הצהריים, כשהשמש נמוכה והאדמה מתחילה לנשום פנימה. מתחילים לערבב כשעה וחצי לפני השקיעה, ומיישמים מיד בסיום הערבוב. אפשר גם מוקדם בבוקר, לפני שהשמש מתחזקת. אף פעם לא בצהריים.",
+        "en": "Spray on descending-moon days, never on a node day. The recommended time is the late afternoon, when the sun is low and the soil starts breathing in. Start stirring about an hour and a half before sunset, and apply right after stirring. Early morning, before the sun gets strong, also works. Never at midday."
       },
       "clip": "bd500-timing",
       "widget": {
@@ -149,8 +149,8 @@
         "en": "Big drops, straight onto the soil. Not a fine mist — a small, happy rain for the soil."
       },
       "body": {
-        "he": "טבלו מברשת בדלי והתיזו בתנועה רחבה, או רססו עם פייה גסה. כסו את כל הערוגות. מה שנשאר בדלי — לא שומרים, שופכים על הקומפוסט.",
-        "en": "Dip a brush in the bucket and flick it in wide arcs, or use a coarse nozzle. Cover every bed. Don't keep leftovers — pour them on the compost."
+        "he": "מיישמים מיד בסיום הערבוב, אחר הצהריים, כשהשמש נמוכה. טבלו מברשת בדלי והתיזו בתנועה רחבה, או רססו עם פייה גסה. כסו את כל הערוגות. מה שנשאר בדלי — לא שומרים, שופכים על הקומפוסט.",
+        "en": "Apply right after stirring, in the afternoon when the sun is low. Dip a brush in the bucket and flick it in wide arcs, or use a coarse nozzle. Cover every bed. Don't keep leftovers — pour them on the compost."
       },
       "clip": "bd500-spray"
     },

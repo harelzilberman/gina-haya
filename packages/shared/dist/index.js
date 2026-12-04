@@ -33,4 +33,5 @@ __exportStar(require("./utils/moonTimes"), exports);
 __exportStar(require("./constants/bdPrepRules"), exports);
 __exportStar(require("./types/manual"), exports);
 __exportStar(require("./utils/bd500Dose"), exports);
+__exportStar(require("./utils/prepHours"), exports);
 //# sourceMappingURL=index.js.map

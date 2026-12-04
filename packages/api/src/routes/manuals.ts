@@ -8,6 +8,9 @@ import {
   isPrepAstroWindow,
   isPrepCalendarRecommended,
   PREP_LABELS,
+  prepDayHours,
+  DEFAULT_CALENDAR_TIMEZONE,
+  type PrepDayHours,
   type BiodynamicDay,
   type LocalizedText,
   type ManualScheduleConflict,
@@ -21,6 +24,7 @@ import { verifyToken, optionalAuth } from '../middleware/auth';
 import { getVariantDays, datesBetween } from '../db/queries/calendar';
 import { getGardenZone, calendarLocationOf } from '../utils/zone';
 import { resolveGardenId } from '../utils/garden';
+import { resolveGardenWeatherCoords, REGION_COORDS } from '../services/weather';
 import {
   listManualsFor,
   getManualFor,
@@ -52,7 +56,14 @@ manualsRouter.get('/:slug', optionalAuth, (req, res) => {
   res.json(resolveManual(manual));
 });
 
-interface GardenRow { id: string; timezone: string | null; latitude: number | null; location_name: string | null }
+interface GardenRow {
+  id: string;
+  timezone: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  location_region: string | null;
+  location_name: string | null;
+}
 
 /** The caller's garden: ?gardenId / body.gardenId (owner-checked), else the default resolution chain. */
 async function loadGarden(req: Request, requested: unknown): Promise<{ garden: GardenRow } | { status: number; error: string }> {
@@ -64,13 +75,28 @@ async function loadGarden(req: Request, requested: unknown): Promise<{ garden: G
   }
   const { data, error } = await db
     .from('gardens')
-    .select('id, timezone, latitude, location_name')
+    .select('id, timezone, latitude, longitude, location_region, location_name')
     .eq('id', gardenId)
     .eq('user_id', userId)
     .maybeSingle();
   if (error) return { status: 500, error: 'internal_error' };
   if (!data) return { status: 404, error: 'garden_not_found' };
   return { garden: data as GardenRow };
+}
+
+/**
+ * Sunrise / sunset coordinates for the garden: its own, else its region's
+ * centroid, else Jerusalem — but only when the garden keeps Israel time
+ * (every fallback is in Israel; elsewhere the hours would be wrong).
+ */
+function gardenSunCoords(garden: GardenRow, timezone: string): { lat: number; lon: number } | null {
+  const exact = resolveGardenWeatherCoords(garden);
+  if (exact) return { lat: exact.lat, lon: exact.lon };
+  return timezone === DEFAULT_CALENDAR_TIMEZONE ? REGION_COORDS['default'] : null;
+}
+
+function hoursFor(prep: PrepCode, date: string, coords: { lat: number; lon: number } | null, timezone: string): PrepDayHours | null {
+  return coords ? prepDayHours(prep, date, coords.lat, coords.lon, timezone) : null;
 }
 
 function todayReasons(prep: PrepCode, day: BiodynamicDay | undefined, conflictText: LocalizedText | null): LocalizedText[] {
@@ -102,7 +128,7 @@ function todayReasons(prep: PrepCode, day: BiodynamicDay | undefined, conflictTe
   return reasons;
 }
 
-function groupWindows(days: ManualTimingDay[]): ManualTimingWindow[] {
+function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDayHours | null): ManualTimingWindow[] {
   const out: ManualTimingWindow[] = [];
   let cur: ManualTimingWindow | null = null;
   let prevDate: string | null = null;
@@ -115,7 +141,7 @@ function groupWindows(days: ManualTimingDay[]): ManualTimingWindow[] {
       cur.calendarRecommended ||= d.calendarRecommended;
     } else if (ok) {
       if (out.length >= MAX_WINDOWS) break;
-      cur = { start: d.date, end: d.date, days: 1, calendarRecommended: d.calendarRecommended };
+      cur = { start: d.date, end: d.date, days: 1, calendarRecommended: d.calendarRecommended, hours: hoursOn(d.date) };
       out.push(cur);
     } else {
       cur = null;
@@ -153,6 +179,8 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
     const todayDay = days.find(d => d.date === today);
     const todayTiming = timingDays.find(d => d.date === today);
     const todayConflict = findPrepConflict(prep, today, history);
+    const coords = gardenSunCoords(g.garden, zone.timezone);
+    const hoursOn = (date: string) => hoursFor(prep, date, coords, zone.timezone);
     const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
 
     const body: ManualTimingResponse = {
@@ -165,8 +193,9 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
         date: today,
         good: !!todayTiming && todayTiming.astroOk && todayTiming.cooldownOk,
         reasons: todayReasons(prep, todayDay, todayConflict ? describePrepConflict(prep, todayConflict) : null),
+        hours: hoursOn(today),
       },
-      windows: groupWindows(timingDays),
+      windows: groupWindows(timingDays, hoursOn),
       lastApplied: applied.length ? applied[applied.length - 1] : null,
     };
     res.json(body);
@@ -219,6 +248,14 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
         }
       : null;
 
+    // The recommended hours go in the task's notes (its description)
+    const hours = hoursFor(prep, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone);
+    const hoursLine = hours
+      ? (lang === 'he'
+          ? `מומלץ אחר הצהריים ${hours.afternoon.start}–${hours.afternoon.end}: התחילו לערבב ב-${hours.afternoon.stirFrom} ויישמו מיד בסיום, עד השקיעה. אפשרי גם בבוקר ${hours.morning.start}–${hours.morning.end}.`
+          : `Recommended: afternoon ${hours.afternoon.start}–${hours.afternoon.end}. Start stirring at ${hours.afternoon.stirFrom} and apply right after, before sunset. Also possible: morning ${hours.morning.start}–${hours.morning.end}.`)
+      : null;
+
     const { data: task, error } = await db
       .from('garden_tasks')
       .insert({
@@ -229,7 +266,8 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
         status:        'pending',
         category:      'bd_prep',
         priority:      'medium',
-        notes:         `/manuals/${manual.slug}`,
+        notes:         hoursLine ? `${hoursLine}
+/manuals/${manual.slug}` : `/manuals/${manual.slug}`,
         source_action: manualTaskSource(manual.slug),
       })
       .select()

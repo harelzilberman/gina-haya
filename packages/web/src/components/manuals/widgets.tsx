@@ -9,7 +9,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { computeBd500Dose } from '@gina-haya/shared';
+import { computeBd500Dose, describePrepDayHours, describePrepStirHint, type PrepDayHours } from '@gina-haya/shared';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
@@ -355,6 +355,24 @@ function TimingError({ code, lang }: { code: string; lang: Lang }) {
   );
 }
 
+/** Today's application hours: afternoon (recommended) and morning (also possible). */
+function DayHours({ hours, lang, withHint }: { hours: PrepDayHours; lang: Lang; withHint?: boolean }) {
+  const he = lang === 'he';
+  return (
+    <div className="mp-hours">
+      <div className="mp-hours-row is-best">
+        <span>{he ? 'אחר הצהריים' : 'Afternoon'} <bdi>{hours.afternoon.start}–{hours.afternoon.end}</bdi></span>
+        <span className="mp-star">{he ? 'מומלץ' : 'recommended'}</span>
+      </div>
+      <div className="mp-hours-row">
+        <span>{he ? 'בוקר' : 'Morning'} <bdi>{hours.morning.start}–{hours.morning.end}</bdi></span>
+        <span className="mp-muted">{he ? 'אפשרי גם' : 'also possible'}</span>
+      </div>
+      {withHint && <p className="mp-note">{describePrepStirHint(hours)[lang]}</p>}
+    </div>
+  );
+}
+
 function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
   const { data, error, loading, signedIn } = useManualTiming(slug);
   return (
@@ -374,6 +392,12 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
           <ul className="mp-reasons">
             {data.today.reasons.map((r, i) => <li key={i}>{r[lang]}</li>)}
           </ul>
+          {data.today.hours && (
+            <>
+              <h4>{lang === 'he' ? 'השעות היום' : "Today's hours"}</h4>
+              <DayHours hours={data.today.hours} lang={lang} withHint />
+            </>
+          )}
           <h4>{lang === 'he' ? 'החלונות הקרובים' : 'Next windows'}</h4>
           {data.windows.length === 0
             ? <p className="mp-muted">{lang === 'he' ? 'אין חלון מתאים ב-60 הימים הקרובים.' : 'No suitable window in the next 60 days.'}</p>
@@ -381,11 +405,14 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
               <div className="mp-windows">
                 {data.windows.map(w => (
                   <div key={w.start} className="mp-window">
-                    <span>
-                      {fmtDate(w.start, lang)}
-                      {w.end !== w.start && ` – ${fmtDate(w.end, lang)}`}
-                    </span>
-                    {w.calendarRecommended && <span className="mp-star">★ {lang === 'he' ? 'מומלץ בלוח' : 'calendar pick'}</span>}
+                    <div className="mp-window-row">
+                      <span>
+                        {fmtDate(w.start, lang)}
+                        {w.end !== w.start && ` – ${fmtDate(w.end, lang)}`}
+                      </span>
+                      {w.calendarRecommended && <span className="mp-star">★ {lang === 'he' ? 'מומלץ בלוח' : 'calendar pick'}</span>}
+                    </div>
+                    {w.hours && <div className="mp-window-hours">{describePrepDayHours(w.hours)[lang]}</div>}
                   </div>
                 ))}
               </div>
