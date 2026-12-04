@@ -5,6 +5,7 @@ import type { ResolvedManual } from '@gina-haya/shared';
 import { manualsApi } from '../api/manuals';
 import { useAuthStore } from '../stores/authStore';
 import { ManualPlayer } from '../components/manuals/ManualPlayer';
+import { useVisibleManual } from '../components/manuals/useVisibleManual';
 import '../components/manuals/manuals.css';
 
 export function ManualPage() {
@@ -33,6 +34,11 @@ export function ManualPage() {
     if (manual) document.title = `${manual.title[lang]} | ${isHe ? 'גינה חיה' : 'Gina Haya'}`;
   }, [manual, lang, isHe]);
 
+  // ?from=<slug>&fromStep=<n>: opened from another manual's link → a way back there
+  const fromSlug = params.get('from');
+  const fromStep = Math.max(1, Number(params.get('fromStep')) || 1);
+  const fromManual = useVisibleManual(fromSlug && fromSlug !== slug ? fromSlug : null);
+
   // ?step= is 1-based in the URL (Chupchu links to ?step=1)
   const total = manual?.steps.length ?? 1;
   const raw = Number(params.get('step'));
@@ -54,6 +60,11 @@ export function ManualPage() {
           </p>
           <Link className="mp-link" to="/manuals">{isHe ? 'לכל המדריכים' : 'All manuals'}</Link>
         </div>
+      )}
+      {state === 'ready' && manual && fromManual && (
+        <Link className="mp-backlink" to={`/manuals/${encodeURIComponent(fromManual.slug)}?step=${fromStep}`}>
+          {isHe ? '→' : '←'} {isHe ? `חזרה ל${fromManual.title.he}` : `Back to ${fromManual.title.en}`}
+        </Link>
       )}
       {state === 'ready' && manual && (
         <ManualPlayer manual={manual} lang={lang} step={step} onStepChange={setStep} />

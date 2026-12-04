@@ -8,7 +8,10 @@ Railway API image (see "Builds" below).
 - Clips: Remotion compositions in `src/clips/`, one per clip id, 1080×1080, 30 fps,
   6 s seamless loops, **no text** (all text is live in the app)
 - Shared visual kit: `src/kit/` (Scene, Bucket, WaterSurface, StirringStick,
-  Droplets, SoilBed/Sprout, SunPosition, Moon, CalendarMotif, Chupchu)
+  Droplets, SoilBed/Sprout, SunPosition, Moon, CalendarMotif, Chupchu; Garden.tsx:
+  DiggingFork, Broadfork, Rake, Wheelbarrow, CompostPile/CompostLayer, Worm, Weed,
+  Basket, SoilHand, StrawLayer)
+- Manuals: `bd500` (clips `bd500-*`), `bed-prep` (clips `bedprep-*`, plus `bd500-spray`)
 - Storage: public Supabase bucket `manuals` — `clips/<id>.mp4`, `clips/<id>.jpg`,
   `voice/<lang>/<slug>/<stepId>-<hash>.mp3`
 

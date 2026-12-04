@@ -48,7 +48,9 @@ exports.CONTENT_TAGS = {
     },
     soil: {
         he: 'קרקע', en: 'Soil',
-        keywords: ['קרקע', 'אדמה', 'חיפוי', 'חיפוי קרקע', 'מבנה קרקע', 'soil', 'mulch', 'mulching'],
+        keywords: ['קרקע', 'אדמה', 'חיפוי', 'חיפוי קרקע', 'מבנה קרקע', 'ערוגה', 'ערוגות', 'ערוגה חדשה', 'הכנת ערוגה',
+            'הכנת קרקע', 'עיבוד קרקע', 'עיבוד אדמה', 'אוורור', 'קלשון', 'soil', 'mulch', 'mulching', 'garden bed', 'new bed',
+            'bed prep', 'broadfork'],
     },
     watering: {
         he: 'השקיה', en: 'Watering',

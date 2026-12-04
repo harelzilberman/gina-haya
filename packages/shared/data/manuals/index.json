@@ -10,5 +10,17 @@
     "stepCount": 6,
     "estimatedMinutes": 90,
     "order": 1
+  },
+  {
+    "slug": "bed-prep",
+    "tags": ["soil", "compost", "bd500", "sowing"],
+    "title": {
+      "he": "הכנת ערוגה ביודינמית",
+      "en": "Preparing a biodynamic bed"
+    },
+    "category": "soil",
+    "stepCount": 9,
+    "estimatedMinutes": 120,
+    "order": 2
   }
 ]

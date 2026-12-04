@@ -38,4 +38,7 @@ __exportStar(require("./utils/prepDayCheck"), exports);
 __exportStar(require("./constants/contentTags"), exports);
 __exportStar(require("./utils/contentMatch"), exports);
 __exportStar(require("./utils/taskHygiene"), exports);
+__exportStar(require("./constants/manualActivities"), exports);
+__exportStar(require("./utils/compostVolume"), exports);
+__exportStar(require("./utils/soilTest"), exports);
 //# sourceMappingURL=index.js.map

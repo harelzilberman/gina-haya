@@ -398,3 +398,33 @@
 @media (min-width: 900px) {
   .mp-page { padding-top: 40px; }
 }
+
+/* ── Soil test, compost calculator, links (bed-prep) ── */
+.mp-choice { border: 0; margin: 0 0 12px; padding: 0; }
+.mp-choice legend { font-size: 14.5px; margin-bottom: 6px; color: rgba(239, 230, 207, 0.9); }
+.mp-choice-options { display: flex; flex-wrap: wrap; gap: 6px; }
+.mp-chip {
+  border: 1px solid rgba(243, 184, 74, 0.35);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(239, 230, 207, 0.9);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.mp-chip.is-on { background: rgba(243, 184, 74, 0.22); border-color: #f3b84a; color: #f6d48a; font-weight: 600; }
+.mp-chip:focus-visible { outline: 2px solid #f3b84a; outline-offset: 2px; }
+.mp-result {
+  margin-top: 6px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(140, 200, 110, 0.1);
+  border: 1px solid rgba(140, 200, 110, 0.3);
+}
+.mp-result-title { font-weight: 700; color: #a9dc8a; margin-bottom: 6px; }
+.mp-result ul { margin: 0; padding-inline-start: 18px; font-size: 14.5px; line-height: 1.6; }
+.mp-calc-grid { display: grid; grid-template-columns: auto 120px; gap: 8px 12px; align-items: center; justify-content: start; }
+.mp-calc-grid label { font-size: 14px; }
+.mp-linkcard { text-align: center; }
+.mp-backlink { display: inline-block; margin: 0 0 10px; color: #f3b84a; font-size: 14px; text-decoration: none; }

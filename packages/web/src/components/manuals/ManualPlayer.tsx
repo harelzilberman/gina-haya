@@ -182,7 +182,7 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
             <p>{current.warning[lang]}</p>
           </div>
         )}
-        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} muted={muted} />}
+        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} />}
       </div>
 
       <div className="mp-nav">

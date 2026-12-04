@@ -7,11 +7,14 @@ import type {
   ManualScheduleNotGoodDay,
   ManualTimerWidget,
   ManualCalculatorWidget,
+  ManualAddToCalendarWidget,
   ManualTimingResponse,
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { computeBd500Dose, describePrepDayHours, describePrepStirHint, type PrepDayHours } from '@gina-haya/shared';
+import { computeBd500Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
+import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
@@ -23,17 +26,25 @@ export interface WidgetProps {
   widget: ManualWidget;
   slug: string;
   lang: Lang;
+  /** 0-based index of the step showing the widget. */
+  stepIndex?: number;
   /** The player's mute toggle: silences chimes and vibration too. */
   muted?: boolean;
 }
 
-export function ManualWidgetView({ widget, slug, lang, muted = false }: WidgetProps) {
+export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false }: WidgetProps) {
   switch (widget.type) {
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
     case 'timer':         return <TimerWidget widget={widget} lang={lang} muted={muted} />;
-    case 'calculator':    return <CalculatorWidget widget={widget} lang={lang} />;
+    case 'calculator':
+      return widget.kind === 'compost-volume'
+        ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
+        : <CalculatorWidget widget={widget} lang={lang} />;
     case 'timingCheck':   return <TimingCheckWidget slug={slug} lang={lang} />;
-    case 'addToCalendar': return <AddToCalendarWidget slug={slug} lang={lang} />;
+    case 'addToCalendar': return <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
+    case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;
+    case 'manualLink':    return <ManualLinkView widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} />;
+    case 'articleLink':   return <ArticleLinkView widget={widget} lang={lang} />;
     default:              return null;
   }
 }
@@ -423,25 +434,26 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
 
 const timingCache = new Map<string, Promise<ManualTimingResponse>>();
 
-function useManualTiming(slug: string) {
+/** for 'calendar': the addToCalendar activity, windows from today + the task template's offsetDays. */
+function useManualTiming(slug: string, purpose: 'check' | 'calendar' = 'check') {
   const token = useAuthStore(s => s.session?.access_token);
   const gardenId = useGardenSwitcherStore(s => s.activeGardenId);
   const [state, setState] = useState<{ data?: ManualTimingResponse; error?: string; loading: boolean }>({ loading: !!token });
 
   const load = useCallback((force = false) => {
     if (!token) { setState({ loading: false }); return; }
-    const key = `${slug}:${gardenId ?? ''}`;
+    const key = `${slug}:${purpose}:${gardenId ?? ''}`;
     if (force) timingCache.delete(key);
     let p = timingCache.get(key);
     if (!p) {
-      p = manualsApi.timing(slug, token, gardenId);
+      p = manualsApi.timing(slug, token, gardenId, purpose === 'calendar');
       timingCache.set(key, p);
       p.catch(() => timingCache.delete(key));
     }
     setState(s => ({ ...s, loading: true }));
     p.then(data => setState({ data, loading: false }))
      .catch((err: { errorCode?: string }) => setState({ error: err?.errorCode ?? 'error', loading: false }));
-  }, [slug, token, gardenId]);
+  }, [slug, token, gardenId, purpose]);
 
   useEffect(() => { load(); }, [load]);
   return { ...state, signedIn: !!token, gardenId, token, reload: () => load(true) };
@@ -525,7 +537,13 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
                         {fmtDate(w.start, lang)}
                         {w.end !== w.start && ` – ${fmtDate(w.end, lang)}`}
                       </span>
-                      {w.calendarRecommended && <span className="mp-star">★ {lang === 'he' ? 'מומלץ בלוח' : 'calendar pick'}</span>}
+                      {w.calendarRecommended && (
+                        <span className="mp-star">
+                          ★ {data.prepCode
+                            ? (lang === 'he' ? 'מומלץ בלוח' : 'calendar pick')
+                            : (lang === 'he' ? 'יום שורש' : 'root day')}
+                        </span>
+                      )}
                     </div>
                     {w.hours && <div className="mp-window-hours">{describePrepDayHours(w.hours)[lang]}</div>}
                   </div>
@@ -554,6 +572,16 @@ function shortPrep(code: string): string {
   return code.startsWith('BD') ? code.slice(2) : code;
 }
 
+/** "A good day for …" on the live day badge. */
+function goodDayLabel(data: { activity: ManualTimingResponse['activity']; prepCode: string | null } | undefined, lang: Lang): string {
+  if (!data || data.prepCode) {
+    const prep = shortPrep(data?.prepCode ?? 'BD500');
+    return lang === 'he' ? `יום טוב ל-${prep}` : `A good ${prep} day`;
+  }
+  const label = MANUAL_ACTIVITY_LABELS[data.activity];
+  return lang === 'he' ? `יום טוב ל${label.he}` : `A good day for ${label.en}`;
+}
+
 /** Live check of the picked date: GET /day, latest request wins. */
 function useDayCheck(slug: string, date: string, token: string | undefined, gardenId: string | null | undefined) {
   const [state, setState] = useState<{ data?: ManualDayResponse; loading: boolean }>({ loading: false });
@@ -572,9 +600,10 @@ function useDayCheck(slug: string, date: string, token: string | undefined, gard
   return state;
 }
 
-function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
+function AddToCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalendarWidget; slug: string; lang: Lang }) {
   const he = lang === 'he';
-  const timing = useManualTiming(slug);
+  const template = widget.task ?? null;
+  const timing = useManualTiming(slug, 'calendar');
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<ManualScheduleConflict | null>(null);
@@ -583,10 +612,11 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
   const [failed, setFailed] = useState(false);
   const dayCheck = useDayCheck(slug, date, timing.token, timing.gardenId);
 
-  // Default: the next window that passes the cooldown rules, else today
+  // Default: a task template's suggested date (first good day after its offset);
+  // a prep: the next window that passes the cooldown rules; else today
   useEffect(() => {
     if (date || !timing.data) return;
-    setDate(timing.data.windows[0]?.start ?? timing.data.today.date);
+    setDate(timing.data.suggestedDate ?? timing.data.windows[0]?.start ?? timing.data.today.date);
   }, [timing.data, date]);
 
   const submit = async (when: string, force = false) => {
@@ -609,13 +639,12 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
   };
 
   const pick = (d: string) => { setDate(d); setConflict(null); setNotGood(null); };
-  const prep = shortPrep(timing.data?.prepCode ?? 'BD500');
   const day = dayCheck.data?.date === date ? dayCheck.data : undefined;
   const firstProblem = day?.reasons.find(r => !r.he.endsWith('✓'));
 
   return (
     <div className="mp-widget">
-      <h4>{he ? 'הפעם הבאה ביומן' : 'Next time, in the calendar'}</h4>
+      <h4>{template ? `${he ? 'ליומן' : 'To the calendar'}: ${template.title[lang]}` : (he ? 'הפעם הבאה ביומן' : 'Next time, in the calendar')}</h4>
       {!timing.signedIn && <SignInPrompt lang={lang} />}
       {timing.signedIn && timing.error && <TimingError code={timing.error} lang={lang} />}
       {timing.signedIn && !timing.error && !saved && (
@@ -638,7 +667,7 @@ function AddToCalendarWidget({ slug, lang }: { slug: string; lang: Lang }) {
               {!day
                 ? (he ? 'בודק את היום…' : 'Checking the day…')
                 : day.good
-                  ? <>✓ {he ? `יום טוב ל-${prep}` : `A good ${prep} day`}</>
+                  ? <>✓ {goodDayLabel(day, lang)}</>
                   : <>⏳ {he ? 'יום פחות מתאים' : 'Not an ideal day'}{firstProblem && <span> · {firstProblem[lang]}</span>}</>}
               {day?.good && day.hours && <div className="mp-day-hours">{describePrepDayHours(day.hours)[lang]}</div>}
             </div>

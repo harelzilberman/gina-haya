@@ -2,10 +2,13 @@ import { Router, type IRouter, type Request } from 'express';
 import {
   localTodayISO,
   addDaysISO,
-  PREP_LABELS,
+  MANUAL_ACTIVITY_LABELS,
   prepDayHours,
   evaluatePrepDay,
   decideManualSchedule,
+  templateDefaultDate,
+  isPrepCode,
+  type ManualActivityCode,
   type PrepDayHours,
   type LocalizedText,
   type ManualDayResponse,
@@ -29,14 +32,21 @@ import {
   resolveManual,
   getPrepHistory,
   manualTaskSource,
+  timingActivity,
+  calendarTarget,
 } from '../services/manuals';
 
 // ── Guided manuals ───────────────────────────────────────────────────────────
 // Free for every tier: no subscription gating. Auth only where a garden is
 // involved (timing / day → location, schedule → garden_tasks). Which days are
 // good is decided in one place: evaluatePrepDay / decideManualSchedule
-// (shared/src/utils/prepDayCheck.ts). Drafts
+// (shared/src/utils/prepDayCheck.ts), for a BD prep (cooldown + hours) or
+// another activity such as SOIL_WORK (day quality only). Drafts
 // (needsReview: true) are served to ADMIN_EMAIL only.
+//
+// The activity: /timing → the timingCheck widget's (timingActivity);
+// /timing?for=calendar, /day and /schedule → the addToCalendar widget's
+// (calendarTarget: a BD prep, or a task template with offsetDays).
 
 export const manualsRouter: IRouter = Router();
 
@@ -90,8 +100,8 @@ async function loadGarden(req: Request, requested: unknown): Promise<{ garden: G
   return { garden: data as GardenRow };
 }
 
-function hoursFor(prep: PrepCode, date: string, coords: { lat: number; lon: number } | null, timezone: string): PrepDayHours | null {
-  return coords ? prepDayHours(prep, date, coords.lat, coords.lon, timezone) : null;
+function hoursFor(activity: ManualActivityCode, date: string, coords: { lat: number; lon: number } | null, timezone: string): PrepDayHours | null {
+  return coords && isPrepCode(activity) ? prepDayHours(activity, date, coords.lat, coords.lon, timezone) : null;
 }
 
 function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDayHours | null): ManualTimingWindow[] {
@@ -117,22 +127,28 @@ function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDa
   return out;
 }
 
-// GET /api/manuals/:slug/timing?gardenId= — next good windows + is today good, and why
+// GET /api/manuals/:slug/timing?gardenId=&for=calendar — next good windows + is today good, and why.
+// for=calendar: the addToCalendar activity, windows from today + the template's offsetDays.
 manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  if (!manual.prepCode) return res.status(400).json({ error: 'manual_has_no_prep' });
-  const prep = manual.prepCode;
+  const forCalendar = req.query.for === 'calendar';
+  const target = calendarTarget(manual);
+  const prep = forCalendar ? target.activity : timingActivity(manual);
+  if (!prep) return res.status(400).json({ error: 'manual_has_no_timing' });
+  const offsetDays = forCalendar && target.template ? Math.max(0, Math.round(target.template.offsetDays)) : 0;
 
   try {
     const g = await loadGarden(req, req.query.gardenId);
     if ('error' in g) return res.status(g.status).json({ error: g.error });
     const zone = getGardenZone(g.garden);
     const today = localTodayISO(zone.timezone);
+    const from = addDaysISO(today, offsetDays);
 
-    const [days, history] = await Promise.all([
-      getVariantDays(datesBetween(today, addDaysISO(today, TIMING_HORIZON_DAYS - 1)), calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, today, 'planning'),
+    const [days, history, [todayDay]] = await Promise.all([
+      getVariantDays(datesBetween(from, addDaysISO(from, TIMING_HORIZON_DAYS - 1)), calendarLocationOf(zone)),
+      isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, today, 'planning') : Promise.resolve([]),
+      offsetDays > 0 ? getVariantDays([today], calendarLocationOf(zone)) : Promise.resolve([undefined]),
     ]);
 
     const timingDays: ManualTimingDay[] = days.map(day => {
@@ -140,7 +156,7 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
       return { date: day.date, astroOk: v.astroOk, calendarRecommended: v.calendarRecommended, cooldownOk: v.cooldownOk };
     });
 
-    const todayVerdict = evaluatePrepDay(prep, today, days.find(d => d.date === today), history, 'today');
+    const todayVerdict = evaluatePrepDay(prep, today, todayDay ?? days.find(d => d.date === today), history, 'today');
     // "Last application" is HISTORY: only what was actually applied (logged events + done tasks;
     // pending tasks come in as 'scheduled' and are left out here).
     const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
@@ -148,7 +164,10 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
     const hoursOn = (date: string) => hoursFor(prep, date, coords, zone.timezone);
 
     const body: ManualTimingResponse = {
-      prepCode: prep,
+      activity: prep,
+      prepCode: isPrepCode(prep) ? prep : null,
+      offsetDays,
+      suggestedDate: target.template && forCalendar ? templateDefaultDate(target.template, today, days, history) : null,
       gardenId: g.garden.id,
       timezone: zone.timezone,
       hemisphere: zone.latitude != null && zone.latitude < 0 ? 'south' : 'north',
@@ -173,8 +192,8 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
 manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  if (!manual.prepCode) return res.status(400).json({ error: 'manual_has_no_prep' });
-  const prep = manual.prepCode;
+  const prep = calendarTarget(manual).activity;
+  if (!prep) return res.status(400).json({ error: 'manual_has_no_timing' });
   if (!isIsoDate(req.query.date)) {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
@@ -188,11 +207,12 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
 
     const [[day], history] = await Promise.all([
       getVariantDays([date], calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, date, 'planning'),
+      isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
     ]);
     const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date');
     const body: ManualDayResponse = {
-      prepCode: prep,
+      activity: prep,
+      prepCode: isPrepCode(prep) ? prep : null,
       date,
       good: v.good,
       cooldownOk: v.cooldownOk,
@@ -207,14 +227,16 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
 });
 
 // POST /api/manuals/:slug/schedule { gardenId, date, lang?, force? }
-//   cooldown conflict      → 409 prep_cooldown (never overridable)
+//   cooldown conflict      → 409 prep_cooldown (BD preps only; never overridable)
 //   not a good day         → 200 { saved: false, warning, reasons, suggestedDates } (nothing saved)
 //   good day, or force     → 201 { saved: true, task, warning } (a garden_tasks row)
+// A task template (bed-prep: "bed ready for planting") books its own title / type /
+// category; its activityCode (if any) is the day check. BD preps book the prep.
 manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  if (!manual.prepCode) return res.status(400).json({ error: 'manual_has_no_prep' });
-  const prep = manual.prepCode;
+  const { activity: prep, template } = calendarTarget(manual);
+  if (!prep && !template) return res.status(400).json({ error: 'manual_has_no_calendar' });
 
   const { gardenId, date } = (req.body ?? {}) as { gardenId?: string; date?: string };
   const lang: 'he' | 'en' = req.body?.lang === 'en' ? 'en' : 'he';
@@ -232,60 +254,79 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
       return res.status(400).json({ error: 'date_in_past', earliestAllowedDate: today });
     }
 
-    const from = addDaysISO(date, -SUGGEST_RANGE_DAYS) < today ? today : addDaysISO(date, -SUGGEST_RANGE_DAYS);
-    const [days, history] = await Promise.all([
-      getVariantDays(datesBetween(from, addDaysISO(date, SUGGEST_RANGE_DAYS)), calendarLocationOf(zone)),
-      getPrepHistory(g.garden.id, req.user!.id, date, 'planning'),
-    ]);
+    let warning: LocalizedText | null = null;
+    if (prep) {
+      const from = addDaysISO(date, -SUGGEST_RANGE_DAYS) < today ? today : addDaysISO(date, -SUGGEST_RANGE_DAYS);
+      const [days, history] = await Promise.all([
+        getVariantDays(datesBetween(from, addDaysISO(date, SUGGEST_RANGE_DAYS)), calendarLocationOf(zone)),
+        isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
+      ]);
 
-    const decision = decideManualSchedule({ prep, date, today, days, history, force });
-    if (decision.kind === 'cooldown') {
-      const body: ManualScheduleConflict = {
-        error: 'prep_cooldown',
-        reason: decision.reason,
-        conflict: { prepCode: decision.conflict.other.prepCode, date: decision.conflict.other.date },
-        earliestAllowedDate: decision.earliestAllowedDate,
-      };
-      return res.status(409).json(body);
+      const decision = decideManualSchedule({ prep, date, today, days, history, force });
+      if (decision.kind === 'cooldown') {
+        const body: ManualScheduleConflict = {
+          error: 'prep_cooldown',
+          reason: decision.reason,
+          conflict: { prepCode: decision.conflict.other.prepCode, date: decision.conflict.other.date },
+          earliestAllowedDate: decision.earliestAllowedDate,
+        };
+        return res.status(409).json(body);
+      }
+      if (decision.kind === 'notGoodDay') {
+        const body: ManualScheduleNotGoodDay = {
+          saved: false,
+          warning: decision.warning,
+          reasons: decision.reasons,
+          suggestedDates: decision.suggestedDates,
+        };
+        return res.status(200).json(body);
+      }
+
+      // Saved on a day the calendar doesn't favour, because the gardener insisted
+      if (decision.forced && !evaluatePrepDay(prep, date, days.find(d => d.date === date), history).good) {
+        const label = MANUAL_ACTIVITY_LABELS[prep];
+        warning = {
+          he: `נוסף לפי בקשתכם, אבל ${date.split('-').reverse().join('.')} אינו יום מתאים ל${label.he} לפי הלוח.`,
+          en: `Added as you asked, but ${date} is not a good ${label.en} day by the calendar.`,
+        };
+      }
     }
-    if (decision.kind === 'notGoodDay') {
-      const body: ManualScheduleNotGoodDay = {
-        saved: false,
-        warning: decision.warning,
-        reasons: decision.reasons,
-        suggestedDates: decision.suggestedDates,
+
+    const link = `/manuals/${manual.slug}`;
+    let row: Record<string, unknown>;
+    if (template) {
+      const extra = template.notes?.[lang];
+      row = {
+        title:    template.title[lang],
+        type:     template.type,
+        category: template.category,
+        notes:    extra ? `${extra}\n${link}` : link,
       };
-      return res.status(200).json(body);
+    } else {
+      // A BD prep: the recommended hours go in the task's notes (its description)
+      const hours = hoursFor(prep!, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone);
+      const hoursLine = hours
+        ? (lang === 'he'
+            ? `מומלץ אחר הצהריים ${hours.afternoon.start}–${hours.afternoon.end}: התחילו לערבב ב-${hours.afternoon.stirFrom} ויישמו מיד בסיום, עד השקיעה. אפשרי גם בבוקר ${hours.morning.start}–${hours.morning.end}.`
+            : `Recommended: afternoon ${hours.afternoon.start}–${hours.afternoon.end}. Start stirring at ${hours.afternoon.stirFrom} and apply right after, before sunset. Also possible: morning ${hours.morning.start}–${hours.morning.end}.`)
+        : null;
+      row = {
+        title:    manual.title[lang],
+        type:     'biodynamic',
+        category: 'bd_prep',
+        notes:    hoursLine ? `${hoursLine}\n${link}` : link,
+      };
     }
-
-    // Saved on a day the calendar doesn't favour, because the gardener insisted
-    const warning: LocalizedText | null = decision.forced && !evaluatePrepDay(prep, date, days.find(d => d.date === date), history).good
-      ? {
-          he: `נוסף לפי בקשתכם, אבל ${date.split('-').reverse().join('.')} אינו יום מתאים ל${PREP_LABELS[prep].he} לפי הלוח.`,
-          en: `Added as you asked, but ${date} is not a good ${PREP_LABELS[prep].en} day by the calendar.`,
-        }
-      : null;
-
-    // The recommended hours go in the task's notes (its description)
-    const hours = hoursFor(prep, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone);
-    const hoursLine = hours
-      ? (lang === 'he'
-          ? `מומלץ אחר הצהריים ${hours.afternoon.start}–${hours.afternoon.end}: התחילו לערבב ב-${hours.afternoon.stirFrom} ויישמו מיד בסיום, עד השקיעה. אפשרי גם בבוקר ${hours.morning.start}–${hours.morning.end}.`
-          : `Recommended: afternoon ${hours.afternoon.start}–${hours.afternoon.end}. Start stirring at ${hours.afternoon.stirFrom} and apply right after, before sunset. Also possible: morning ${hours.morning.start}–${hours.morning.end}.`)
-      : null;
 
     const { data: task, error } = await db
       .from('garden_tasks')
       .insert({
         user_id:       req.user!.id,
         date,
-        title:         manual.title[lang],
-        type:          'biodynamic',
         status:        'pending',
-        category:      'bd_prep',
         priority:      'medium',
-        notes:         hoursLine ? `${hoursLine}\n/manuals/${manual.slug}` : `/manuals/${manual.slug}`,
         source_action: manualTaskSource(manual.slug),
+        ...row,
       })
       .select()
       .single();

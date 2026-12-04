@@ -6,6 +6,7 @@
 // poster paths resolved to public Supabase Storage URLs.
 
 import type { PrepCode } from '../constants/bdPrepRules';
+import type { ManualActivityCode } from '../constants/manualActivities';
 import type { PrepDayHours } from '../utils/prepHours';
 import type { ContentTag } from '../constants/contentTags';
 
@@ -69,22 +70,120 @@ export interface ManualCalculatorWidget {
   sources?: ManualDoseSource[];
 }
 
-export interface ManualTimingCheckWidget {
-  type: 'timingCheck';
-  prepCode: PrepCode;
+/** Constants for the compost-volume calculator (kept in the manual JSON). */
+export interface CompostVolumeParams {
+  /** Liters of compost for a 1 cm layer on 1 m² (= 10). */
+  litersPerM2PerCm: number;
+  /** Layer used when the soil test gave no recommendation. */
+  defaultLayerCm: number;
+  minLayerCm: number;
+  maxLayerCm: number;
+  wheelbarrowLiters: number;
+  bagLiters: number;
+  /** Default bed size shown in the inputs. */
+  defaultLengthM: number;
+  defaultWidthM: number;
 }
 
+export interface ManualCompostCalculatorWidget {
+  type: 'calculator';
+  kind: 'compost-volume';
+  params: CompostVolumeParams;
+  note?: LocalizedText;
+}
+
+/**
+ * "When, where you are?" — next good windows for the manual's activity.
+ * BD preps name `prepCode` (cooldown rules + hours apply); other work names
+ * `activity` (e.g. SOIL_WORK: moon / day quality only, no cooldown, no hours).
+ */
+export interface ManualTimingCheckWidget {
+  type: 'timingCheck';
+  prepCode?: PrepCode;
+  activity?: ManualActivityCode;
+}
+
+/** The calendar task an addToCalendar widget creates, when it is not a BD prep. */
+export interface ManualTaskTemplate {
+  title: LocalizedText;
+  /** The suggested date is the first good day on or after today + offsetDays. */
+  offsetDays: number;
+  /** garden_tasks.type */
+  type: 'maintenance' | 'custom';
+  /** garden_tasks.category (watering, planting, composting, general, …) */
+  category: string;
+  /** Day check for the suggested date and the live day badge; absent → any day. */
+  activityCode?: ManualActivityCode;
+  /** Added to the task's notes above the manual link. */
+  notes?: LocalizedText;
+}
+
+/**
+ * Add a task to the garden calendar. A BD prep manual (prepCode) books the
+ * next application with the cooldown rules; `task` books any other task.
+ */
 export interface ManualAddToCalendarWidget {
   type: 'addToCalendar';
-  prepCode: PrepCode;
+  prepCode?: PrepCode;
+  task?: ManualTaskTemplate;
+}
+
+/** One answer of a soil-test question. */
+export interface SoilTestOption {
+  id: string;
+  label: LocalizedText;
+}
+
+export interface SoilTestQuestion {
+  id: string;
+  prompt: LocalizedText;
+  options: SoilTestOption[];
+}
+
+/**
+ * Advice shown when every listed question has one of the listed answers
+ * (e.g. { "squeeze": ["sandy"] }). Rules are data, in the manual JSON.
+ */
+export interface SoilTestRule {
+  id: string;
+  when: Record<string, string[]>;
+  advice: LocalizedText;
+  /** Recommended compost layer (cm); the largest of the matching rules wins. */
+  compostCm?: number;
+}
+
+export interface ManualSoilTestWidget {
+  type: 'soilTest';
+  questions: SoilTestQuestion[];
+  rules: SoilTestRule[];
+  /** Shown when no rule matches (all answers look healthy). */
+  noIssues: { advice: LocalizedText; compostCm?: number };
+}
+
+/** A button to another guided manual (hidden when the viewer can't see it). */
+export interface ManualLinkWidget {
+  type: 'manualLink';
+  slug: string;
+  label: LocalizedText;
+}
+
+/** A button to an article (/articles/<slug>). */
+export interface ManualArticleLinkWidget {
+  type: 'articleLink';
+  slug: string;
+  label: LocalizedText;
 }
 
 export type ManualWidget =
   | ManualEquipmentWidget
   | ManualTimerWidget
   | ManualCalculatorWidget
+  | ManualCompostCalculatorWidget
   | ManualTimingCheckWidget
-  | ManualAddToCalendarWidget;
+  | ManualAddToCalendarWidget
+  | ManualSoilTestWidget
+  | ManualLinkWidget
+  | ManualArticleLinkWidget;
 
 export interface ManualStep {
   id: string;
@@ -156,9 +255,9 @@ export interface ResolvedManual extends Omit<Manual, 'steps'> {
 
 export interface ManualTimingDay {
   date: string;
-  /** Moon / node conditions fit the prep (descending + no node for 500). */
+  /** Moon / node conditions fit the activity (descending + no node for 500 and soil work). */
   astroOk: boolean;
-  /** The calendar marks this a spaced prep window (prep500Recommended…). */
+  /** The calendar marks this a spaced prep window (prep500Recommended…); for soil work: a root day. */
   calendarRecommended: boolean;
   /** No cooldown conflict with the garden's prep history. */
   cooldownOk: boolean;
@@ -174,7 +273,14 @@ export interface ManualTimingWindow {
 }
 
 export interface ManualTimingResponse {
-  prepCode: PrepCode;
+  /** What the windows are for (a BD prep or e.g. SOIL_WORK). */
+  activity: ManualActivityCode;
+  /** The BD prep, when the activity is one (cooldown + hours); else null. */
+  prepCode: PrepCode | null;
+  /** The window search starts this many days after today (addToCalendar task templates). */
+  offsetDays: number;
+  /** for=calendar with a task template: its default date (templateDefaultDate); else null. */
+  suggestedDate: string | null;
   gardenId: string;
   timezone: string;
   hemisphere: 'north' | 'south';
@@ -192,7 +298,8 @@ export interface ManualTimingResponse {
 
 /** GET /api/manuals/:slug/day?date= */
 export interface ManualDayResponse {
-  prepCode: PrepCode;
+  activity: ManualActivityCode;
+  prepCode: PrepCode | null;
   date: string;
   good: boolean;
   /** No cooldown conflict (a not-good day may still be bookable with force). */

@@ -11,6 +11,10 @@ import {
   type ManualListItem,
   type ResolvedManual,
   type PrepEvent,
+  type ManualActivityCode,
+  type ManualTaskTemplate,
+  type ManualAddToCalendarWidget,
+  type ManualTimingCheckWidget,
 } from '@gina-haya/shared';
 import { db } from '../db/client';
 
@@ -67,6 +71,31 @@ export function getManualFor(slug: string, viewerEmail: string | null | undefine
   if (!manual) return null;
   if (manual.needsReview && !isAdminEmail(viewerEmail)) return null;
   return manual;
+}
+
+// ── What a manual times / books ──────────────────────────────────────────────
+
+function widgetsOf<T extends { type: string }>(manual: Manual, type: T['type']): T[] {
+  return manual.steps.flatMap(s => (s.widget && s.widget.type === type ? [s.widget as unknown as T] : []));
+}
+
+/**
+ * The activity the timing widget checks: the manual's BD prep, else the
+ * timingCheck widget's activity, else the calendar task's. null: nothing to time.
+ */
+export function timingActivity(manual: Manual): ManualActivityCode | null {
+  const check = widgetsOf<ManualTimingCheckWidget>(manual, 'timingCheck')[0];
+  return manual.prepCode ?? check?.prepCode ?? check?.activity ?? calendarTarget(manual).activity;
+}
+
+/**
+ * What the addToCalendar widget books: a task template (any task), or the
+ * manual's BD prep. `activity` drives the day check (null: any day is fine).
+ */
+export function calendarTarget(manual: Manual): { activity: ManualActivityCode | null; template: ManualTaskTemplate | null } {
+  const w = widgetsOf<ManualAddToCalendarWidget>(manual, 'addToCalendar')[0];
+  if (w?.task) return { activity: w.task.activityCode ?? null, template: w.task };
+  return { activity: w?.prepCode ?? manual.prepCode ?? null, template: null };
 }
 
 // ── Storage URLs ─────────────────────────────────────────────────────────────

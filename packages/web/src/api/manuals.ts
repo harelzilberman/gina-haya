@@ -14,13 +14,16 @@ export const manualsApi = {
   get: (slug: string, token?: string) =>
     api.get<ResolvedManual>(`/api/manuals/${encodeURIComponent(slug)}`, token),
 
-  timing: (slug: string, token: string, gardenId?: string | null) =>
-    api.get<ManualTimingResponse>(
-      `/api/manuals/${encodeURIComponent(slug)}/timing${gardenId ? `?gardenId=${encodeURIComponent(gardenId)}` : ''}`,
-      token,
-    ),
+  /** forCalendar: the addToCalendar widget's activity and offset (task templates). */
+  timing: (slug: string, token: string, gardenId?: string | null, forCalendar = false) => {
+    const q = new URLSearchParams();
+    if (gardenId) q.set('gardenId', gardenId);
+    if (forCalendar) q.set('for', 'calendar');
+    const qs = q.toString();
+    return api.get<ManualTimingResponse>(`/api/manuals/${encodeURIComponent(slug)}/timing${qs ? `?${qs}` : ''}`, token);
+  },
 
-  /** Is `date` a good day for the manual's prep, why, and the hours. */
+  /** Is `date` a good day for the manual's prep / activity, why, and the hours. */
   day: (slug: string, date: string, token: string, gardenId?: string | null) =>
     api.get<ManualDayResponse>(
       `/api/manuals/${encodeURIComponent(slug)}/day?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,

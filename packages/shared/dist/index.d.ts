@@ -22,4 +22,7 @@ export * from './utils/prepDayCheck';
 export * from './constants/contentTags';
 export * from './utils/contentMatch';
 export * from './utils/taskHygiene';
+export * from './constants/manualActivities';
+export * from './utils/compostVolume';
+export * from './utils/soilTest';
 //# sourceMappingURL=index.d.ts.map

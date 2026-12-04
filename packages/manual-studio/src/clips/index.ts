@@ -1,5 +1,8 @@
 import type React from 'react';
 import { Bd500Gather, Bd500Water, Bd500Stir, Bd500Timing, Bd500Spray, Bd500Done } from './bd500';
+import {
+  BedprepGather, BedprepTiming, BedprepSoiltest, BedprepWeeds, BedprepLoosen, BedprepCompost, BedprepMulch, BedprepDone,
+} from './bedprep';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -12,4 +15,13 @@ export const CLIPS: Record<string, React.FC> = {
   'bd500-timing': Bd500Timing,
   'bd500-spray':  Bd500Spray,
   'bd500-done':   Bd500Done,
+  // bed-prep (step "bd500" reuses bd500-spray)
+  'bedprep-gather':   BedprepGather,
+  'bedprep-timing':   BedprepTiming,
+  'bedprep-soiltest': BedprepSoiltest,
+  'bedprep-weeds':    BedprepWeeds,
+  'bedprep-loosen':   BedprepLoosen,
+  'bedprep-compost':  BedprepCompost,
+  'bedprep-mulch':    BedprepMulch,
+  'bedprep-done':     BedprepDone,
 };

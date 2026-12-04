@@ -7,6 +7,7 @@ import assert from 'assert';
 import articlesData from '../data/articles.json';
 import manualsIndex from '../data/manuals/index.json';
 import bd500 from '../data/manuals/bd500.json';
+import bedPrep from '../data/manuals/bed-prep.json';
 import {
   normalizeForMatch,
   tagsInText,
@@ -48,10 +49,14 @@ for (const m of manualsIndex) {
   assert.ok(m.tags.length > 0 && m.tags.every(isContentTag), `manual ${m.slug} tags`);
 }
 assert.deepEqual(bd500.tags, manualsIndex.find(m => m.slug === 'bd500')!.tags, 'bd500.json and index.json agree');
+assert.deepEqual(bedPrep.tags, manualsIndex.find(m => m.slug === 'bed-prep')!.tags, 'bed-prep.json and index.json agree');
 assert.ok(CONTENT_TAG_SLUGS.length >= 11);
 
 const articles = rawArticles.filter(a => !a.comingSoon).map(articleToContentItem);
-const manuals = [manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://example/poster.jpg')];
+const manuals = [
+  manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://example/poster.jpg'),
+  manualToContentItem({ ...bedPrep, tags: bedPrep.tags }, 'https://example/bed.jpg'),
+];
 
 // ── relatedContentForTask ───────────────────────────────────────────────────
 
@@ -102,6 +107,23 @@ const manuals = [manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://ex
 {
   const r = relatedContentForTask({ title: 'לקנות כפפות חדשות', type: 'custom' }, articles, manuals);
   assert.deepEqual(r, []);
+}
+
+// Soil / bed tasks → the bed-prep manual first
+{
+  assert.deepEqual(tagsInText(normalizeForMatch('הכנת ערוגה')), ['soil']);
+  for (const title of ['הכנת ערוגה', 'ערוגה חדשה', 'קומפוסט לערוגה', 'להכין ערוגה חדשה לעגבניות', 'Prepare a new garden bed']) {
+    const r = relatedContentForTask({ title, type: 'custom', category: 'general' }, articles, manuals);
+    assert.equal(r[0]?.slug, 'bed-prep', `${title} → bed-prep first, got ${r.map(x => x.slug).join(', ')}`);
+    assert.equal(r[0].type, 'manual');
+  }
+  // The task the manual books ("bed ready for planting") links back to it
+  const own = relatedContentForTask({ title: 'הערוגה מוכנה לשתילה', type: 'maintenance', category: 'planting', source_action: 'manual:bed-prep' }, articles, manuals);
+  assert.equal(own[0].slug, 'bed-prep');
+  // A BD 500 task still goes to the BD 500 manual, not the bed manual
+  const bd = relatedContentForTask({ title: 'פרפרט 500', category: 'bd_prep', type: 'biodynamic', source_action: 'prep500' }, articles, manuals);
+  assert.equal(bd[0].slug, 'bd500');
+  assert.equal(bd[0].type, 'manual');
 }
 
 // ── searchContent ───────────────────────────────────────────────────────────

@@ -1,0 +1,284 @@
+{
+  "slug": "bed-prep",
+  "tags": ["soil", "compost", "bd500", "sowing"],
+  "version": 1,
+  "needsReview": true,
+  "category": "soil",
+  "title": {
+    "he": "הכנת ערוגה ביודינמית",
+    "en": "Preparing a biodynamic bed"
+  },
+  "summary": {
+    "he": "מכינים ערוגה חיה: מכירים את האדמה, מאווררים בלי להפוך, מוסיפים קומפוסט, מעירים אותה עם 500 ומכסים בחיפוי.",
+    "en": "Making a living bed: get to know the soil, loosen it without turning, add compost, wake it with 500 and cover it with mulch."
+  },
+  "estimatedMinutes": 120,
+  "steps": [
+    {
+      "id": "gather",
+      "title": {
+        "he": "מה צריך",
+        "en": "What you need"
+      },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נכין יחד ערוגה חיה. בואו נאסוף כלים, קומפוסט טוב והרבה סבלנות.",
+        "en": "Hello-hello! Today we'll make a living bed together. Let's gather tools, good compost and lots of patience."
+      },
+      "clip": "bedprep-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          { "icon": "🪏", "text": { "he": "קלשון חפירה או קלשון אוורור רחב", "en": "A digging fork or a wide broadfork" } },
+          { "icon": "🧹", "text": { "he": "מגרפה", "en": "A rake" } },
+          { "icon": "🛒", "text": { "he": "מריצה או דליים", "en": "A wheelbarrow or buckets" } },
+          { "icon": "🟫", "text": { "he": "קומפוסט בשל, עדיף ביודינמי", "en": "Mature compost, biodynamic if you can" } },
+          { "icon": "🌾", "text": { "he": "חיפוי: קש, עלים יבשים או גזם קצוץ", "en": "Mulch: straw, dry leaves or chopped prunings" } },
+          { "icon": "🫙", "text": { "he": "פרפרט 500 וציוד ליישום", "en": "BD 500 and what you need to apply it" } },
+          { "icon": "🧤", "text": { "he": "כפפות", "en": "Gloves" } }
+        ]
+      }
+    },
+    {
+      "id": "timing",
+      "title": {
+        "he": "מתי עובדים באדמה",
+        "en": "When to work the soil"
+      },
+      "chupchuLine": {
+        "he": "ה... האדמה מקשיבה לירח! עובדים בה בימי ירח יורד, כשהיא לחה אבל לא בוצית.",
+        "en": "The... the soil listens to the moon! Work it on descending-moon days, when it's moist but not muddy."
+      },
+      "body": {
+        "he": "הזמן הטוב לעבודת אדמה הוא בימי ירח יורד, ועדיף בימי שורש. בדקו את הלחות: קחו אגרוף אדמה ולחצו. אם היא נדבקת ונמרחת כמו פלסטלינה, היא רטובה מדי, חכו יום או יומיים. אם היא יבשה ומתפוררת לאבק, השקו יום לפני.",
+        "en": "The best time for soil work is on descending-moon days, ideally root days. Check the moisture: take a fistful of soil and squeeze. If it sticks and smears like modelling clay, it's too wet: wait a day or two. If it's dry and crumbles to dust, water it the day before."
+      },
+      "clip": "bedprep-timing",
+      "widget": {
+        "type": "timingCheck",
+        "activity": "SOIL_WORK"
+      }
+    },
+    {
+      "id": "soil-test",
+      "title": {
+        "he": "מכירים את האדמה",
+        "en": "Getting to know your soil"
+      },
+      "chupchuLine": {
+        "he": "בואו נכיר את האדמה שלכם: חופרים קצת, סופרים תולעים ומרגישים אותה ביד.",
+        "en": "Let's meet your soil: dig a little, count the worms and feel it in your hand."
+      },
+      "body": {
+        "he": "חפרו גוש אדמה בעומק כף חפירה, כ-20 ס\"מ, והניחו אותו על שקית. ספרו את התולעים. אחר כך לחצו אגרוף אדמה לחה בכף היד ופתחו: אדמה טובה מחזיקה צורה ומתפוררת כשנוגעים בה.",
+        "en": "Dig out a clod one spade deep, about 20 cm, and set it on a bag. Count the worms. Then squeeze a fistful of moist soil in your palm and open it: good soil holds its shape and crumbles when you touch it."
+      },
+      "clip": "bedprep-soiltest",
+      "widget": {
+        "type": "soilTest",
+        "questions": [
+          {
+            "id": "worms",
+            "prompt": { "he": "כמה תולעים מצאתם?", "en": "How many worms did you find?" },
+            "options": [
+              { "id": "none", "label": { "he": "אין", "en": "None" } },
+              { "id": "few", "label": { "he": "1–4", "en": "1–4" } },
+              { "id": "some", "label": { "he": "5–9", "en": "5–9" } },
+              { "id": "many", "label": { "he": "10 ומעלה", "en": "10 or more" } }
+            ]
+          },
+          {
+            "id": "squeeze",
+            "prompt": { "he": "מה קרה לאגרוף האדמה?", "en": "What did the squeezed soil do?" },
+            "options": [
+              { "id": "sandy", "label": { "he": "מתפוררת מיד, גרגרית", "en": "Falls apart at once, gritty" } },
+              { "id": "good", "label": { "he": "מחזיקה צורה ומתפוררת במגע", "en": "Holds its shape, crumbles at a touch" } },
+              { "id": "clay", "label": { "he": "דביקה ונמרחת", "en": "Sticky and smears" } }
+            ]
+          },
+          {
+            "id": "smell",
+            "prompt": { "he": "איך היא מריחה?", "en": "How does it smell?" },
+            "options": [
+              { "id": "forest", "label": { "he": "ריח יער נעים", "en": "A pleasant forest smell" } },
+              { "id": "faint", "label": { "he": "כמעט בלי ריח", "en": "Hardly any smell" } },
+              { "id": "sour", "label": { "he": "ריח חמוץ או רקוב", "en": "Sour or rotten" } }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "sandy",
+            "when": { "squeeze": ["sandy"] },
+            "advice": {
+              "he": "אדמה חולית מאבדת מים ומזון מהר. הוסיפו שכבת קומפוסט עבה יותר (4–5 ס\"מ) וחיפוי עבה.",
+              "en": "Sandy soil loses water and food fast. Add a thicker compost layer (4–5 cm) and a thick mulch."
+            },
+            "compostCm": 4.5
+          },
+          {
+            "id": "clay",
+            "when": { "squeeze": ["clay"] },
+            "advice": {
+              "he": "אדמה חרסיתית: לעולם אל תעבדו בה כשהיא רטובה. קומפוסט וחיפוי ישפרו אותה עם הזמן. אל תוסיפו חול לבד.",
+              "en": "Clay soil: never work it when it's wet. Compost and mulch will improve it over time. Don't add sand on its own."
+            }
+          },
+          {
+            "id": "few-worms",
+            "when": { "worms": ["none", "few"] },
+            "advice": {
+              "he": "מעט תולעים: האדמה רעבה. קומפוסט, חיפוי ו-500 יחזירו אותן.",
+              "en": "Few worms: the soil is hungry. Compost, mulch and 500 will bring them back."
+            }
+          },
+          {
+            "id": "sour",
+            "when": { "smell": ["sour"] },
+            "advice": {
+              "he": "ריח חמוץ מעיד על מים עומדים. שקלו ערוגה מוגבהת ובדקו ניקוז.",
+              "en": "A sour smell means standing water. Consider a raised bed and check the drainage."
+            }
+          }
+        ],
+        "noIssues": {
+          "advice": {
+            "he": "אדמה חיה ובריאה! שכבת קומפוסט דקה (2–3 ס\"מ) מספיקה.",
+            "en": "Living, healthy soil! A thin compost layer (2–3 cm) is enough."
+          },
+          "compostCm": 2.5
+        }
+      }
+    },
+    {
+      "id": "weeds",
+      "title": {
+        "he": "מנקים בעדינות",
+        "en": "Weeding gently"
+      },
+      "chupchuLine": {
+        "he": "עשבים הם לא אויבים, הם מספרים לנו על האדמה. מוציאים אותם עם השורשים ושולחים לקומפוסט.",
+        "en": "Weeds aren't enemies, they tell us about the soil. Pull them out roots and all, and send them to the compost."
+      },
+      "body": {
+        "he": "עקרו עשבים ביד או בכלי, יחד עם השורשים. עשבים בלי זרעים הולכים לערימת הקומפוסט. אל תשאירו את האדמה חשופה לזמן רב.",
+        "en": "Pull weeds by hand or with a tool, roots and all. Weeds without seeds go on the compost pile. Don't leave the soil bare for long."
+      },
+      "warning": {
+        "he": "אל תשתמשו בקוטלי עשבים. הם פוגעים בחיים שבאדמה, ושאריות שלהם מזיקות גם לפרפרטים הביודינמיים.",
+        "en": "Don't use herbicides. They harm the life in the soil, and their residues also damage the biodynamic preparations."
+      },
+      "clip": "bedprep-weeds"
+    },
+    {
+      "id": "loosen",
+      "title": {
+        "he": "מאווררים בלי להפוך",
+        "en": "Loosening without turning"
+      },
+      "chupchuLine": {
+        "he": "לא הופכים את האדמה! תוקעים את הקלשון, מנענעים קצת, והשכבות נשארות במקומן.",
+        "en": "We don't turn the soil! Push the fork in, rock it a little, and the layers stay where they are."
+      },
+      "body": {
+        "he": "תקעו את הקלשון לעומק 20–30 ס\"מ, נענעו קדימה ואחורה כדי לפתוח סדקים, הוציאו והתקדמו 15–20 ס\"מ. אל תהפכו את הגוש: בשכבה העליונה חיים יצורים שצריכים אוויר, והשכבה התחתונה לא אוהבת שמש. שמרו על רוחב ערוגה של עד 1.2 מטר, ואחרי האוורור עבדו רק מהשבילים, בלי לדרוך על הערוגה.",
+        "en": "Push the fork 20–30 cm deep, rock it back and forth to open cracks, pull it out and move 15–20 cm along. Don't flip the clod: creatures that need air live in the top layer, and the lower layer doesn't like the sun. Keep the bed at most 1.2 m wide, and after loosening work only from the paths, without stepping on the bed."
+      },
+      "clip": "bedprep-loosen"
+    },
+    {
+      "id": "compost",
+      "title": {
+        "he": "מוסיפים קומפוסט",
+        "en": "Adding compost"
+      },
+      "chupchuLine": {
+        "he": "עכשיו האוכל של האדמה: שכבת קומפוסט בשל מלמעלה, כמו שמיכה מזינה.",
+        "en": "Now the soil's food: a layer of mature compost on top, like a nourishing blanket."
+      },
+      "body": {
+        "he": "פזרו שכבה של 2–5 ס\"מ קומפוסט בשל על פני הערוגה. ערבבו קלות בחמשת הסנטימטרים העליונים במגרפה, או השאירו מלמעלה. קומפוסט בשל מריח כמו אדמת יער, ואי אפשר לזהות בו את החומרים המקוריים.",
+        "en": "Spread a 2–5 cm layer of mature compost over the bed. Mix it lightly into the top five centimeters with a rake, or leave it on top. Mature compost smells like forest soil, and you can't recognize the original materials in it."
+      },
+      "clip": "bedprep-compost",
+      "widget": {
+        "type": "calculator",
+        "kind": "compost-volume",
+        "params": {
+          "litersPerM2PerCm": 10,
+          "defaultLayerCm": 3,
+          "minLayerCm": 1,
+          "maxLayerCm": 8,
+          "wheelbarrowLiters": 80,
+          "bagLiters": 50,
+          "defaultLengthM": 3,
+          "defaultWidthM": 1.2
+        }
+      }
+    },
+    {
+      "id": "bd500",
+      "title": {
+        "he": "מעירים את האדמה עם 500",
+        "en": "Waking the soil with 500"
+      },
+      "chupchuLine": {
+        "he": "ה... הנה הקסם הביודינמי! פרפרט 500 על הערוגה החדשה מעורר את החיים באדמה ועוזר לשורשים.",
+        "en": "The... here's the biodynamic magic! BD 500 on the new bed wakes up the life in the soil and helps the roots."
+      },
+      "body": {
+        "he": "יישמו פרפרט 500 על הערוגה אחרי הקומפוסט ולפני החיפוי, אחר הצהריים כשהשמש נמוכה. כל ההוראות נמצאות במדריך יישום פרפרט 500.",
+        "en": "Apply BD 500 to the bed after the compost and before the mulch, in the afternoon when the sun is low. All the instructions are in the BD 500 manual."
+      },
+      "clip": "bd500-spray",
+      "widget": {
+        "type": "manualLink",
+        "slug": "bd500",
+        "label": { "he": "פתחו את מדריך פרפרט 500", "en": "Open the BD 500 manual" }
+      }
+    },
+    {
+      "id": "mulch",
+      "title": {
+        "he": "מכסים ונותנים לנוח",
+        "en": "Covering and letting it rest"
+      },
+      "chupchuLine": {
+        "he": "אדמה אוהבת להיות מכוסה. שמים חיפוי, משקים בעדינות, ונותנים לה לנוח כשבועיים.",
+        "en": "Soil loves to be covered. Lay mulch, water gently, and let it rest for about two weeks."
+      },
+      "body": {
+        "he": "כסו את הערוגה ב-5–10 ס\"מ קש, עלים יבשים או גזם קצוץ. השקו בעדינות. תנו לערוגה לנוח שבוע או שבועיים לפני שתילה. כשתשתלו, פשוט הזיזו את החיפוי הצידה. אם לא תשתלו בקרוב, זרעו זבל ירוק.",
+        "en": "Cover the bed with 5–10 cm of straw, dry leaves or chopped prunings. Water gently. Let the bed rest for a week or two before planting. When you plant, just move the mulch aside. If you won't plant soon, sow a green manure."
+      },
+      "clip": "bedprep-mulch",
+      "widget": {
+        "type": "articleLink",
+        "slug": "green-manure",
+        "label": { "he": "מה זה זבל ירוק?", "en": "What is green manure?" }
+      }
+    },
+    {
+      "id": "done",
+      "title": {
+        "he": "הערוגה מוכנה",
+        "en": "The bed is ready"
+      },
+      "chupchuLine": {
+        "he": "הערוגה מוכנה-מוכנה! עוד שבועיים היא תחכה לזרעים שלכם. צ'יפ ✦",
+        "en": "The bed is ready-ready! In two weeks it will be waiting for your seeds. Chip ✦"
+      },
+      "clip": "bedprep-done",
+      "widget": {
+        "type": "addToCalendar",
+        "task": {
+          "title": { "he": "הערוגה מוכנה לשתילה", "en": "The bed is ready for planting" },
+          "offsetDays": 14,
+          "type": "maintenance",
+          "category": "planting",
+          "activityCode": "SOIL_WORK",
+          "notes": { "he": "הזיזו את החיפוי הצידה ושתלו או זרעו.", "en": "Move the mulch aside and plant or sow." }
+        }
+      }
+    }
+  ]
+}

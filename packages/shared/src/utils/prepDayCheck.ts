@@ -10,16 +10,69 @@ import {
   type PrepDayLike,
   type PrepEvent,
 } from '../constants/bdPrepRules';
+import { MANUAL_ACTIVITY_LABELS, isPrepCode, type ManualActivityCode } from '../constants/manualActivities';
+import type { BiodynamicDay } from '../types/calendar';
 import type { LocalizedText } from '../types/manual';
 
 // ── Is this a good day for the prep? ─────────────────────────────────────────
 //
 // One place for the day check used by the manuals API: the timing widget
 // (today), GET /api/manuals/:slug/day and POST /api/manuals/:slug/schedule.
-// A good day = the moon / node condition fits (isPrepAstroWindow) AND no
+// A BD prep: good = the moon / node condition fits (isPrepAstroWindow) AND no
 // cooldown conflict with the garden's prep history (findPrepConflict).
+// SOIL_WORK (isSoilWorkDay): descending moon, no node, no perigee; a root day
+// is the calendar's pick. No cooldown.
 
-export type PrepDayInput = PrepDayLike & { date: string };
+/** The calendar fields the day checks read (a BiodynamicDay fits). */
+export type ActivityDayLike = PrepDayLike & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'dayType'>>;
+export type PrepDayInput = ActivityDayLike & { date: string };
+
+/** Soil work: descending moon (hemisphere rule already applied), not a node or perigee day. */
+export function isSoilWorkDay(day: ActivityDayLike): boolean {
+  const node = day.nodeBlackoutToday ?? day.nodeActive;
+  return !node && !day.perigeeActive && day.ascendingDescending === 'descending';
+}
+
+/** The moon / day condition for any activity. */
+export function isActivityAstroWindow(activity: ManualActivityCode, day: ActivityDayLike): boolean {
+  return isPrepCode(activity) ? isPrepAstroWindow(activity, day) : isSoilWorkDay(day);
+}
+
+/** The calendar's pick: the prep window flag; for soil work a good root day. */
+export function isActivityCalendarRecommended(activity: ManualActivityCode, day: ActivityDayLike): boolean {
+  return isPrepCode(activity) ? isPrepCalendarRecommended(activity, day) : isSoilWorkDay(day) && day.dayType === 'root';
+}
+
+function soilWorkReasons(day: ActivityDayLike | undefined, today: boolean): LocalizedText[] {
+  if (!day) {
+    return [today
+      ? { he: 'אין נתוני לוח ביודינמי להיום.', en: 'No biodynamic calendar data for today.' }
+      : { he: 'אין נתוני לוח ביודינמי ליום הזה.', en: 'No biodynamic calendar data for this day.' }];
+  }
+  const reasons: LocalizedText[] = [];
+  const onDayHe = today ? 'היום' : 'ביום הזה';
+  const onDayEn = today ? 'today' : 'on this day';
+  if (day.nodeBlackoutToday ?? day.nodeActive) {
+    reasons.push(today
+      ? { he: 'היום יום צומת — נותנים לאדמה לנוח.', en: 'Today is a node day — let the soil rest.' }
+      : { he: 'זה יום צומת — נותנים בו לאדמה לנוח.', en: 'This is a node day — let the soil rest.' });
+  }
+  if (day.perigeeActive) {
+    reasons.push({
+      he: `הירח קרוב לכדור הארץ (פריגאה) ${onDayHe} — עדיף לא לעבוד באדמה.`,
+      en: `The moon is at perigee ${onDayEn} — better not to work the soil.`,
+    });
+  }
+  reasons.push(day.ascendingDescending === 'descending'
+    ? { he: `הירח יורד ${onDayHe} ✓`, en: `The moon is descending ${onDayEn} ✓` }
+    : { he: `הירח עולה ${onDayHe} — עבודת אדמה מחכה לירח יורד.`, en: `The moon is ascending ${onDayEn} — soil work waits for a descending moon.` });
+  if (isSoilWorkDay(day) && day.dayType === 'root') {
+    reasons.push(today
+      ? { he: 'היום יום שורש — הכי טוב לעבודת אדמה ✓', en: 'Today is a root day — the best for soil work ✓' }
+      : { he: 'זה יום שורש — הכי טוב לעבודת אדמה ✓', en: 'This is a root day — the best for soil work ✓' });
+  }
+  return reasons;
+}
 
 export interface PrepDayVerdict {
   date: string;
@@ -37,11 +90,12 @@ export interface PrepDayVerdict {
  * 'date' for a chosen date ("הירח יורד ביום הזה").
  */
 export function prepDayReasons(
-  prep: PrepCode,
-  day: PrepDayLike | undefined,
+  prep: ManualActivityCode,
+  day: ActivityDayLike | undefined,
   conflict: PrepConflict | null,
   when: 'today' | 'date' = 'date',
 ): LocalizedText[] {
+  if (!isPrepCode(prep)) return soilWorkReasons(day, when === 'today');
   const reasons: LocalizedText[] = [];
   const label = PREP_LABELS[prep];
   const today = when === 'today';
@@ -79,21 +133,24 @@ export function prepDayReasons(
   return reasons;
 }
 
-/** The verdict for one date (`day` undefined: no calendar data → not good). */
+/**
+ * The verdict for one date (`day` undefined: no calendar data → not good).
+ * `prep` may be any manual activity; only BD preps have a cooldown.
+ */
 export function evaluatePrepDay(
-  prep: PrepCode,
+  prep: ManualActivityCode,
   date: string,
-  day: PrepDayLike | undefined,
+  day: ActivityDayLike | undefined,
   history: PrepEvent[],
   when: 'today' | 'date' = 'date',
 ): PrepDayVerdict {
-  const conflict = findPrepConflict(prep, date, history);
-  const astroOk = !!day && isPrepAstroWindow(prep, day);
+  const conflict = isPrepCode(prep) ? findPrepConflict(prep, date, history) : null;
+  const astroOk = !!day && isActivityAstroWindow(prep, day);
   return {
     date,
     good: astroOk && !conflict,
     astroOk,
-    calendarRecommended: !!day && isPrepCalendarRecommended(prep, day),
+    calendarRecommended: !!day && isActivityCalendarRecommended(prep, day),
     cooldownOk: !conflict,
     conflict,
     reasons: prepDayReasons(prep, day, conflict, when),
@@ -113,7 +170,7 @@ export type ScheduleDecision =
   | { kind: 'ok'; forced: boolean };
 
 export interface ScheduleInput {
-  prep: PrepCode;
+  prep: ManualActivityCode;
   date: string;
   /** Earliest date a suggestion may fall on (the garden's today). */
   today: string;
@@ -133,7 +190,7 @@ function dayDistance(a: string, b: string): number {
  * the earlier date wins. Good = moon / node fit and no cooldown conflict.
  */
 export function suggestPrepDates(
-  prep: PrepCode,
+  prep: ManualActivityCode,
   date: string,
   today: string,
   days: PrepDayInput[],
@@ -142,7 +199,7 @@ export function suggestPrepDates(
 ): string[] {
   return days
     .filter(d => d.date >= today && d.date !== date)
-    .filter(d => isPrepAstroWindow(prep, d) && !findPrepConflict(prep, d.date, history))
+    .filter(d => isActivityAstroWindow(prep, d) && !(isPrepCode(prep) && findPrepConflict(prep, d.date, history)))
     .map(d => d.date)
     .sort((a, b) => dayDistance(a, date) - dayDistance(b, date) || a.localeCompare(b))
     .slice(0, max)
@@ -151,13 +208,13 @@ export function suggestPrepDates(
 
 export function decideManualSchedule(input: ScheduleInput): ScheduleDecision {
   const { prep, date, today, days, history, force } = input;
-  const conflict = findPrepConflict(prep, date, history);
+  const conflict = isPrepCode(prep) ? findPrepConflict(prep, date, history) : null;
   if (conflict) {
     return {
       kind: 'cooldown',
       conflict,
-      reason: describePrepConflict(prep, conflict),
-      earliestAllowedDate: earliestAllowedPrepDate(prep, date, history),
+      reason: describePrepConflict(prep as PrepCode, conflict),
+      earliestAllowedDate: earliestAllowedPrepDate(prep as PrepCode, date, history),
     };
   }
   if (force) return { kind: 'ok', forced: true };
@@ -166,7 +223,7 @@ export function decideManualSchedule(input: ScheduleInput): ScheduleDecision {
   const verdict = evaluatePrepDay(prep, date, day, history, 'date');
   if (verdict.good) return { kind: 'ok', forced: false };
 
-  const label = PREP_LABELS[prep];
+  const label = MANUAL_ACTIVITY_LABELS[prep];
   return {
     kind: 'notGoodDay',
     warning: {
@@ -176,4 +233,32 @@ export function decideManualSchedule(input: ScheduleInput): ScheduleDecision {
     reasons: verdict.reasons.filter(r => !r.he.endsWith('✓')),
     suggestedDates: suggestPrepDates(prep, date, today, days, history),
   };
+}
+
+// ── addToCalendar task templates ─────────────────────────────────────────────
+
+/**
+ * The suggested date for a manual's task template: the first good day for its
+ * activity on or after today + offsetDays (searching `days`); with no activity,
+ * or no good day in `days`, today + offsetDays itself.
+ */
+export function templateDefaultDate(
+  template: { offsetDays: number; activityCode?: ManualActivityCode },
+  today: string,
+  days: PrepDayInput[],
+  history: PrepEvent[] = [],
+): string {
+  const from = addDaysUTC(today, Math.max(0, Math.round(template.offsetDays)));
+  const activity = template.activityCode;
+  if (!activity) return from;
+  const good = days
+    .filter(d => d.date >= from)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .find(d => evaluatePrepDay(activity, d.date, d, history).good);
+  return good?.date ?? from;
+}
+
+function addDaysUTC(iso: string, n: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10);
 }

@@ -48,7 +48,7 @@ export declare const CONTENT_TAGS: {
     readonly soil: {
         readonly he: "קרקע";
         readonly en: "Soil";
-        readonly keywords: readonly ["קרקע", "אדמה", "חיפוי", "חיפוי קרקע", "מבנה קרקע", "soil", "mulch", "mulching"];
+        readonly keywords: readonly ["קרקע", "אדמה", "חיפוי", "חיפוי קרקע", "מבנה קרקע", "ערוגה", "ערוגות", "ערוגה חדשה", "הכנת ערוגה", "הכנת קרקע", "עיבוד קרקע", "עיבוד אדמה", "אוורור", "קלשון", "soil", "mulch", "mulching", "garden bed", "new bed", "bed prep", "broadfork"];
     };
     readonly watering: {
         readonly he: "השקיה";
