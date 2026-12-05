@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ResolvedManual } from '@gina-haya/shared';
+import { stepWidgets } from '@gina-haya/shared';
 import { ManualWidgetView } from './widgets';
 import './manuals.css';
 
@@ -182,7 +183,9 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
             <p>{current.warning[lang]}</p>
           </div>
         )}
-        {current.widget && <ManualWidgetView key={current.id} widget={current.widget} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} />}
+        {stepWidgets(current).map((w, i) => (
+          <ManualWidgetView key={`${current.id}-${i}`} widget={w} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} />
+        ))}
       </div>
 
       <div className="mp-nav">

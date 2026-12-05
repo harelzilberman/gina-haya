@@ -18,6 +18,9 @@ import { TeaGather, TeaSetup, TeaBrew, TeaApply, TeaDone } from './tea';
 import { NettleGather, NettleCut, NettleFerment, NettleUse, NettleDone } from './nettle';
 import { HorsetailGather, HorsetailBoil, HorsetailCool, HorsetailApply, HorsetailDone } from './horsetail';
 import { CppGather, CppTiming, CppDose, CppApply, CppDone } from './cppapply';
+import {
+  GarlicGather, GarlicProblem, GarlicSteep, GarlicStrain, GarlicTest, GarlicSpray, GarlicPlan, GarlicDone,
+} from './garlic';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -99,4 +102,13 @@ export const CLIPS: Record<string, React.FC> = {
   'cpp-dose':   CppDose,
   'cpp-apply':  CppApply,
   'cpp-done':   CppDone,
+  // garlic-spray
+  'garlic-gather':  GarlicGather,
+  'garlic-problem': GarlicProblem,
+  'garlic-steep':   GarlicSteep,
+  'garlic-strain':  GarlicStrain,
+  'garlic-test':    GarlicTest,
+  'garlic-spray':   GarlicSpray,
+  'garlic-plan':    GarlicPlan,
+  'garlic-done':    GarlicDone,
 };

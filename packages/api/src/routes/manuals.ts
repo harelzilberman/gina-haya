@@ -8,6 +8,9 @@ import {
   decideManualSchedule,
   templateDefaultDate,
   isPrepCode,
+  dayHours,
+  treatmentPlanRows,
+  type ManualHoursResponse,
   type ManualActivityCode,
   type PrepDayHours,
   type LocalizedText,
@@ -226,17 +229,47 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
   }
 });
 
+// GET /api/manuals/:slug/hours?date=YYYY-MM-DD&gardenId= — spraying hours of a treatment plan's day
+// (morning + late afternoon from the plan's hours rule, at the garden's location)
+manualsRouter.get('/:slug/hours', verifyToken, async (req, res) => {
+  const manual = getManualFor(req.params.slug, req.user!.email);
+  if (!manual) return res.status(404).json({ error: 'manual_not_found' });
+  const rule = calendarTarget(manual).plan?.hours;
+  if (!rule) return res.status(400).json({ error: 'manual_has_no_hours' });
+  if (!isIsoDate(req.query.date)) {
+    return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
+  }
+  const date = req.query.date;
+  try {
+    const g = await loadGarden(req, req.query.gardenId);
+    if ('error' in g) return res.status(g.status).json({ error: g.error });
+    const zone = getGardenZone(g.garden);
+    const coords = gardenSunCoords(g.garden, zone.timezone);
+    const body: ManualHoursResponse = {
+      date,
+      hours: coords ? dayHours(rule, date, coords.lat, coords.lon, zone.timezone) : null,
+      maxTempC: rule.maxTempC,
+    };
+    res.json(body);
+  } catch (err: any) {
+    console.error('[GET /api/manuals/:slug/hours]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
 // POST /api/manuals/:slug/schedule { gardenId, date, lang?, force? }
 //   cooldown conflict      → 409 prep_cooldown (BD preps only; never overridable)
 //   not a good day         → 200 { saved: false, warning, reasons, suggestedDates } (nothing saved)
 //   good day, or force     → 201 { saved: true, task, warning } (a garden_tasks row)
 // A task template (bed-prep: "bed ready for planting") books its own title / type /
 // category; its activityCode (if any) is the day check. BD preps book the prep.
+// A plan (garlic-spray: treatmentPlan) books all its tasks from `date` (the start
+// date), with no day check: each on start + offsetDays, spraying hours in the notes.
 manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  const { activity: prep, template } = calendarTarget(manual);
-  if (!prep && !template) return res.status(400).json({ error: 'manual_has_no_calendar' });
+  const { activity: prep, template, plan } = calendarTarget(manual);
+  if (!prep && !template && !plan) return res.status(400).json({ error: 'manual_has_no_calendar' });
 
   const { gardenId, date } = (req.body ?? {}) as { gardenId?: string; date?: string };
   const lang: 'he' | 'en' = req.body?.lang === 'en' ? 'en' : 'he';
@@ -252,6 +285,32 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     const today = localTodayISO(zone.timezone);
     if (date < today) {
       return res.status(400).json({ error: 'date_in_past', earliestAllowedDate: today });
+    }
+
+    if (plan) {
+      const coords = gardenSunCoords(g.garden, zone.timezone);
+      const rows = treatmentPlanRows(plan.tasks, date, lang, {
+        link: `/manuals/${manual.slug}`,
+        hoursRule: plan.hours,
+        hoursOn: d => (coords && plan.hours ? dayHours(plan.hours, d, coords.lat, coords.lon, zone.timezone) : null),
+        note: plan.note,
+      });
+      const { data: tasks, error } = await db
+        .from('garden_tasks')
+        .insert(rows.map(r => ({
+          user_id:       req.user!.id,
+          status:        'pending',
+          priority:      'medium',
+          source_action: manualTaskSource(manual.slug),
+          ...r,
+        })))
+        .select();
+      if (error || !tasks?.length) {
+        console.error('[POST /api/manuals/:slug/schedule] plan insert failed:', error?.message, error?.code);
+        return res.status(500).json({ error: 'internal_error' });
+      }
+      const body: ManualScheduleSaved = { saved: true, task: tasks[0], tasks, warning: null };
+      return res.status(201).json(body);
     }
 
     let warning: LocalizedText | null = null;

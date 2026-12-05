@@ -4,6 +4,8 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.PREP_HOURS_RULES = void 0;
+exports.dayHours = dayHours;
+exports.describeDayHours = describeDayHours;
 exports.prepDayHours = prepDayHours;
 exports.describePrepDayHours = describePrepDayHours;
 exports.describePrepStirHint = describePrepStirHint;
@@ -25,14 +27,9 @@ function hhmm(ms, timeZone) {
     return new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
         .format(new Date(rounded));
 }
-/**
- * Application hours for `prep` on the local day `date` ("YYYY-MM-DD") at the
- * garden. Null when the prep has no hours rule, or the sun does not rise or
- * set that day (polar day / night).
- */
-function prepDayHours(prep, date, latitude, longitude, timeZone) {
-    const rule = exports.PREP_HOURS_RULES[prep];
-    if (!rule || !Number.isFinite(latitude) || !Number.isFinite(longitude))
+/** Sunrise / sunset (ms) on the local day at the garden; null at the poles or without coordinates. */
+function sunOn(date, latitude, longitude, timeZone) {
+    if (!Number.isFinite(latitude) || !Number.isFinite(longitude))
         return null;
     const zone = (0, calendarVariant_1.isValidIanaTimeZone)(timeZone) ? timeZone : calendarVariant_1.DEFAULT_CALENDAR_TIMEZONE;
     const localNoon = Date.parse((0, date_1.localDateToUTCMidnight)(date, zone)) + 12 * 60 * MINUTE_MS;
@@ -41,21 +38,65 @@ function prepDayHours(prep, date, latitude, longitude, timeZone) {
     const set = t.sunset?.getTime();
     if (!Number.isFinite(rise) || !Number.isFinite(set) || set <= rise)
         return null;
-    const afternoonStart = set - rule.afternoonMinutesBeforeSunset * MINUTE_MS;
+    return { zone, rise, set };
+}
+/**
+ * Morning / afternoon windows on the local day `date` ("YYYY-MM-DD") at the
+ * garden. Null when the coordinates are missing or the sun does not rise or
+ * set that day (polar day / night).
+ */
+function dayHours(rule, date, latitude, longitude, timeZone) {
+    const sun = sunOn(date, latitude, longitude, timeZone);
+    if (!sun)
+        return null;
+    const { zone, rise, set } = sun;
     return {
         date,
         timezone: zone,
         sunrise: hhmm(rise, zone),
         sunset: hhmm(set, zone),
-        afternoon: {
-            start: hhmm(afternoonStart, zone),
-            end: hhmm(set, zone),
-            stirFrom: hhmm(afternoonStart, zone),
-            stirBy: hhmm(set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, zone),
-        },
         morning: {
             start: hhmm(rise, zone),
             end: hhmm(rise + rule.morningMinutesAfterSunrise * MINUTE_MS, zone),
+        },
+        afternoon: {
+            start: hhmm(set - rule.afternoonStartMinutesBeforeSunset * MINUTE_MS, zone),
+            end: hhmm(set - rule.afternoonEndMinutesBeforeSunset * MINUTE_MS, zone),
+        },
+    };
+}
+/** One line: "בוקר 06:20–08:20 · אחר הצהריים 13:50–14:50". */
+function describeDayHours(h) {
+    const m = `${h.morning.start}–${h.morning.end}`;
+    const a = `${h.afternoon.start}–${h.afternoon.end}`;
+    return {
+        he: `בוקר ${m} · אחר הצהריים ${a}`,
+        en: `Morning ${m} · Afternoon ${a}`,
+    };
+}
+/**
+ * Application hours for `prep` on the local day `date` ("YYYY-MM-DD") at the
+ * garden. Null when the prep has no hours rule, or the sun does not rise or
+ * set that day (polar day / night).
+ */
+function prepDayHours(prep, date, latitude, longitude, timeZone) {
+    const rule = exports.PREP_HOURS_RULES[prep];
+    if (!rule)
+        return null;
+    const h = dayHours({
+        morningMinutesAfterSunrise: rule.morningMinutesAfterSunrise,
+        afternoonStartMinutesBeforeSunset: rule.afternoonMinutesBeforeSunset,
+        afternoonEndMinutesBeforeSunset: 0,
+    }, date, latitude, longitude, timeZone);
+    const sun = sunOn(date, latitude, longitude, timeZone);
+    if (!h || !sun)
+        return null;
+    return {
+        ...h,
+        afternoon: {
+            ...h.afternoon,
+            stirFrom: h.afternoon.start,
+            stirBy: hhmm(sun.set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, sun.zone),
         },
     };
 }

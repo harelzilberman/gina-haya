@@ -1,6 +1,6 @@
 import type { PrepCode } from '../constants/bdPrepRules';
 import type { ManualActivityCode } from '../constants/manualActivities';
-import type { PrepDayHours } from '../utils/prepHours';
+import type { DayHours, DayHoursRule, PrepDayHours } from '../utils/prepHours';
 import type { ContentTag } from '../constants/contentTags';
 export interface LocalizedText {
     he: string;
@@ -26,6 +26,15 @@ export interface ManualTimerWidget {
         clockwise: LocalizedText;
         counterClockwise: LocalizedText;
     };
+    /** Heading (default: "Stirring timer"). */
+    label?: LocalizedText;
+    /** Shown when the time is up (default: the BD 500 stirring message). */
+    doneText?: LocalizedText;
+    /**
+     * Keep the start time (manual state + localStorage), so the countdown
+     * survives leaving the step or closing the page (e.g. a 2-hour steep).
+     */
+    persistent?: boolean;
 }
 /** Constants for the BD 500 dose calculator — kept in the manual JSON so they can be corrected without a code change. */
 export interface Bd500DoseParams {
@@ -101,6 +110,8 @@ export interface ManualTaskTemplate {
     activityCode?: ManualActivityCode;
     /** Added to the task's notes above the manual link. */
     notes?: LocalizedText;
+    /** Plan tasks: which hours line goes in the notes (treatmentPlan hours rule). */
+    slot?: 'morning' | 'afternoon';
 }
 /**
  * Add a task to the garden calendar. A BD prep manual (prepCode) books the
@@ -110,6 +121,98 @@ export interface ManualAddToCalendarWidget {
     type: 'addToCalendar';
     prepCode?: PrepCode;
     task?: ManualTaskTemplate;
+    /**
+     * Several tasks booked together from one start date: each lands on
+     * start + offsetDays, with no day check (see ManualTreatmentPlanWidget).
+     */
+    tasks?: ManualTaskTemplate[];
+}
+/** Spraying hours: early morning, and a late-afternoon window before sunset. */
+export interface ManualSprayHours extends DayHoursRule {
+    /** Don't spray above this temperature (°C); shown as a hint. */
+    maxTempC: number;
+    /** Where the numbers come from. */
+    notes?: string;
+}
+/**
+ * A treatment schedule from a start date (default today): the list is shown
+ * first, then one button books every task (addToCalendar with `tasks`).
+ */
+export interface ManualTreatmentPlanWidget {
+    type: 'treatmentPlan';
+    /** offsetDays: days after the start date (0 = the start date). */
+    tasks: ManualTaskTemplate[];
+    /** Shown under the list (e.g. "spray again after rain"). */
+    note?: LocalizedText;
+    hours?: ManualSprayHours;
+}
+/** How strong the base is: cloves per liter, or whole heads per liter. */
+export interface PestRecipeStrength {
+    id: string;
+    label: LocalizedText;
+    clovesPerLiter?: number;
+    headsPerLiter?: number;
+}
+export interface PestRecipeAdditive {
+    id: string;
+    label: LocalizedText;
+    /** Level teaspoons per liter of water. */
+    tspPerLiter: number;
+    /** Hard cap (teaspoons per liter), whatever tspPerLiter says. */
+    maxTspPerLiter?: number;
+    /** What exactly (e.g. chili or cayenne powder). */
+    form?: LocalizedText;
+    /** A countable alternative per liter (e.g. 1–2 crushed hot peppers). */
+    alternative?: {
+        perLiterMin: number;
+        perLiterMax: number;
+        label: LocalizedText;
+    };
+    /** Always added together with these additives (baking soda → oil). */
+    requires?: string[];
+    /** Doesn't mix with water (oil, neem): shows the shake / pure-soap note. */
+    mixesPoorly?: boolean;
+    /** The caution for this add-in (the article's table). */
+    warning: LocalizedText;
+}
+export interface PestRecipeProblem {
+    id: string;
+    label: LocalizedText;
+    /** Additives this problem needs. */
+    additives: string[];
+    /** Additives the gardener may add for this problem. */
+    optional?: string[];
+}
+export interface PestRecipeParams {
+    batch: {
+        defaultLiters: number;
+        minLiters: number;
+        maxLiters: number;
+        stepLiters: number;
+    };
+    strengths: PestRecipeStrength[];
+    defaultStrength: string;
+    units: {
+        /** Milliliters in a level teaspoon. */
+        tspMl: number;
+        tspPerTbsp: number;
+        /** Spoon amounts are rounded to this many teaspoons (and never below it). */
+        roundTspTo: number;
+        /** Whole heads are rounded up to this step. */
+        roundHeadsTo: number;
+    };
+    additives: PestRecipeAdditive[];
+    problems: PestRecipeProblem[];
+    /** Shown when an additive that doesn't mix with water is in the recipe. */
+    mixNote: LocalizedText;
+    /** Shown once, small: why there is no dish soap. */
+    dishSoapNote: LocalizedText;
+    /** Where the numbers come from. */
+    sources?: string[];
+}
+export interface ManualPestRecipeWidget {
+    type: 'pestRecipe';
+    params: PestRecipeParams;
 }
 /** One answer of a soil-test question. */
 export interface SoilTestOption {
@@ -154,7 +257,7 @@ export interface ManualArticleLinkWidget {
     slug: string;
     label: LocalizedText;
 }
-export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget;
+export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget | ManualPestRecipeWidget | ManualTreatmentPlanWidget;
 export interface ManualStep {
     id: string;
     title: LocalizedText;
@@ -175,6 +278,8 @@ export interface ManualStep {
     /** Storage paths in the "manuals" bucket, written by manual-studio's voice-local/finalize.py. */
     voice?: Partial<Record<'he' | 'en', string>>;
     widget?: ManualWidget;
+    /** More widgets, shown after `widget` (e.g. a recipe and an article link). */
+    widgets?: ManualWidget[];
 }
 export interface Manual {
     slug: string;
@@ -199,6 +304,8 @@ export interface ManualIndexEntry {
     tags: ContentTag[];
     stepCount: number;
     estimatedMinutes: number;
+    /** Waiting time on top of estimatedMinutes (e.g. "+ steeping"). */
+    extraTime?: LocalizedText;
     order: number;
 }
 export interface ManualListItem extends ManualIndexEntry {
@@ -255,6 +362,13 @@ export interface ManualTimingResponse {
     windows: ManualTimingWindow[];
     lastApplied: string | null;
 }
+/** GET /api/manuals/:slug/hours?date= — spraying hours for a treatment plan. */
+export interface ManualHoursResponse {
+    date: string;
+    /** null: no garden location, or no sunrise / sunset that day. */
+    hours: DayHours | null;
+    maxTempC: number | null;
+}
 /** GET /api/manuals/:slug/day?date= */
 export interface ManualDayResponse {
     activity: ManualActivityCode;
@@ -269,12 +383,20 @@ export interface ManualDayResponse {
 /** 201 from POST /schedule: saved. */
 export interface ManualScheduleSaved {
     saved: true;
+    /** The task, or the first of a plan's tasks. */
     task: {
         id: string;
         date: string;
         title: string;
         notes?: string | null;
     };
+    /** A plan (addToCalendar `tasks` / treatmentPlan): every task booked. */
+    tasks?: Array<{
+        id: string;
+        date: string;
+        title: string;
+        notes?: string | null;
+    }>;
     /** Set when the gardener insisted on a not-good day (force: true). */
     warning: LocalizedText | null;
 }

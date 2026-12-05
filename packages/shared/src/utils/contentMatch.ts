@@ -210,8 +210,22 @@ function textScore(ix: ItemIndex, tokens: string[], textTags: ContentTag[], pref
   return score;
 }
 
+/**
+ * A guided manual and the article of the same slug cover one topic (bd500,
+ * garlic-spray): the manual scores at least as much as its article, so with
+ * the manual bonus it lands right above it.
+ */
+function pairManualsWithArticles(scored: Array<{ ix: ItemIndex; score: number }>): Array<{ ix: ItemIndex; score: number }> {
+  const articleScore = new Map<string, number>();
+  for (const s of scored) if (s.ix.item.type === 'article') articleScore.set(s.ix.item.slug, s.score);
+  return scored.map(s => {
+    const twin = s.ix.item.type === 'manual' ? articleScore.get(s.ix.item.slug) : undefined;
+    return twin != null && twin > s.score ? { ...s, score: twin } : s;
+  });
+}
+
 function rank(scored: Array<{ ix: ItemIndex; score: number }>, max: number, minScore: number): ScoredContentItem[] {
-  return scored
+  return pairManualsWithArticles(scored)
     .filter(s => s.score >= minScore)
     .map(s => ({ ...s.ix.item, score: s.score + (s.ix.item.type === 'manual' ? SCORE.manualBonus : 0) }))
     .sort((a, b) => b.score - a.score || a.title.he.localeCompare(b.title.he))

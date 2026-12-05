@@ -22,5 +22,18 @@
     "stepCount": 9,
     "estimatedMinutes": 120,
     "order": 2
+  },
+  {
+    "slug": "garlic-spray",
+    "tags": ["pests"],
+    "title": {
+      "he": "תרסיס שום טבעי",
+      "en": "Natural garlic spray"
+    },
+    "category": "pests",
+    "stepCount": 8,
+    "estimatedMinutes": 20,
+    "extraTime": { "he": "+ השרייה", "en": "+ steeping" },
+    "order": 3
   }
 ]

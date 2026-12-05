@@ -15,12 +15,16 @@ import type {
 import { computeBd500Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
+import { PestRecipeWidget } from './pestWidgets';
+import { TreatmentPlanWidget } from './planWidgets';
+import { ChupchuSays, SignInPrompt, TimingError } from './manualUi';
+import { readManualState, writeManualState } from './manualState';
+import { fmtDate } from './manualFormat';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
 
 type Lang = 'he' | 'en';
-const CHUPCHU_AVATAR = '/chupchu_head.jpg';
 
 export interface WidgetProps {
   widget: ManualWidget;
@@ -35,7 +39,7 @@ export interface WidgetProps {
 export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false }: WidgetProps) {
   switch (widget.type) {
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
-    case 'timer':         return <TimerWidget widget={widget} lang={lang} muted={muted} />;
+    case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} />;
     case 'calculator':
       return widget.kind === 'compost-volume'
         ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
@@ -45,29 +49,10 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
     case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;
     case 'manualLink':    return <ManualLinkView widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} />;
     case 'articleLink':   return <ArticleLinkView widget={widget} lang={lang} />;
+    case 'pestRecipe':    return <PestRecipeWidget widget={widget} slug={slug} lang={lang} />;
+    case 'treatmentPlan': return <TreatmentPlanWidget widget={widget} slug={slug} lang={lang} />;
     default:              return null;
   }
-}
-
-// ── Helpers ──────────────────────────────────────────────────────────────────
-
-function fmtDate(iso: string, lang: Lang, withWeekday = true): string {
-  const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString(lang === 'he' ? 'he-IL' : 'en-GB', {
-    timeZone: 'UTC',
-    day: 'numeric',
-    month: 'short',
-    ...(withWeekday ? { weekday: 'short' as const } : {}),
-  });
-}
-
-function ChupchuSays({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="mp-chupchu-says">
-      <img src={CHUPCHU_AVATAR} alt="" />
-      <div>{children}</div>
-    </div>
-  );
 }
 
 // ── Equipment (display only) ─────────────────────────────────────────────────
@@ -160,10 +145,15 @@ function usePrefersReducedMotion(): boolean {
   return reduced;
 }
 
+/** "59:59"; above an hour "1:59:59" (a 60:00 stir still starts at "60:00"). */
 function fmtClock(sec: number): string {
   const s = Math.max(0, Math.ceil(sec));
-  const m = Math.floor(s / 60);
-  return `${String(m).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+  const ss = String(s % 60).padStart(2, '0');
+  if (s > 3600) {
+    const h = Math.floor(s / 3600);
+    return `${h}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${ss}`;
+  }
+  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${ss}`;
 }
 
 const RING_SIZE = 240;
@@ -181,9 +171,11 @@ const ARROW_COUNT = 3;
  * travel around it in the stirring direction. Screen coordinates, so it is
  * never mirrored by dir="rtl": clockwise is always clockwise.
  */
-function DirectionRing({ clockwise, running, progress, reducedMotion, children }: {
+function DirectionRing({ clockwise, running, progress, reducedMotion, flow = true, children }: {
   clockwise: boolean;
   running: boolean;
+  /** Show the travelling arrows (stirring). Off for a plain countdown (steeping). */
+  flow?: boolean;
   /** 0..1 of the hour. */
   progress: number;
   reducedMotion: boolean;
@@ -233,7 +225,7 @@ function DirectionRing({ clockwise, running, progress, reducedMotion, children }
           transform={`rotate(-90 ${RING_C} ${RING_C})`}
         />
         <g ref={groupRef} className="mp-ring-flow" transform={`rotate(${angle.current.toFixed(2)} ${RING_C} ${RING_C})`}>
-          {Array.from({ length: reducedMotion || !running ? 1 : ARROW_COUNT }, (_, i) => (
+          {Array.from({ length: !flow ? 0 : reducedMotion || !running ? 1 : ARROW_COUNT }, (_, i) => (
             <path key={i} d={arrow} transform={`rotate(${(360 / ARROW_COUNT) * i} ${RING_C} ${RING_C})`} />
           ))}
         </g>
@@ -243,12 +235,24 @@ function DirectionRing({ clockwise, running, progress, reducedMotion, children }
   );
 }
 
-function TimerWidget({ widget, lang, muted }: { widget: ManualTimerWidget; lang: Lang; muted: boolean }) {
+/** A persistent timer's saved state (manual state + localStorage). */
+interface TimerState { elapsed: number; startedAt: number | null; finished: boolean }
+/** A countdown that ran out while the page was closed chimes only if it ended this recently. */
+const LATE_CHIME_MS = 60_000;
+
+function TimerWidget({ widget, slug, stepIndex, lang, muted }: { widget: ManualTimerWidget; slug: string; stepIndex: number; lang: Lang; muted: boolean }) {
   const total = widget.durationSec;
-  const [elapsed, setElapsed] = useState(0);        // seconds, while paused
-  const [startedAt, setStartedAt] = useState<number | null>(null); // ms, while running
+  const stateKey = `timer.${stepIndex}`;
+  const saved = widget.persistent ? readManualState<TimerState>(slug, stateKey) : undefined;
+  const [elapsed, setElapsed] = useState(saved?.elapsed ?? 0);        // seconds, while paused
+  const [startedAt, setStartedAt] = useState<number | null>(saved?.startedAt ?? null); // ms, while running
   const [now, setNow] = useState(Date.now());
-  const [finished, setFinished] = useState(false);
+  const [finished, setFinished] = useState(saved?.finished ?? false);
+
+  // Persistent: the start time survives leaving the step or closing the page
+  useEffect(() => {
+    if (widget.persistent) writeManualState<TimerState>(slug, stateKey, { elapsed, startedAt, finished });
+  }, [widget.persistent, slug, stateKey, elapsed, startedAt, finished]);
   const wakeLock = useRef<WakeLockSentinelLike | null>(null);
   const reducedMotion = usePrefersReducedMotion();
   const mutedRef = useRef(muted);
@@ -296,12 +300,13 @@ function TimerWidget({ widget, lang, muted }: { widget: ManualTimerWidget; lang:
 
   useEffect(() => {
     if (running && remaining <= 0) {
+      const endedAt = startedAt + (total - elapsed) * 1000;
       setElapsed(total);
       setStartedAt(null);
       setFinished(true);
-      if (!mutedRef.current) playChime();
+      if (!mutedRef.current && Date.now() - endedAt < LATE_CHIME_MS) playChime();
     }
-  }, [running, remaining, total]);
+  }, [running, remaining, total, startedAt, elapsed]);
 
   // On a direction flip while running: pulse the label once, a soft chime and
   // a short vibration (both silenced by the mute toggle).
@@ -331,8 +336,8 @@ function TimerWidget({ widget, lang, muted }: { widget: ManualTimerWidget; lang:
 
   return (
     <div className="mp-widget mp-timer">
-      <h4>{lang === 'he' ? 'טיימר ערבוב' : 'Stirring timer'}</h4>
-      <DirectionRing clockwise={clockwise} running={running} progress={spent / total} reducedMotion={reducedMotion}>
+      <h4>{widget.label?.[lang] ?? (lang === 'he' ? 'טיימר ערבוב' : 'Stirring timer')}</h4>
+      <DirectionRing clockwise={clockwise} running={running} progress={spent / total} reducedMotion={reducedMotion} flow={every > 0}>
         <div className="mp-timer-clock" aria-live="off">{fmtClock(remaining)}</div>
         {every > 0 && running && <div className="mp-muted">{lang === 'he' ? 'החלפת כיוון בעוד' : 'Switch in'} {fmtClock(nextFlip)}</div>}
       </DirectionRing>
@@ -346,7 +351,12 @@ function TimerWidget({ widget, lang, muted }: { widget: ManualTimerWidget; lang:
         </div>
       )}
       {finished && (
-        <p className="mp-success">{lang === 'he' ? 'שעה שלמה! הפרפרט מוכן ליישום ✦' : 'A full hour! The prep is ready to apply ✦'}</p>
+        <p className="mp-success">
+          {widget.doneText?.[lang] ?? (lang === 'he' ? 'שעה שלמה! הפרפרט מוכן ליישום ✦' : 'A full hour! The prep is ready to apply ✦')}
+        </p>
+      )}
+      {widget.persistent && running && (
+        <p className="mp-note">{lang === 'he' ? 'הטיימר ממשיך לרוץ גם אם תסגרו את הדף.' : 'The timer keeps running even if you close the page.'}</p>
       )}
       <div className="mp-row">
         {running
@@ -457,29 +467,6 @@ function useManualTiming(slug: string, purpose: 'check' | 'calendar' = 'check') 
 
   useEffect(() => { load(); }, [load]);
   return { ...state, signedIn: !!token, gardenId, token, reload: () => load(true) };
-}
-
-function SignInPrompt({ lang }: { lang: Lang }) {
-  return (
-    <ChupchuSays>
-      {lang === 'he'
-        ? <>כדי שאבדוק לפי המיקום של הגינה שלכם, <Link className="mp-link" to="/login">התחברו</Link>.</>
-        : <>To check by your garden's location, <Link className="mp-link" to="/login">sign in</Link>.</>}
-    </ChupchuSays>
-  );
-}
-
-function TimingError({ code, lang }: { code: string; lang: Lang }) {
-  const noGarden = code === 'no_gardens' || code === 'garden_required' || code === 'garden_not_found';
-  return (
-    <ChupchuSays>
-      {noGarden
-        ? (lang === 'he'
-            ? <>צריך גינה עם מיקום כדי לבדוק תזמון. <Link className="mp-link" to="/gardens">לגינות שלי</Link></>
-            : <>I need a garden with a location to check timing. <Link className="mp-link" to="/gardens">My gardens</Link></>)
-        : (lang === 'he' ? 'לא הצלחתי לטעון את הלוח כרגע. נסו שוב עוד רגע.' : "I couldn't load the calendar just now. Try again in a moment.")}
-    </ChupchuSays>
-  );
 }
 
 /** Today's application hours: afternoon (recommended) and morning (also possible). */

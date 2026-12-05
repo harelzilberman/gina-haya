@@ -1,0 +1,350 @@
+{
+  "slug": "garlic-spray",
+  "tags": ["pests"],
+  "version": 1,
+  "needsReview": true,
+  "category": "pests",
+  "title": {
+    "he": "תרסיס שום טבעי",
+    "en": "Natural garlic spray"
+  },
+  "summary": {
+    "he": "מכינים תרסיס שום, מוסיפים את התוספת שמתאימה למזיק, ומרססים פעמיים ביום שלושה ימים ברציפות.",
+    "en": "Make a garlic spray, add the add-in that suits the pest, and spray twice a day for three days in a row."
+  },
+  "estimatedMinutes": 20,
+  "steps": [
+    {
+      "id": "gather",
+      "title": {"he": "מה צריך", "en": "What you need"},
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נכין תרסיס שום שמרחיק מזיקים מהגינה, בלי רעל.",
+        "en": "Hello-hello! Today we'll make a garlic spray that keeps pests out of the garden, with no poison."
+      },
+      "clip": "garlic-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {
+            "icon": "🧄",
+            "text": {"he": "שום טרי", "en": "Fresh garlic"}
+          },
+          {
+            "icon": "💧",
+            "text": {"he": "מים בלי כלור", "en": "Unchlorinated water"}
+          },
+          {
+            "icon": "🔪",
+            "text": {"he": "מכתש, סכין או מועך שום", "en": "A mortar, a knife or a garlic press"}
+          },
+          {
+            "icon": "🫙",
+            "text": {"he": "צנצנת עם מכסה", "en": "A jar with a lid"}
+          },
+          {
+            "icon": "🧺",
+            "text": {"he": "מסננת ובד דק", "en": "A strainer and a fine cloth"}
+          },
+          {
+            "icon": "💦",
+            "text": {"he": "מרסס ייעודי שמעולם לא היה בו רעל", "en": "A dedicated sprayer that has never held poison"}
+          },
+          {
+            "icon": "🌶️",
+            "text": {
+              "he": "תוספות לפי המזיק: שמן צמחי, פלפל חריף, שמן נים או סודה לשתייה",
+              "en": "Add-ins by pest: vegetable oil, hot pepper, neem oil or baking soda"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "problem",
+      "title": {"he": "מה מציק לצמח?", "en": "What's bothering the plant?"},
+      "chupchuLine": {
+        "he": "ה... ספרו לי מי המזיק, ואני אתאים לכם את המתכון בדיוק לגודל המנה.",
+        "en": "S... so tell me who the pest is, and I'll match the recipe exactly to your batch size."
+      },
+      "body": {
+        "he": "שום לבד מרחיק את רוב המזיקים. תוספת מתאימה מחזקת אותו נגד מזיק מסוים. פייחת שחורה על העלים היא סימן לכנימות: הפטרייה גדלה על טל הדבש שהן מפרישות.",
+        "en": "Garlic alone keeps most pests away. The right add-in makes it stronger against a particular pest. Black sooty mold on the leaves is a sign of aphids: the fungus grows on the honeydew they excrete."
+      },
+      "clip": "garlic-problem",
+      "widget": {
+        "type": "pestRecipe",
+        "params": {
+          "batch": {"defaultLiters": 1, "minLiters": 0.5, "maxLiters": 20, "stepLiters": 0.5},
+          "strengths": [
+            {
+              "id": "regular",
+              "label": {"he": "רגיל", "en": "Regular"},
+              "clovesPerLiter": 3
+            },
+            {
+              "id": "strong",
+              "label": {"he": "חזק", "en": "Strong"},
+              "clovesPerLiter": 5
+            },
+            {
+              "id": "extra",
+              "label": {"he": "חזק מאוד", "en": "Extra strong"},
+              "headsPerLiter": 1
+            }
+          ],
+          "defaultStrength": "regular",
+          "units": {"tspMl": 5, "tspPerTbsp": 3, "roundTspTo": 0.5, "roundHeadsTo": 0.5},
+          "additives": [
+            {
+              "id": "oil",
+              "label": {"he": "שמן צמחי", "en": "Vegetable oil"},
+              "tspPerLiter": 1,
+              "mixesPoorly": true,
+              "warning": {
+                "he": "שמן לא מתערבב עם מים, אז נערו את המרסס לעתים קרובות. עלול להשאיר שכבה שמנונית. לא על פרחים.",
+                "en": "Oil doesn't mix with water, so shake the sprayer often. Can leave an oily film. Not on flowers."
+              }
+            },
+            {
+              "id": "pepper",
+              "label": {"he": "פלפל חריף", "en": "Hot pepper"},
+              "tspPerLiter": 1,
+              "form": {"he": "אבקת צ'ילי או קאיין", "en": "chili or cayenne powder"},
+              "alternative": {
+                "perLiterMin": 1,
+                "perLiterMax": 2,
+                "label": {"he": "פלפלים חריפים כתושים", "en": "crushed hot peppers"}
+              },
+              "warning": {
+                "he": "מרחיק ועלול לפגוע גם במאביקים ובחרקים מועילים. עבדו עם כפפות ומשקפי מגן, ואל תגעו בעיניים.",
+                "en": "Repels and can also harm pollinators and beneficial insects. Wear gloves and eye protection, and don't touch your eyes."
+              }
+            },
+            {
+              "id": "neem",
+              "label": {"he": "שמן נים", "en": "Neem oil"},
+              "tspPerLiter": 1,
+              "mixesPoorly": true,
+              "warning": {"he": "מוצר קנוי. לא לרסס בחום ולא על פרחים.", "en": "Store-bought. Don't spray in heat or on flowers."}
+            },
+            {
+              "id": "soda",
+              "label": {"he": "סודה לשתייה", "en": "Baking soda"},
+              "tspPerLiter": 1,
+              "maxTspPerLiter": 1,
+              "requires": ["oil"],
+              "warning": {
+                "he": "בלי שמן היא כמעט לא עובדת, ויותר מדי ממנה שורף עלים. היא מצטברת באדמה, אז לא משתמשים בה לעתים קרובות.",
+                "en": "Without oil it barely works, and too much burns leaves. It builds up in the soil, so don't use it often."
+              }
+            }
+          ],
+          "problems": [
+            {
+              "id": "soft",
+              "label": {"he": "כנימות ויצורים רכים (גם טל דבש ופייחת)", "en": "Aphids and other soft-bodied pests (also honeydew and sooty mold)"},
+              "additives": ["oil"],
+              "optional": ["neem"]
+            },
+            {
+              "id": "caterpillars",
+              "label": {"he": "זחלים", "en": "Caterpillars"},
+              "additives": ["pepper"]
+            },
+            {
+              "id": "mites",
+              "label": {"he": "אקריות", "en": "Mites"},
+              "additives": ["pepper", "neem"]
+            },
+            {
+              "id": "animals",
+              "label": {"he": "בעלי חיים (ארנבות, דורבנים)", "en": "Animals (rabbits, porcupines)"},
+              "additives": ["pepper"]
+            },
+            {
+              "id": "mildew",
+              "label": {"he": "קימחון", "en": "Powdery mildew"},
+              "additives": ["soda", "oil"]
+            },
+            {
+              "id": "prevention",
+              "label": {"he": "מניעה כללית", "en": "General prevention"},
+              "additives": [],
+              "optional": ["oil"]
+            }
+          ],
+          "mixNote": {
+            "he": "שמן לא מתערבב עם מים: נערו את המרסס לעתים קרובות, או הוסיפו כמה טיפות סבון טהור (קסטיליה או אשלג)",
+            "en": "Oil doesn't mix with water: shake the sprayer often, or add a few drops of pure soap (castile or potassium soap)"
+          },
+          "dishSoapNote": {
+            "he": "סבון כלים לא מומלץ: הוא דטרגנט סינתטי ועלול לשרוף עלים. התחליף הטבעי הוא שמן צמחי.",
+            "en": "Dish soap isn't recommended: it's a synthetic detergent and can burn leaves. The natural substitute is vegetable oil."
+          },
+          "sources": [
+            "Garlic 3–5 cloves per liter, a whole head per liter for a strong batch; add-in rates, targets and cautions: the garlic-spray article (Old Farmer's Almanac homemade pesticides; Clemson HGIC insecticidal soaps; PlantwisePlus chilli extract).",
+            "Baking soda: ATTRA 'Use of Baking Soda as a Fungicide' — alone it was ineffective, with oil it worked, and a 2% solution damaged leaves. 1 tsp per liter is about 0.5%, so it is capped at 1 tsp/L and always comes with oil.",
+            "Dish soap: UC Master Gardeners Contra Costa — detergent sprays can cause phytotoxicity; use pure soap only to emulsify.",
+            "Units: 1 level teaspoon = 5 ml; 1 tablespoon = 3 teaspoons. Spoons rounded to ½ tsp, heads of garlic up to ½ head, cloves up to a whole clove."
+          ]
+        }
+      },
+      "widgets": [
+        {
+          "type": "articleLink",
+          "slug": "garlic-spray",
+          "label": {"he": "לטבלת התוספות המלאה", "en": "The full add-ins table"}
+        }
+      ]
+    },
+    {
+      "id": "steep",
+      "title": {"he": "כותשים ומשרים", "en": "Crush and steep"},
+      "chupchuLine": {
+        "he": "כותשים את השום, מוסיפים למים, ומחכים לפחות שעתיים. לילה שלם עוד יותר טוב-טוב.",
+        "en": "Crush the garlic, add it to the water, and wait at least two hours. A whole night is even better-better."
+      },
+      "body": {
+        "he": "מעכו או כתשו את השיניים, הוסיפו למים בצנצנת וסגרו. השרו לפחות שעתיים. השרייה של לילה שלם נותנת תרסיס חזק יותר. אם בחרתם פלפל חריף, הוסיפו אותו עכשיו, עם כפפות.",
+        "en": "Crush or pound the cloves, add them to the water in the jar and close it. Steep for at least two hours. Steeping overnight makes a stronger spray. If you chose hot pepper, add it now, with gloves on."
+      },
+      "clip": "garlic-steep",
+      "widget": {
+        "type": "timer",
+        "durationSec": 7200,
+        "persistent": true,
+        "label": {"he": "השרייה", "en": "Steeping"},
+        "doneText": {
+          "he": "שעתיים עברו! אפשר לסנן, או להשאיר ללילה לתרסיס חזק יותר.",
+          "en": "Two hours are up! Strain it now, or leave it overnight for a stronger spray."
+        }
+      }
+    },
+    {
+      "id": "strain",
+      "title": {"he": "מסננים ומערבבים", "en": "Strain and mix"},
+      "chupchuLine": {"he": "מסננים היטב, מוסיפים את התוספות, ומנערים.", "en": "Strain it well, add the add-ins, and shake."},
+      "body": {
+        "he": "סננו דרך בד דק, כדי שהעיסה לא תסתום את המרסס. את עיסת השום שלחו לקומפוסט. הוסיפו את התוספות לפי המתכון ונערו היטב.",
+        "en": "Strain through a fine cloth so the pulp doesn't clog the sprayer. Send the garlic pulp to the compost. Add the add-ins from the recipe and shake well."
+      },
+      "clip": "garlic-strain"
+    },
+    {
+      "id": "test",
+      "title": {"he": "בודקים על כמה עלים", "en": "Test on a few leaves"},
+      "chupchuLine": {
+        "he": "רגע לפני שמרססים הכול: בודקים על כמה עלים ומחכים יום.",
+        "en": "One moment before you spray it all: test on a few leaves and wait a day."
+      },
+      "body": {
+        "he": "רססו כמה עלים בצמח ובדקו אחרי יום. אם מופיעים כתמים חומים או קצוות שרופים, דללו את התרסיס במים. חשוב במיוחד כשמוסיפים שמן, נים, פלפל או סודה.",
+        "en": "Spray a few leaves on the plant and check after a day. If brown spots or burnt edges appear, dilute the spray with water. This matters most when you add oil, neem, pepper or baking soda."
+      },
+      "clip": "garlic-test"
+    },
+    {
+      "id": "spray",
+      "title": {"he": "מרססים", "en": "Spray"},
+      "chupchuLine": {
+        "he": "מרססים בנדיבות, על הצמח ועל כל מה שסביבו, משני צדי העלים. רק לא על פרחים!",
+        "en": "Spray generously, on the plant and everything around it, on both sides of the leaves. Just not on the flowers!"
+      },
+      "body": {
+        "he": "רססו בנדיבות על הצמח הנגוע, על הצמחים הסמוכים ועל האדמה סביבם, משני צדי העלים. רססו בבוקר המוקדם או בשעות אחר הצהריים המאוחרות, לא בשמש חזקה ולא בחום של מעל 30 מעלות. אל תרססו פרחים פתוחים: התרסיס עלול להרחיק את המאביקים.",
+        "en": "Spray generously on the infested plant, the plants next to it and the soil around them, on both sides of the leaves. Spray in the early morning or late afternoon, not in strong sun and not above 30°C. Don't spray open flowers: the spray may drive pollinators away."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
+      },
+      "clip": "garlic-spray"
+    },
+    {
+      "id": "plan",
+      "title": {"he": "תוכנית הריסוס", "en": "The spraying plan"},
+      "chupchuLine": {
+        "he": "שום עובד בהתמדה: פעמיים ביום, שלושה ימים ברציפות. אני אזכיר לכם.",
+        "en": "Garlic works through persistence: twice a day, three days in a row. I'll remind you."
+      },
+      "body": {
+        "he": "מרססים פעמיים ביום, בבוקר ולקראת ערב, שלושה ימים ברציפות. אם המזיק עדיין שם, ממשיכים עוד יומיים. אם צריך, חוזרים כעבור כשבוע על ריסוס של יומיים. אחרי גשם מרססים שוב. את התרסיס שומרים במקרר, בכלי סגור, ומשתמשים בו תוך שבוע.",
+        "en": "Spray twice a day, in the morning and toward evening, three days in a row. If the pest is still there, keep going for two more days. If needed, repeat a two-day round about a week later. Spray again after rain. Keep the spray in the fridge, in a closed container, and use it within a week."
+      },
+      "clip": "garlic-plan",
+      "widget": {
+        "type": "treatmentPlan",
+        "tasks": [
+          {
+            "title": {"he": "ריסוס שום (בוקר)", "en": "Garlic spray (morning)"},
+            "offsetDays": 0,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "morning"
+          },
+          {
+            "title": {"he": "ריסוס שום (ערב)", "en": "Garlic spray (evening)"},
+            "offsetDays": 0,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "afternoon"
+          },
+          {
+            "title": {"he": "ריסוס שום (בוקר)", "en": "Garlic spray (morning)"},
+            "offsetDays": 1,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "morning"
+          },
+          {
+            "title": {"he": "ריסוס שום (ערב)", "en": "Garlic spray (evening)"},
+            "offsetDays": 1,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "afternoon"
+          },
+          {
+            "title": {"he": "ריסוס שום (בוקר)", "en": "Garlic spray (morning)"},
+            "offsetDays": 2,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "morning"
+          },
+          {
+            "title": {"he": "ריסוס שום (ערב)", "en": "Garlic spray (evening)"},
+            "offsetDays": 2,
+            "type": "maintenance",
+            "category": "pest_control",
+            "slot": "afternoon"
+          },
+          {
+            "title": {"he": "בדיקה: האם המזיק עדיין שם? אם כן, עוד יומיים ריסוס", "en": "Check: is the pest still there? If so, two more days of spraying"},
+            "offsetDays": 3,
+            "type": "maintenance",
+            "category": "pest_control"
+          },
+          {
+            "title": {"he": "בדיקה חוזרת: אם צריך, יומיים נוספים של ריסוס", "en": "Check again: if needed, two more days of spraying"},
+            "offsetDays": 9,
+            "type": "maintenance",
+            "category": "pest_control"
+          }
+        ],
+        "note": {"he": "אחרי גשם מרססים שוב.", "en": "Spray again after rain."},
+        "hours": {
+          "morningMinutesAfterSunrise": 120,
+          "afternoonStartMinutesBeforeSunset": 180,
+          "afternoonEndMinutesBeforeSunset": 120,
+          "maxTempC": 30,
+          "notes": "Early morning (sunrise + 2 h) and late afternoon (2–3 h before sunset), never above 30 °C or in strong sun: the garlic-spray article's safety rules; Clemson HGIC advises soaps and oils late in the day and below 85–90 °F."
+        }
+      }
+    },
+    {
+      "id": "done",
+      "title": {"he": "סיימנו", "en": "All done"},
+      "chupchuLine": {"he": "הגינה שלכם מוגנת, בלי רעל ובלי פשרות. צ'יפ ✦", "en": "Your garden is protected, with no poison and no compromises. Chip ✦"},
+      "clip": "garlic-done"
+    }
+  ]
+}

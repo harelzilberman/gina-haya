@@ -28,8 +28,8 @@ export const CONTENT_TAGS = {
   pests: {
     he: 'מזיקים', en: 'Pests',
     keywords: ['מזיקים', 'מזיק', 'הדברה', 'כנימות', 'כנימה', 'חרקים', 'שבלולים', 'חילזונות', 'זבוב לבן', 'נים',
-      'תרסיס שום', 'פייחת', 'טל דבש', 'אקריות', 'תריפסים', 'כנימות עש', 'pests', 'pest', 'aphids', 'pest control',
-      'garlic spray', 'sooty mold', 'honeydew'],
+      'תרסיס שום', 'פייחת', 'טל דבש', 'אקריות', 'תריפסים', 'כנימות עש', 'זחלים', 'קימחון', 'pests', 'pest', 'aphids', 'pest control',
+      'garlic spray', 'sooty mold', 'honeydew', 'caterpillars', 'powdery mildew'],
   },
   fertilizer: {
     he: 'דישון', en: 'Fertilizing',

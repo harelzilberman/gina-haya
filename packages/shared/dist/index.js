@@ -41,4 +41,7 @@ __exportStar(require("./utils/taskHygiene"), exports);
 __exportStar(require("./constants/manualActivities"), exports);
 __exportStar(require("./utils/compostVolume"), exports);
 __exportStar(require("./utils/soilTest"), exports);
+__exportStar(require("./utils/garlicRecipe"), exports);
+__exportStar(require("./utils/treatmentPlan"), exports);
+__exportStar(require("./utils/manualWidgets"), exports);
 //# sourceMappingURL=index.js.map

@@ -16,6 +16,35 @@ export interface TimeRange {
     start: string;
     end: string;
 }
+/**
+ * Hours of a day for work that wants a low sun (spraying, applying): a
+ * morning window from sunrise and an afternoon window before sunset. Kept in
+ * a manual's JSON (e.g. garlic-spray's treatmentPlan.hours).
+ */
+export interface DayHoursRule {
+    /** The morning window runs from sunrise for this many minutes. */
+    morningMinutesAfterSunrise: number;
+    /** The afternoon window opens this many minutes before sunset… */
+    afternoonStartMinutesBeforeSunset: number;
+    /** …and closes this many minutes before sunset (0 = at sunset). */
+    afternoonEndMinutesBeforeSunset: number;
+}
+export interface DayHours {
+    date: string;
+    timezone: string;
+    sunrise: string;
+    sunset: string;
+    morning: TimeRange;
+    afternoon: TimeRange;
+}
+/**
+ * Morning / afternoon windows on the local day `date` ("YYYY-MM-DD") at the
+ * garden. Null when the coordinates are missing or the sun does not rise or
+ * set that day (polar day / night).
+ */
+export declare function dayHours(rule: DayHoursRule, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): DayHours | null;
+/** One line: "בוקר 06:20–08:20 · אחר הצהריים 13:50–14:50". */
+export declare function describeDayHours(h: DayHours): LocalizedText;
 export interface PrepDayHours {
     date: string;
     timezone: string;

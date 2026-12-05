@@ -6,6 +6,7 @@ import type {
   ManualScheduleConflict,
   ManualScheduleResult,
   ManualDayResponse,
+  ManualHoursResponse,
 } from '@gina-haya/shared';
 
 export const manualsApi = {
@@ -27,6 +28,13 @@ export const manualsApi = {
   day: (slug: string, date: string, token: string, gardenId?: string | null) =>
     api.get<ManualDayResponse>(
       `/api/manuals/${encodeURIComponent(slug)}/day?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
+      token,
+    ),
+
+  /** Spraying hours on `date` for a treatment plan (morning + late afternoon). */
+  hours: (slug: string, date: string, token: string, gardenId?: string | null) =>
+    api.get<ManualHoursResponse>(
+      `/api/manuals/${encodeURIComponent(slug)}/hours?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
       token,
     ),
 

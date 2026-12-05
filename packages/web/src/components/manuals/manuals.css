@@ -428,3 +428,33 @@
 .mp-calc-grid label { font-size: 14px; }
 .mp-linkcard { text-align: center; }
 .mp-backlink { display: inline-block; margin: 0 0 10px; color: #f3b84a; font-size: 14px; text-decoration: none; }
+
+/* ── Garlic spray: recipe card, treatment plan ── */
+.mp-recipe {
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(140, 200, 110, 0.1);
+  border: 1px solid rgba(140, 200, 110, 0.3);
+}
+.mp-recipe-rows { list-style: none; margin: 0; padding: 0; }
+.mp-recipe-rows li {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px;
+  padding: 7px 0; border-bottom: 1px solid rgba(239, 230, 207, 0.1); font-size: 14.5px;
+}
+.mp-recipe-rows li:last-child { border-bottom: 0; }
+.mp-recipe-what small, .mp-recipe-qty small { color: rgba(239, 230, 207, 0.6); font-size: 12.5px; }
+.mp-recipe-qty { font-weight: 700; color: #f6d48a; text-align: end; }
+.mp-recipe-qty small { display: block; font-weight: 400; }
+.mp-recipe-warn {
+  margin-top: 10px; padding: 9px 12px; border-radius: 10px;
+  background: rgba(230, 120, 80, 0.1); border: 1px solid rgba(230, 120, 80, 0.3);
+  font-size: 13.5px; line-height: 1.55;
+}
+.mp-recipe-warn strong { color: #f0a070; }
+.mp-recipe-warn ul { margin: 4px 0 0; padding-inline-start: 18px; }
+.mp-fine { margin: 10px 0 0; font-size: 11.5px; color: rgba(239, 230, 207, 0.45); line-height: 1.45; }
+.mp-plan { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.mp-plan > li { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(239, 230, 207, 0.1); }
+.mp-plan-day { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; color: #f6d48a; margin-bottom: 2px; }
+.mp-plan ul { margin: 0; padding-inline-start: 18px; font-size: 14px; line-height: 1.6; }

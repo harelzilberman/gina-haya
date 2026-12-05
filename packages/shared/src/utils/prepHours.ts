@@ -37,6 +37,91 @@ export interface TimeRange {
   end: string;
 }
 
+/**
+ * Hours of a day for work that wants a low sun (spraying, applying): a
+ * morning window from sunrise and an afternoon window before sunset. Kept in
+ * a manual's JSON (e.g. garlic-spray's treatmentPlan.hours).
+ */
+export interface DayHoursRule {
+  /** The morning window runs from sunrise for this many minutes. */
+  morningMinutesAfterSunrise: number;
+  /** The afternoon window opens this many minutes before sunset… */
+  afternoonStartMinutesBeforeSunset: number;
+  /** …and closes this many minutes before sunset (0 = at sunset). */
+  afternoonEndMinutesBeforeSunset: number;
+}
+
+export interface DayHours {
+  date: string;
+  timezone: string;
+  sunrise: string;
+  sunset: string;
+  morning: TimeRange;
+  afternoon: TimeRange;
+}
+
+const MINUTE_MS = 60_000;
+const ROUND_MS = 5 * MINUTE_MS;
+
+function hhmm(ms: number, timeZone: string): string {
+  const rounded = Math.round(ms / ROUND_MS) * ROUND_MS;
+  return new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
+    .format(new Date(rounded));
+}
+
+/** Sunrise / sunset (ms) on the local day at the garden; null at the poles or without coordinates. */
+function sunOn(date: string, latitude: number, longitude: number, timeZone: string | null | undefined): { zone: string; rise: number; set: number } | null {
+  if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
+  const zone = isValidIanaTimeZone(timeZone) ? timeZone : DEFAULT_CALENDAR_TIMEZONE;
+  const localNoon = Date.parse(localDateToUTCMidnight(date, zone)) + 12 * 60 * MINUTE_MS;
+  const t = SunCalc.getTimes(new Date(localNoon), latitude, longitude);
+  const rise = t.sunrise?.getTime();
+  const set = t.sunset?.getTime();
+  if (!Number.isFinite(rise) || !Number.isFinite(set) || set <= rise) return null;
+  return { zone, rise, set };
+}
+
+/**
+ * Morning / afternoon windows on the local day `date` ("YYYY-MM-DD") at the
+ * garden. Null when the coordinates are missing or the sun does not rise or
+ * set that day (polar day / night).
+ */
+export function dayHours(
+  rule: DayHoursRule,
+  date: string,
+  latitude: number,
+  longitude: number,
+  timeZone: string | null | undefined,
+): DayHours | null {
+  const sun = sunOn(date, latitude, longitude, timeZone);
+  if (!sun) return null;
+  const { zone, rise, set } = sun;
+  return {
+    date,
+    timezone: zone,
+    sunrise: hhmm(rise, zone),
+    sunset: hhmm(set, zone),
+    morning: {
+      start: hhmm(rise, zone),
+      end: hhmm(rise + rule.morningMinutesAfterSunrise * MINUTE_MS, zone),
+    },
+    afternoon: {
+      start: hhmm(set - rule.afternoonStartMinutesBeforeSunset * MINUTE_MS, zone),
+      end: hhmm(set - rule.afternoonEndMinutesBeforeSunset * MINUTE_MS, zone),
+    },
+  };
+}
+
+/** One line: "בוקר 06:20–08:20 · אחר הצהריים 13:50–14:50". */
+export function describeDayHours(h: DayHours): LocalizedText {
+  const m = `${h.morning.start}–${h.morning.end}`;
+  const a = `${h.afternoon.start}–${h.afternoon.end}`;
+  return {
+    he: `בוקר ${m} · אחר הצהריים ${a}`,
+    en: `Morning ${m} · Afternoon ${a}`,
+  };
+}
+
 export interface PrepDayHours {
   date: string;
   timezone: string;
@@ -53,15 +138,6 @@ export interface PrepDayHours {
   morning: TimeRange;
 }
 
-const MINUTE_MS = 60_000;
-const ROUND_MS = 5 * MINUTE_MS;
-
-function hhmm(ms: number, timeZone: string): string {
-  const rounded = Math.round(ms / ROUND_MS) * ROUND_MS;
-  return new Intl.DateTimeFormat('en-GB', { timeZone, hourCycle: 'h23', hour: '2-digit', minute: '2-digit' })
-    .format(new Date(rounded));
-}
-
 /**
  * Application hours for `prep` on the local day `date` ("YYYY-MM-DD") at the
  * garden. Null when the prep has no hours rule, or the sun does not rise or
@@ -75,29 +151,20 @@ export function prepDayHours(
   timeZone: string | null | undefined,
 ): PrepDayHours | null {
   const rule = PREP_HOURS_RULES[prep];
-  if (!rule || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
-  const zone = isValidIanaTimeZone(timeZone) ? timeZone : DEFAULT_CALENDAR_TIMEZONE;
-  const localNoon = Date.parse(localDateToUTCMidnight(date, zone)) + 12 * 60 * MINUTE_MS;
-  const t = SunCalc.getTimes(new Date(localNoon), latitude, longitude);
-  const rise = t.sunrise?.getTime();
-  const set = t.sunset?.getTime();
-  if (!Number.isFinite(rise) || !Number.isFinite(set) || set <= rise) return null;
-
-  const afternoonStart = set - rule.afternoonMinutesBeforeSunset * MINUTE_MS;
+  if (!rule) return null;
+  const h = dayHours({
+    morningMinutesAfterSunrise: rule.morningMinutesAfterSunrise,
+    afternoonStartMinutesBeforeSunset: rule.afternoonMinutesBeforeSunset,
+    afternoonEndMinutesBeforeSunset: 0,
+  }, date, latitude, longitude, timeZone);
+  const sun = sunOn(date, latitude, longitude, timeZone);
+  if (!h || !sun) return null;
   return {
-    date,
-    timezone: zone,
-    sunrise: hhmm(rise, zone),
-    sunset: hhmm(set, zone),
+    ...h,
     afternoon: {
-      start: hhmm(afternoonStart, zone),
-      end: hhmm(set, zone),
-      stirFrom: hhmm(afternoonStart, zone),
-      stirBy: hhmm(set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, zone),
-    },
-    morning: {
-      start: hhmm(rise, zone),
-      end: hhmm(rise + rule.morningMinutesAfterSunrise * MINUTE_MS, zone),
+      ...h.afternoon,
+      stirFrom: h.afternoon.start,
+      stirBy: hhmm(sun.set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, sun.zone),
     },
   };
 }

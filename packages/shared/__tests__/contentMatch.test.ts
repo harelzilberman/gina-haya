@@ -8,6 +8,7 @@ import articlesData from '../data/articles.json';
 import manualsIndex from '../data/manuals/index.json';
 import bd500 from '../data/manuals/bd500.json';
 import bedPrep from '../data/manuals/bed-prep.json';
+import garlicSpray from '../data/manuals/garlic-spray.json';
 import {
   normalizeForMatch,
   tagsInText,
@@ -50,12 +51,14 @@ for (const m of manualsIndex) {
 }
 assert.deepEqual(bd500.tags, manualsIndex.find(m => m.slug === 'bd500')!.tags, 'bd500.json and index.json agree');
 assert.deepEqual(bedPrep.tags, manualsIndex.find(m => m.slug === 'bed-prep')!.tags, 'bed-prep.json and index.json agree');
+assert.deepEqual(garlicSpray.tags, manualsIndex.find(m => m.slug === 'garlic-spray')!.tags, 'garlic-spray.json and index.json agree');
 assert.ok(CONTENT_TAG_SLUGS.length >= 11);
 
 const articles = rawArticles.filter(a => !a.comingSoon).map(articleToContentItem);
 const manuals = [
   manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://example/poster.jpg'),
   manualToContentItem({ ...bedPrep, tags: bedPrep.tags }, 'https://example/bed.jpg'),
+  manualToContentItem({ ...garlicSpray, tags: garlicSpray.tags }, 'https://example/garlic.jpg'),
 ];
 
 // ── relatedContentForTask ───────────────────────────────────────────────────
@@ -126,7 +129,30 @@ const manuals = [
   assert.equal(bd[0].type, 'manual');
 }
 
-// Garlic / aphid / sooty-mold tasks → the garlic-spray article first
+// Garlic / pest tasks → the garlic-spray manual first, its article right after
+{
+  for (const title of ['שום', 'תרסיס שום', 'כנימות', 'פייחת', 'טל דבש', 'קימחון', 'אקריות', 'זחלים', 'כנימות על הלימון', 'להכין תרסיס שום לוורדים', 'Garlic spray for aphids']) {
+    const r = relatedContentForTask({ title, type: 'custom', category: 'general' }, articles, manuals);
+    const top = r.slice(0, 2).map(x => `${x.type}:${x.slug}`);
+    assert.deepEqual(top, ['manual:garlic-spray', 'article:garlic-spray'], `${title} → manual then article, got ${r.map(x => `${x.type}:${x.slug}:${x.score}`).join(', ')}`);
+  }
+  // Category alone (Chupchu's create_tasks): a pest task finds the manual
+  const cat = relatedContentForTask({ title: 'לטפל בעגבניות', category: 'pest_control' }, articles, manuals);
+  assert.equal(cat[0].slug, 'garlic-spray');
+  assert.equal(cat[0].type, 'manual');
+  // The plan's own tasks link back to the manual
+  const own = relatedContentForTask({ title: 'ריסוס שום (בוקר)', type: 'maintenance', category: 'pest_control', source_action: 'manual:garlic-spray' }, articles, manuals);
+  assert.equal(own[0].slug, 'garlic-spray');
+  assert.equal(own[0].type, 'manual');
+  // Search: the manual right above its article
+  const s = searchContent('תרסיס שום', [...manuals, ...articles]);
+  assert.deepEqual(s.slice(0, 2).map(x => `${x.type}:${x.slug}`), ['manual:garlic-spray', 'article:garlic-spray']);
+  // Other pest tasks keep their own articles; bed / BD 500 tasks keep their manuals
+  assert.equal(relatedContentForTask({ title: 'לתלות מלכודות צהובות', type: 'custom' }, articles, manuals)[0].slug, 'yellow-traps');
+  assert.equal(relatedContentForTask({ title: 'הכנת ערוגה', type: 'custom' }, articles, manuals)[0].slug, 'bed-prep');
+}
+
+// Garlic / aphid / sooty-mold tasks → the garlic-spray article ranks above other articles
 {
   const garlic = articles.find(a => a.slug === 'garlic-spray');
   assert.ok(garlic, 'garlic-spray is a visible article');
@@ -136,7 +162,7 @@ const manuals = [
     assert.ok(tagsInText(normalizeForMatch(word)).includes('pests'), `${word} → pests tag`);
   }
   for (const title of ['שום', 'תרסיס שום', 'להכין תרסיס שום לוורדים', 'כנימות על הלימון', 'פייחת על העץ', 'לנקות טל דבש מהעלים', 'Garlic spray for aphids']) {
-    const r = relatedContentForTask({ title, type: 'custom', category: 'general' }, articles, manuals);
+    const r = relatedContentForTask({ title, type: 'custom', category: 'general' }, articles, []);
     assert.equal(r[0]?.slug, 'garlic-spray', `${title} → garlic-spray first, got ${r.map(x => `${x.slug}:${x.score}`).join(', ')}`);
   }
   // Other pest tasks keep their own articles
@@ -145,7 +171,7 @@ const manuals = [
   const neem = relatedContentForTask({ title: 'ריסוס שמן נים', type: 'custom' }, articles, manuals);
   assert.equal(neem[0].slug, 'neem-oil');
   // Search finds it by a keyword that is not in its title
-  assert.equal(searchContent('פייחת', [...manuals, ...articles])[0]?.slug, 'garlic-spray');
+  assert.equal(searchContent('פייחת', articles)[0]?.slug, 'garlic-spray');
 }
 
 // ── searchContent ───────────────────────────────────────────────────────────

@@ -11,7 +11,8 @@ Railway API image (see "Builds" below).
   Droplets, SoilBed/Sprout, SunPosition, Moon, CalendarMotif, Chupchu; Garden.tsx:
   DiggingFork, Broadfork, Rake, Wheelbarrow, CompostPile/CompostLayer, Worm, Weed,
   Basket, SoilHand, StrawLayer)
-- Manuals: `bd500` (clips `bd500-*`), `bed-prep` (clips `bedprep-*`, plus `bd500-spray`)
+- Manuals: `bd500` (clips `bd500-*`), `bed-prep` (clips `bedprep-*`, plus `bd500-spray`),
+  `garlic-spray` (clips `garlic-*`; kit pieces in `src/kit/Garlic.tsx`)
 - Storage: public Supabase bucket `manuals` — `clips/<id>.mp4`, `clips/<id>.jpg`,
   `voice/<lang>/<slug>/<stepId>-<hash>.mp3`
 

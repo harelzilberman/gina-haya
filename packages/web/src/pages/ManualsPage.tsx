@@ -63,6 +63,7 @@ export function ManualsPage() {
                   {isHe
                     ? `${m.stepCount} שלבים · כ-${m.estimatedMinutes} דקות`
                     : `${m.stepCount} steps · ~${m.estimatedMinutes} min`}
+                  {m.extraTime && ` ${m.extraTime[lang]}`}
                 </small>
               </div>
             </Link>

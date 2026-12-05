@@ -233,7 +233,9 @@ export const Hearth: React.FC<{ x: number; y: number; w?: number; fire?: number 
  * a hose to a brass-tipped wand parked on its side. (x, y) = the middle of its
  * base. level: how full the tank looks (0..1).
  */
-export const PumpSprayer: React.FC<{ id: string; x: number; y: number; scale?: number; level?: number }> = ({ id, x, y, scale = 1, level = 0.55 }) => {
+export const PumpSprayer: React.FC<{
+  id: string; x: number; y: number; scale?: number; level?: number; liquid?: { body: string; light: string };
+}> = ({ id, x, y, scale = 1, level = 0.55, liquid = DECOCTION }) => {
   const tank = 'M -92 -8 L -92 -196 C -92 -250 -44 -262 0 -262 C 44 -262 92 -250 92 -196 L 92 -8 Q 0 20 -92 -8 Z';
   const ly = lerp(-8, -220, level);
   return (
@@ -251,8 +253,8 @@ export const PumpSprayer: React.FC<{ id: string; x: number; y: number; scale?: n
         </defs>
         <path d={tank} fill={`url(#${id}-tank)`} />
         <g clipPath={`url(#${id}-clip)`}>
-          <rect x={-100} y={ly} width={200} height={300} fill={DECOCTION.body} opacity={0.55} />
-          <ellipse cx={0} cy={ly} rx={92} ry={12} fill={DECOCTION.light} opacity={0.8} />
+          <rect x={-100} y={ly} width={200} height={300} fill={liquid.body} opacity={0.55} />
+          <ellipse cx={0} cy={ly} rx={92} ry={12} fill={liquid.light} opacity={0.8} />
           <rect x={-62} y={-250} width={22} height={250} rx={11} fill="#ffffff" opacity={0.35} />
           <rect x={-100} y={-44} width={200} height={80} fill="#4f6b3a" />
           <rect x={-100} y={-44} width={200} height={9} fill={C.amber} />
@@ -469,19 +471,23 @@ export function twigLeafPoint(from: [number, number], via: [number, number], to:
  */
 export const LeafTwig: React.FC<{
   id: string; from: [number, number]; via: [number, number]; to: [number, number]; leaves: TwigLeaf[]; sway?: (i: number) => number; width?: number;
-}> = ({ id, from, via, to, leaves, sway = () => 0, width = 16 }) => {
+  /** Draws one leaf at the stalk tip, pointing up (default: BroadLeaf). */
+  renderLeaf?: (leafId: string, leaf: TwigLeaf) => React.ReactNode;
+  /** Stem colours (default: green shoot). */
+  stem?: { deep: string; light: string };
+}> = ({ id, from, via, to, leaves, sway = () => 0, width = 16, renderLeaf, stem = { deep: C.leafDeep, light: C.leafLight } }) => {
   const d = `M ${from[0]} ${from[1]} Q ${via[0]} ${via[1]} ${to[0]} ${to[1]}`;
   return (
     <g>
-      <path d={d} stroke={C.leafDeep} strokeWidth={width} strokeLinecap="round" fill="none" />
-      <path d={d} stroke={C.leafLight} strokeWidth={width * 0.28} strokeLinecap="round" fill="none" opacity={0.55} transform="translate(-2 -3)" />
+      <path d={d} stroke={stem.deep} strokeWidth={width} strokeLinecap="round" fill="none" />
+      <path d={d} stroke={stem.light} strokeWidth={width * 0.28} strokeLinecap="round" fill="none" opacity={0.55} transform="translate(-2 -3)" />
       {leaves.map((l, i) => {
         const n = twigPoint(from, via, to, l.s);
         return (
           <g key={i} transform={`translate(${n.x} ${n.y}) rotate(${n.dir + l.side * l.angle + sway(i)})`}>
-            <line x1={0} y1={0} x2={0} y2={-22} stroke={C.leafDeep} strokeWidth={width * 0.45} strokeLinecap="round" />
+            <line x1={0} y1={0} x2={0} y2={-22} stroke={stem.deep} strokeWidth={width * 0.45} strokeLinecap="round" />
             <g transform="translate(0 -18)" filter="url(#shadow)">
-              <BroadLeaf id={`${id}-${i}`} L={l.L} W={l.W} tone={l.tone ?? 0} lit={-1} />
+              {renderLeaf ? renderLeaf(`${id}-${i}`, l) : <BroadLeaf id={`${id}-${i}`} L={l.L} W={l.W} tone={l.tone ?? 0} lit={-1} />}
             </g>
           </g>
         );
