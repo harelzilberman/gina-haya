@@ -1,6 +1,8 @@
 import type { PrepCode } from '../constants/bdPrepRules';
 import type { LocalizedText } from '../types/manual';
-export interface PrepHoursRule {
+/** Late afternoon recommended, early morning also possible (BD 500). */
+export interface AfternoonPrepHoursRule {
+    profile: 'afternoon';
     /** The afternoon window opens this many minutes before sunset and ends at sunset. */
     afternoonMinutesBeforeSunset: number;
     /** The morning window runs from sunrise for this many minutes. */
@@ -10,6 +12,19 @@ export interface PrepHoursRule {
     /** Start stirring no later than this many minutes before sunset (stir + spray). */
     latestStirMinutesBeforeSunset: number;
 }
+/** One recommended window around sunrise, no afternoon (BD 501). */
+export interface MorningPrepHoursRule {
+    profile: 'morning';
+    /** The window opens this many minutes before sunrise; stirring starts then… */
+    morningStartMinutesBeforeSunrise: number;
+    /** …and closes this many minutes after sunrise. */
+    morningMinutesAfterSunrise: number;
+    /** Stirring time before the prep can go on. */
+    stirMinutes: number;
+    /** Where the numbers come from (values to review). */
+    notes: string;
+}
+export type PrepHoursRule = AfternoonPrepHoursRule | MorningPrepHoursRule;
 export declare const PREP_HOURS_RULES: Partial<Record<PrepCode, PrepHoursRule>>;
 export interface TimeRange {
     /** "HH:MM", 24-hour, in the garden's timezone. */
@@ -50,15 +65,20 @@ export interface PrepDayHours {
     timezone: string;
     sunrise: string;
     sunset: string;
-    /** Recommended: late afternoon, sun low. */
-    afternoon: TimeRange & {
+    /** Late afternoon, sun low (recommended). Null for a morning-only prep (BD 501). */
+    afternoon: (TimeRange & {
         /** Start stirring from here (the window start)… */
         stirFrom: string;
         /** …and no later than this, so the prep is on before sunset. */
         stirBy: string;
+    }) | null;
+    /**
+     * Early morning. Beside an afternoon window it is "also possible"; alone it
+     * is the recommended window, and stirFrom says when to start stirring.
+     */
+    morning: TimeRange & {
+        stirFrom?: string;
     };
-    /** Also possible: early morning, before the sun gets strong. */
-    morning: TimeRange;
 }
 /**
  * Application hours for `prep` on the local day `date` ("YYYY-MM-DD") at the
@@ -66,8 +86,13 @@ export interface PrepDayHours {
  * set that day (polar day / night).
  */
 export declare function prepDayHours(prep: PrepCode, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): PrepDayHours | null;
-/** One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)". */
+/**
+ * One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)",
+ * or for a morning-only prep "בוקר 05:35–08:05 (מומלץ)".
+ */
 export declare function describePrepDayHours(h: PrepDayHours): LocalizedText;
-/** The stirring hint for the afternoon window. */
+/** When to start stirring for the recommended window. */
 export declare function describePrepStirHint(h: PrepDayHours): LocalizedText;
+/** The hours line written into the notes of a prep task booked from a manual. */
+export declare function describePrepTaskNote(h: PrepDayHours): LocalizedText;
 //# sourceMappingURL=prepHours.d.ts.map

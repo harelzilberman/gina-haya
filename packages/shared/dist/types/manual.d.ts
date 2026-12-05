@@ -58,11 +58,18 @@ export interface ManualDoseSource {
     name: string;
     rate: LocalizedText;
 }
+/** BD 501 dose constants: the same shape as BD 500's, plus where they come from. */
+export interface Bd501DoseParams extends Bd500DoseParams {
+    /** Where the numbers come from (values to review). */
+    notes?: string;
+}
 export interface ManualCalculatorWidget {
     type: 'calculator';
-    kind: 'bd500-dose';
-    params: Bd500DoseParams;
+    kind: 'bd500-dose' | 'bd501-dose';
+    params: Bd500DoseParams | Bd501DoseParams;
     note?: LocalizedText;
+    /** An extra line shown only when the minimum batch applies. */
+    minimumBatchNote?: LocalizedText;
     /** Why the app's rate differs from the sources (e.g. deliberately generous). */
     rateNote?: LocalizedText;
     sources?: ManualDoseSource[];

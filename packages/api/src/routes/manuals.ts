@@ -4,6 +4,7 @@ import {
   addDaysISO,
   MANUAL_ACTIVITY_LABELS,
   prepDayHours,
+  describePrepTaskNote,
   evaluatePrepDay,
   decideManualSchedule,
   templateDefaultDate,
@@ -364,11 +365,7 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     } else {
       // A BD prep: the recommended hours go in the task's notes (its description)
       const hours = hoursFor(prep!, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone);
-      const hoursLine = hours
-        ? (lang === 'he'
-            ? `מומלץ אחר הצהריים ${hours.afternoon.start}–${hours.afternoon.end}: התחילו לערבב ב-${hours.afternoon.stirFrom} ויישמו מיד בסיום, עד השקיעה. אפשרי גם בבוקר ${hours.morning.start}–${hours.morning.end}.`
-            : `Recommended: afternoon ${hours.afternoon.start}–${hours.afternoon.end}. Start stirring at ${hours.afternoon.stirFrom} and apply right after, before sunset. Also possible: morning ${hours.morning.start}–${hours.morning.end}.`)
-        : null;
+      const hoursLine = hours ? describePrepTaskNote(hours)[lang] : null;
       row = {
         title:    manual.title[lang],
         type:     'biodynamic',

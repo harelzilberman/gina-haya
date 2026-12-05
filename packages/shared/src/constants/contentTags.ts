@@ -15,7 +15,7 @@ export const CONTENT_TAGS = {
   },
   bd501: {
     he: 'פרפרט 501', en: 'BD 501',
-    keywords: ['501', 'פרפרט 501', 'צורן', 'סיליקה', 'קרן סיליקה', 'bd501', 'bd 501', 'horn silica'],
+    keywords: ['501', 'פרפרט 501', 'צורן', 'סיליקה', 'קרן סיליקה', 'קוורץ', 'bd501', 'bd 501', 'horn silica', 'quartz'],
   },
   cpp: {
     he: 'CPP', en: 'CPP',

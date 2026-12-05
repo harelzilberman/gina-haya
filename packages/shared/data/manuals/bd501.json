@@ -1,0 +1,230 @@
+{
+  "slug": "bd501",
+  "tags": [
+    "bd501"
+  ],
+  "version": 1,
+  "needsReview": true,
+  "category": "bd-preps",
+  "title": {
+    "he": "יישום פרפרט 501",
+    "en": "Applying BD 501"
+  },
+  "summary": {
+    "he": "פרפרט 501 עוזר לצמחים לקלוט אור. מערבבים שעה לפני הזריחה ומרססים ערפל דק מעל הצמחים בבוקר המוקדם.",
+    "en": "BD 501 helps plants take in light. Stir for an hour before sunrise and spray a fine mist over the plants in the early morning."
+  },
+  "estimatedMinutes": 90,
+  "prepCode": "BD501",
+  "ambience": {
+    "music": "music-bed-morning"
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {
+        "he": "מה צריך",
+        "en": "What you need"
+      },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נעבוד עם פרפרט 501, הסיליקה של הקרן. נאסוף ציוד ונתחיל מוקדם-מוקדם.",
+        "en": "Hello-hello! Today we'll work with BD 501, the horn silica. Let's gather our things and start early-early."
+      },
+      "warning": {
+        "he": "אבקת סיליקה יבשה היא אבק עדין מאוד. אל תנשמו אותה ואל תכניסו אותה לעיניים: פתחו את השקית בעדינות, עם מסכה ומשקפיים.",
+        "en": "Dry silica powder is a very fine dust. Don't breathe it in or get it in your eyes: open the bag gently, wearing a mask and goggles."
+      },
+      "sound": {
+        "layer": "dawn-chorus"
+      },
+      "clip": "bd501-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {
+            "icon": "🫙",
+            "text": {
+              "he": "פרפרט 501, כמות קטנה מאוד",
+              "en": "BD 501, a very small amount"
+            }
+          },
+          {
+            "icon": "🪣",
+            "text": {
+              "he": "דלי נקי עם מים פושרים: מי גשם או מים בלי כלור",
+              "en": "A clean bucket of lukewarm water: rainwater or chlorine-free water"
+            }
+          },
+          {
+            "icon": "🪵",
+            "text": {
+              "he": "מקל ערבוב או יד נקייה",
+              "en": "A stirring stick or a clean hand"
+            }
+          },
+          {
+            "icon": "💦",
+            "text": {
+              "he": "מרסס ייעודי שמעולם לא היה בו רעל, עם פייה לערפל דק",
+              "en": "A dedicated sprayer that has never held poison, with a fine-mist nozzle"
+            }
+          },
+          {
+            "icon": "😷",
+            "text": {
+              "he": "מסכת אבק ומשקפי מגן",
+              "en": "A dust mask and safety goggles"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "timing",
+      "title": {
+        "he": "מתי מיישמים",
+        "en": "When to apply"
+      },
+      "chupchuLine": {
+        "he": "ה... 501 אוהב את הבוקר! מתחילים לערבב לפני הזריחה ומיישמים מיד אחריה.",
+        "en": "Th... the 501 loves the morning! Start stirring before sunrise and apply right after it."
+      },
+      "body": {
+        "he": "מיישמים 501 בבוקר המוקדם, בימים שהלוח מסמן כמתאימים. התחילו לערבב כשעה לפני הזריחה, כדי לסיים ליישם בשעה הראשונה אחרי הזריחה. ביום שרבי, בחום כבד או כשהצמחים סובלים ממחסור במים, אל תיישמו: 501 מחזק את השפעת האור והחום ועלול לייבש עלים. שמרו על 14 יום לפחות בין יישומי 501, ואל תיישמו באותו יום עם 500.",
+        "en": "Apply 501 in the early morning, on the days the calendar marks as suitable. Start stirring about an hour before sunrise, so you finish applying within the first hour after sunrise. Don't apply on a hot desert-wind day, in heavy heat or when the plants are short of water: 501 strengthens the effect of light and warmth and can dry out leaves. Leave at least 14 days between 501 applications, and don't apply it on the same day as 500."
+      },
+      "sound": {
+        "layer": "dawn-chorus"
+      },
+      "clip": "bd501-timing",
+      "widget": {
+        "type": "timingCheck",
+        "prepCode": "BD501"
+      }
+    },
+    {
+      "id": "dose",
+      "title": {
+        "he": "כמה צריך",
+        "en": "How much you need"
+      },
+      "chupchuLine": {
+        "he": "רק קצת-קצת! כמות זעירה של 501 מספיקה לשטח גדול.",
+        "en": "Just a little-little! A tiny amount of 501 is enough for a large area."
+      },
+      "body": {
+        "he": "הכמות של 501 קטנה מאוד: גרם אחד מספיק לכ-4 דונם. בגינה ביתית מכינים מנה מינימלית ומרססים את כולה.",
+        "en": "The amount of 501 is very small: one gram is enough for about 4 dunams (about one acre). In a home garden, make the minimum batch and spray all of it."
+      },
+      "sound": {
+        "layer": "water-pour"
+      },
+      "clip": "bd501-dose",
+      "widget": {
+        "type": "calculator",
+        "kind": "bd501-dose",
+        "params": {
+          "gramsPerM2": 0.00025,
+          "waterLitersPerM2": 0.0033,
+          "minGrams": 0.5,
+          "minWaterLiters": 5,
+          "roundGramsTo": 0.1,
+          "roundLitersTo": 1,
+          "defaultAreaM2": 50,
+          "bucketLiters": 10,
+          "notes": "Values to review. Source: UK Biodynamic Association: 1 g in 10–15 L per acre. App rate 0.00025 g/m² (about 1 g per 4,000 m²) and 0.0033 L/m² (about 13 L per acre); minimum batch 0.5 g in 5 L (the tip of a teaspoon). Grams round up to 0.1 g, liters up to a whole liter."
+        },
+        "minimumBatchNote": {
+          "he": "0.5 גרם הם בערך קצה כפית.",
+          "en": "0.5 g is about the tip of a teaspoon."
+        },
+        "sources": [
+          {
+            "name": "UK Biodynamic Association",
+            "rate": {
+              "he": "1 גרם ב-10–15 ליטר מים לאקר",
+              "en": "1 g in 10–15 L of water per acre"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "stir",
+      "title": {
+        "he": "מערבבים שעה",
+        "en": "Stir for an hour"
+      },
+      "chupchuLine": {
+        "he": "כמו ב-500: מערבולת עמוקה, רגע של כאוס, ומערבולת לכיוון השני. שעה שלמה.",
+        "en": "Just like the 500: a deep vortex, a moment of chaos, then a vortex the other way. One whole hour."
+      },
+      "body": {
+        "he": "ערבבו במעגל מהדופן פנימה עד שנפתח בור עמוק במרכז, ואז הפכו כיוון בבת אחת. ערבבו שעה שלמה, גם כשהמנה קטנה.",
+        "en": "Stir in circles from the rim inward until a deep crater opens in the middle, then reverse direction at once. Stir for a full hour, even when the batch is small."
+      },
+      "sound": {
+        "layer": "water-stir"
+      },
+      "clip": "bd500-stir",
+      "widget": {
+        "type": "timer",
+        "durationSec": 3600,
+        "alternateEverySec": 60,
+        "labels": {
+          "clockwise": {
+            "he": "עם כיוון השעון",
+            "en": "Clockwise"
+          },
+          "counterClockwise": {
+            "he": "נגד כיוון השעון",
+            "en": "Counter-clockwise"
+          }
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "title": {
+        "he": "היישום",
+        "en": "Applying"
+      },
+      "chupchuLine": {
+        "he": "ערפל דק-דק, גבוה מעל הצמחים, כמו ענן קטן שיורד עליהם.",
+        "en": "A fine-fine mist, high above the plants, like a little cloud coming down on them."
+      },
+      "body": {
+        "he": "רססו ערפל דק ככל האפשר, כלפי מעלה ומעל הצמחים, כך שהטיפות ירחפו וירדו על העלים. מיישמים על צמחים שכבר יש להם עלים, לא על אדמה חשופה. סיימו את כל הכמות תוך שעה מסוף הערבוב.",
+        "en": "Spray the finest mist you can, upward and over the plants, so the droplets float and settle on the leaves. Apply to plants that already have leaves, not to bare soil. Use up the whole batch within an hour of finishing the stirring."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל. גם שאריות קטנות פוגעות בפרפרט.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals. Even small residues damage the prep."
+      },
+      "sound": {
+        "layer": "fine-mist-spray"
+      },
+      "clip": "bd501-mist"
+    },
+    {
+      "id": "done",
+      "title": {
+        "he": "סיימנו",
+        "en": "All done"
+      },
+      "chupchuLine": {
+        "he": "סיימנו-סיימנו! הצמחים שלכם ישתו אור. צ'יפ ✦",
+        "en": "All done-done! Your plants will drink in the light. Chip ✦"
+      },
+      "sound": {
+        "layer": "dawn-chorus",
+        "oneShot": "chime"
+      },
+      "clip": "bd501-done",
+      "widget": {
+        "type": "addToCalendar",
+        "prepCode": "BD501"
+      }
+    }
+  ]
+}

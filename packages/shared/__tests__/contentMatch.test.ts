@@ -9,6 +9,7 @@ import manualsIndex from '../data/manuals/index.json';
 import bd500 from '../data/manuals/bd500.json';
 import bedPrep from '../data/manuals/bed-prep.json';
 import garlicSpray from '../data/manuals/garlic-spray.json';
+import bd501 from '../data/manuals/bd501.json';
 import {
   normalizeForMatch,
   tagsInText,
@@ -52,6 +53,7 @@ for (const m of manualsIndex) {
 assert.deepEqual(bd500.tags, manualsIndex.find(m => m.slug === 'bd500')!.tags, 'bd500.json and index.json agree');
 assert.deepEqual(bedPrep.tags, manualsIndex.find(m => m.slug === 'bed-prep')!.tags, 'bed-prep.json and index.json agree');
 assert.deepEqual(garlicSpray.tags, manualsIndex.find(m => m.slug === 'garlic-spray')!.tags, 'garlic-spray.json and index.json agree');
+assert.deepEqual(bd501.tags, manualsIndex.find(m => m.slug === 'bd501')!.tags, 'bd501.json and index.json agree');
 assert.ok(CONTENT_TAG_SLUGS.length >= 11);
 
 const articles = rawArticles.filter(a => !a.comingSoon).map(articleToContentItem);
@@ -59,6 +61,7 @@ const manuals = [
   manualToContentItem({ ...bd500, tags: bd500.tags }, 'https://example/poster.jpg'),
   manualToContentItem({ ...bedPrep, tags: bedPrep.tags }, 'https://example/bed.jpg'),
   manualToContentItem({ ...garlicSpray, tags: garlicSpray.tags }, 'https://example/garlic.jpg'),
+  manualToContentItem({ ...bd501, tags: bd501.tags }, 'https://example/bd501.jpg'),
 ];
 
 // ── relatedContentForTask ───────────────────────────────────────────────────
@@ -84,11 +87,11 @@ const manuals = [
   assert.equal(r[0].slug, 'bd500');
 }
 
-// A 501 task → the 501 article, not the 500 manual
+// A 501 task → the 501 manual, then its article; not the 500 manual
 {
   const r = relatedContentForTask({ title: 'ריסוס 501 בבוקר', type: 'biodynamic', source_action: 'prep501' }, articles, manuals);
-  assert.equal(r[0].slug, 'bd501');
-  assert.ok(!r.some(x => x.type === 'manual'), 'no BD 500 manual for a 501 task');
+  assert.deepEqual(r.slice(0, 2).map(x => `${x.type}:${x.slug}`), ['manual:bd501', 'article:bd501']);
+  assert.ok(!r.some(x => x.type === 'manual' && x.slug === 'bd500'), 'no BD 500 manual for a 501 task');
 }
 
 // A compost task → a compost article

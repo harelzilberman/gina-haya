@@ -252,7 +252,11 @@ export function buildTaskTurnSection(c: TaskTurnContext): string {
       ? `- ${c.prep.label} בתאריך הזה: ${v.good ? 'יום מתאים ✓' : 'יום פחות מתאים'} — ${v.reasons.map(r => r.he).join(' ')}`
       : `- ${c.prep.label} on this date: ${v.good ? 'a good day ✓' : 'not an ideal day'} — ${v.reasons.map(r => r.en).join(' ')}`);
     const h = c.prep.hours;
-    if (h) {
+    if (h && !h.afternoon) {
+      lines.push(he
+        ? `- שעות: בוקר ${h.morning.start}–${h.morning.end} (מומלץ; להתחיל לערבב ב-${h.morning.stirFrom ?? h.morning.start}).`
+        : `- Hours: morning ${h.morning.start}–${h.morning.end} (recommended; start stirring at ${h.morning.stirFrom ?? h.morning.start}).`);
+    } else if (h?.afternoon) {
       lines.push(he
         ? `- שעות: אחר הצהריים ${h.afternoon.start}–${h.afternoon.end} (מומלץ; להתחיל לערבב ב-${h.afternoon.stirFrom}, לכל המאוחר ${h.afternoon.stirBy}), בוקר ${h.morning.start}–${h.morning.end} (אפשרי גם).`
         : `- Hours: afternoon ${h.afternoon.start}–${h.afternoon.end} (recommended; start stirring at ${h.afternoon.stirFrom}, by ${h.afternoon.stirBy} at the latest), morning ${h.morning.start}–${h.morning.end} (also possible).`);

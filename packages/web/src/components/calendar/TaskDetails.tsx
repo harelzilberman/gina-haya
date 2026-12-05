@@ -555,11 +555,16 @@ export function TaskDetails({
           fontFamily: EN_HEADING, fontSize: '13px', color: PARCH, lineHeight: 1.6,
         }}>
           <div style={{ fontWeight: 700, color: '#f3b84a', marginBottom: '2px' }}>{isHe ? 'השעות המומלצות' : 'Recommended hours'}</div>
+          {hours.afternoon && (
+            <div>
+              {isHe ? 'אחר הצהריים' : 'Afternoon'} <bdi>{hours.afternoon.start}–{hours.afternoon.end}</bdi> <strong>({isHe ? 'מומלץ' : 'recommended'})</strong>
+            </div>
+          )}
           <div>
-            {isHe ? 'אחר הצהריים' : 'Afternoon'} <bdi>{hours.afternoon.start}–{hours.afternoon.end}</bdi> <strong>({isHe ? 'מומלץ' : 'recommended'})</strong>
-          </div>
-          <div>
-            {isHe ? 'בוקר' : 'Morning'} <bdi>{hours.morning.start}–{hours.morning.end}</bdi> ({isHe ? 'אפשרי גם' : 'also possible'})
+            {isHe ? 'בוקר' : 'Morning'} <bdi>{hours.morning.start}–{hours.morning.end}</bdi>{' '}
+            {hours.afternoon
+              ? <>({isHe ? 'אפשרי גם' : 'also possible'})</>
+              : <strong>({isHe ? 'מומלץ' : 'recommended'})</strong>}
           </div>
           <div style={{ fontSize: '12px', color: `${PARCH}B3`, marginTop: '4px' }}>{describePrepStirHint(hours)[lang]}</div>
         </section>

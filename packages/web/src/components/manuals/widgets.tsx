@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { computeBd500Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { PestRecipeWidget } from './pestWidgets';
@@ -387,14 +387,16 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
 
 // ── Calculator ───────────────────────────────────────────────────────────────
 
-function fmtAmount(n: number, lang: Lang): string {
-  return n.toLocaleString(lang === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: n < 10 ? 1 : 0 });
+function fmtAmount(n: number, lang: Lang, decimals = n < 10 ? 1 : 0): string {
+  return n.toLocaleString(lang === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: decimals });
 }
 
 function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; lang: Lang }) {
   const p = widget.params;
   const [area, setArea] = useState<string>(String(p.defaultAreaM2));
-  const dose = computeBd500Dose(Number(area), p);
+  const is501 = widget.kind === 'bd501-dose';
+  const dose = (is501 ? computeBd501Dose : computeBd500Dose)(Number(area), p);
+  const prepNumber = is501 ? '501' : '500';
   const he = lang === 'he';
   const bucket = p.bucketLiters ?? 10;
   return (
@@ -414,8 +416,8 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
       </div>
       <div className="mp-calc-out">
         <div>
-          <strong>{fmtAmount(dose.grams, lang)}</strong>
-          <span>{he ? 'גרם פרפרט 500' : 'grams of BD 500'}</span>
+          <strong>{fmtAmount(dose.grams, lang, is501 ? 1 : undefined)}</strong>
+          <span>{he ? `גרם פרפרט ${prepNumber}` : `grams of BD ${prepNumber}`}</span>
         </div>
         <div>
           <strong>{fmtAmount(dose.liters, lang)}</strong>
@@ -434,6 +436,7 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
             : `This is the minimum batch — enough for up to ${fmtAmount(dose.minimumBatchCoversM2, lang)} m². Apply all of it.`}
         </p>
       )}
+      {dose.isMinimumBatch && widget.minimumBatchNote && <p className="mp-note">{widget.minimumBatchNote[lang]}</p>}
       <p className="mp-note">{he ? 'ערבוב: שעה שלמה, בכל גודל של מנה.' : 'Stirring: a full hour, whatever the batch size.'}</p>
       {widget.note && <p className="mp-note">{widget.note[lang]}</p>}
       {(widget.rateNote || widget.sources?.length) && (
@@ -482,18 +485,22 @@ function useManualTiming(slug: string, purpose: 'check' | 'calendar' = 'check') 
   return { ...state, signedIn: !!token, gardenId, token, reload: () => load(true) };
 }
 
-/** Today's application hours: afternoon (recommended) and morning (also possible). */
+/** Today's application hours: afternoon (recommended) and morning (also possible), or the morning alone. */
 function DayHours({ hours, lang, withHint }: { hours: PrepDayHours; lang: Lang; withHint?: boolean }) {
   const he = lang === 'he';
   return (
     <div className="mp-hours">
-      <div className="mp-hours-row is-best">
-        <span>{he ? 'אחר הצהריים' : 'Afternoon'} <bdi>{hours.afternoon.start}–{hours.afternoon.end}</bdi></span>
-        <span className="mp-star">{he ? 'מומלץ' : 'recommended'}</span>
-      </div>
-      <div className="mp-hours-row">
+      {hours.afternoon && (
+        <div className="mp-hours-row is-best">
+          <span>{he ? 'אחר הצהריים' : 'Afternoon'} <bdi>{hours.afternoon.start}–{hours.afternoon.end}</bdi></span>
+          <span className="mp-star">{he ? 'מומלץ' : 'recommended'}</span>
+        </div>
+      )}
+      <div className={`mp-hours-row ${hours.afternoon ? '' : 'is-best'}`}>
         <span>{he ? 'בוקר' : 'Morning'} <bdi>{hours.morning.start}–{hours.morning.end}</bdi></span>
-        <span className="mp-muted">{he ? 'אפשרי גם' : 'also possible'}</span>
+        {hours.afternoon
+          ? <span className="mp-muted">{he ? 'אפשרי גם' : 'also possible'}</span>
+          : <span className="mp-star">{he ? 'מומלץ' : 'recommended'}</span>}
       </div>
       {withHint && <p className="mp-note">{describePrepStirHint(hours)[lang]}</p>}
     </div>

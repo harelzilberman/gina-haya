@@ -17,6 +17,7 @@ export * from './utils/moonTimes';
 export * from './constants/bdPrepRules';
 export * from './types/manual';
 export * from './utils/bd500Dose';
+export * from './utils/bd501Dose';
 export * from './utils/prepHours';
 export * from './utils/prepDayCheck';
 export * from './constants/contentTags';

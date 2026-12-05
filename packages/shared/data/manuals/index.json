@@ -35,5 +35,17 @@
     "estimatedMinutes": 20,
     "extraTime": { "he": "+ השרייה", "en": "+ steeping" },
     "order": 3
+  },
+  {
+    "slug": "bd501",
+    "tags": ["bd501"],
+    "title": {
+      "he": "יישום פרפרט 501",
+      "en": "Applying BD 501"
+    },
+    "category": "bd-preps",
+    "stepCount": 6,
+    "estimatedMinutes": 90,
+    "order": 4
   }
 ]

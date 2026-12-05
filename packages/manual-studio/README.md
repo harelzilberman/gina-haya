@@ -12,7 +12,8 @@ Railway API image (see "Builds" below).
   DiggingFork, Broadfork, Rake, Wheelbarrow, CompostPile/CompostLayer, Worm, Weed,
   Basket, SoilHand, StrawLayer)
 - Manuals: `bd500` (clips `bd500-*`), `bed-prep` (clips `bedprep-*`, plus `bd500-spray`),
-  `garlic-spray` (clips `garlic-*`; kit pieces in `src/kit/Garlic.tsx`)
+  `garlic-spray` (clips `garlic-*`; kit pieces in `src/kit/Garlic.tsx`),
+  `bd501` (clips `bd501-*`, plus `bd500-stir`)
 - Storage: public Supabase bucket `manuals` — `clips/<id>.mp4`, `clips/<id>.jpg`,
   `voice/<lang>/<slug>/<stepId>-<hash>.mp3`
 

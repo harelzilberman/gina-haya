@@ -8,7 +8,7 @@ export declare const CONTENT_TAGS: {
     readonly bd501: {
         readonly he: "פרפרט 501";
         readonly en: "BD 501";
-        readonly keywords: readonly ["501", "פרפרט 501", "צורן", "סיליקה", "קרן סיליקה", "bd501", "bd 501", "horn silica"];
+        readonly keywords: readonly ["501", "פרפרט 501", "צורן", "סיליקה", "קרן סיליקה", "קוורץ", "bd501", "bd 501", "horn silica", "quartz"];
     };
     readonly cpp: {
         readonly he: "CPP";

@@ -33,6 +33,7 @@ __exportStar(require("./utils/moonTimes"), exports);
 __exportStar(require("./constants/bdPrepRules"), exports);
 __exportStar(require("./types/manual"), exports);
 __exportStar(require("./utils/bd500Dose"), exports);
+__exportStar(require("./utils/bd501Dose"), exports);
 __exportStar(require("./utils/prepHours"), exports);
 __exportStar(require("./utils/prepDayCheck"), exports);
 __exportStar(require("./constants/contentTags"), exports);

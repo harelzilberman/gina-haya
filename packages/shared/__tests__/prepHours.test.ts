@@ -20,6 +20,7 @@ function near(actual: string, expected: string, tol: number, label: string) {
 
 /** The window shape is the same every day: rounding to 5 min may shift an edge by up to 5. */
 function checkShape(h: PrepDayHours, label: string) {
+  assert.ok(h.afternoon, `${label}: BD 500 has an afternoon window`);
   assert.equal(h.afternoon.end, h.sunset, `${label}: afternoon ends at sunset`);
   near(h.afternoon.start, h.sunset, 150 + 5, `${label}: afternoon start`);
   assert.ok(Math.abs(toMin(h.sunset) - toMin(h.afternoon.start) - 150) <= 5, `${label}: afternoon is 2.5 h`);
@@ -37,7 +38,7 @@ const winter = prepDayHours('BD500', '2026-12-21', GAN_HASHOMRON.lat, GAN_HASHOM
 assert.ok(winter, 'winter hours');
 near(winter.sunrise, '06:35', 10, 'winter sunrise');
 near(winter.sunset, '16:40', 10, 'winter sunset');
-near(winter.afternoon.start, '14:10', 10, 'winter afternoon start');
+near(winter.afternoon!.start, '14:10', 10, 'winter afternoon start');
 checkShape(winter, 'winter');
 
 // ── Summer solstice (IDT, UTC+3): sunrise ≈ 05:35, sunset ≈ 19:50 ───────────
@@ -45,19 +46,19 @@ const summer = prepDayHours('BD500', '2026-06-21', GAN_HASHOMRON.lat, GAN_HASHOM
 assert.ok(summer, 'summer hours');
 near(summer.sunrise, '05:35', 10, 'summer sunrise');
 near(summer.sunset, '19:50', 10, 'summer sunset');
-near(summer.afternoon.start, '17:20', 10, 'summer afternoon start');
+near(summer.afternoon!.start, '17:20', 10, 'summer afternoon start');
 checkShape(summer, 'summer');
 
 // ── Text ────────────────────────────────────────────────────────────────────
 const line = describePrepDayHours(winter);
 assert.equal(
   line.he,
-  `אחר הצהריים ${winter.afternoon.start}–${winter.sunset} (מומלץ) · בוקר ${winter.sunrise}–${winter.morning.end} (אפשרי גם)`,
+  `אחר הצהריים ${winter.afternoon!.start}–${winter.sunset} (מומלץ) · בוקר ${winter.sunrise}–${winter.morning.end} (אפשרי גם)`,
 );
-assert.ok(describePrepStirHint(winter).he.includes(`התחילו לערבב בשעה ${winter.afternoon.start}`));
+assert.ok(describePrepStirHint(winter).he.includes(`התחילו לערבב בשעה ${winter.afternoon!.start}`));
 
 // ── No rule / no sunset ─────────────────────────────────────────────────────
-assert.equal(prepDayHours('BD501', '2026-12-21', GAN_HASHOMRON.lat, GAN_HASHOMRON.lon, GAN_HASHOMRON.tz), null, 'no hours rule for 501');
+assert.equal(prepDayHours('CPP', '2026-12-21', GAN_HASHOMRON.lat, GAN_HASHOMRON.lon, GAN_HASHOMRON.tz), null, 'no hours rule for CPP');
 assert.equal(prepDayHours('BD500', '2026-06-21', 78.2, 15.6, 'Arctic/Longyearbyen'), null, 'midnight sun → null');
 
 console.log('winter:', line.he);

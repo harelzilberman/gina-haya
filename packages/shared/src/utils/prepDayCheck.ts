@@ -118,9 +118,12 @@ export function prepDayReasons(
       reasons.push(descending
         ? { he: `הירח יורד ${onDayHe} ✓`, en: `The moon is descending ${onDayEn} ✓` }
         : { he: `הירח עולה ${onDayHe} — ${label.he} מחכה לירח יורד.`, en: `The moon is ascending ${onDayEn} — ${label.en} waits for a descending moon.` });
+    } else if (!descending) {
+      reasons.push({ he: `הירח עולה ${onDayHe} ✓`, en: `The moon is ascending ${onDayEn} ✓` });
     } else {
-      reasons.push(!descending || day.prep501Recommended
-        ? { he: `הירח עולה ${onDayHe} ✓`, en: `The moon is ascending ${onDayEn} ✓` }
+      // The calendar also marks some descending days for 501 (full moon, moon opposite Saturn)
+      reasons.push(day.prep501Recommended
+        ? { he: `הירח יורד ${onDayHe}, ובכל זאת הלוח מסמן יום מתאים ל${label.he} ✓`, en: `The moon is descending ${onDayEn}, but the calendar still marks it for ${label.en} ✓` }
         : { he: `הירח יורד ${onDayHe} — ${label.he} מחכה לירח עולה.`, en: `The moon is descending ${onDayEn} — ${label.en} waits for an ascending moon.` });
     }
     if (!node && isPrepCalendarRecommended(prep, day) && prep !== 'CPP') {

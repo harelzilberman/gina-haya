@@ -9,15 +9,24 @@ exports.describeDayHours = describeDayHours;
 exports.prepDayHours = prepDayHours;
 exports.describePrepDayHours = describePrepDayHours;
 exports.describePrepStirHint = describePrepStirHint;
+exports.describePrepTaskNote = describePrepTaskNote;
 const suncalc_1 = __importDefault(require("suncalc"));
 const date_1 = require("./date");
 const calendarVariant_1 = require("./calendarVariant");
 exports.PREP_HOURS_RULES = {
     BD500: {
+        profile: 'afternoon',
         afternoonMinutesBeforeSunset: 150,
         morningMinutesAfterSunrise: 120,
         stirMinutes: 60,
         latestStirMinutesBeforeSunset: 90,
+    },
+    BD501: {
+        profile: 'morning',
+        morningStartMinutesBeforeSunrise: 60,
+        morningMinutesAfterSunrise: 90,
+        stirMinutes: 60,
+        notes: 'Values to review: stir one hour starting an hour before sunrise, apply right after; the window closes 1.5 h after sunrise.',
     },
 };
 const MINUTE_MS = 60000;
@@ -83,37 +92,68 @@ function prepDayHours(prep, date, latitude, longitude, timeZone) {
     const rule = exports.PREP_HOURS_RULES[prep];
     if (!rule)
         return null;
-    const h = dayHours({
-        morningMinutesAfterSunrise: rule.morningMinutesAfterSunrise,
-        afternoonStartMinutesBeforeSunset: rule.afternoonMinutesBeforeSunset,
-        afternoonEndMinutesBeforeSunset: 0,
-    }, date, latitude, longitude, timeZone);
     const sun = sunOn(date, latitude, longitude, timeZone);
-    if (!h || !sun)
+    if (!sun)
         return null;
+    const { zone, rise, set } = sun;
+    const day = { date, timezone: zone, sunrise: hhmm(rise, zone), sunset: hhmm(set, zone) };
+    const morningEnd = hhmm(rise + rule.morningMinutesAfterSunrise * MINUTE_MS, zone);
+    if (rule.profile === 'morning') {
+        const start = hhmm(rise - rule.morningStartMinutesBeforeSunrise * MINUTE_MS, zone);
+        return { ...day, afternoon: null, morning: { start, end: morningEnd, stirFrom: start } };
+    }
+    const afternoonStart = hhmm(set - rule.afternoonMinutesBeforeSunset * MINUTE_MS, zone);
     return {
-        ...h,
+        ...day,
         afternoon: {
-            ...h.afternoon,
-            stirFrom: h.afternoon.start,
-            stirBy: hhmm(sun.set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, sun.zone),
+            start: afternoonStart,
+            end: day.sunset,
+            stirFrom: afternoonStart,
+            stirBy: hhmm(set - rule.latestStirMinutesBeforeSunset * MINUTE_MS, zone),
         },
+        morning: { start: day.sunrise, end: morningEnd },
     };
 }
-/** One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)". */
+/**
+ * One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)",
+ * or for a morning-only prep "בוקר 05:35–08:05 (מומלץ)".
+ */
 function describePrepDayHours(h) {
-    const a = `${h.afternoon.start}–${h.afternoon.end}`;
     const m = `${h.morning.start}–${h.morning.end}`;
+    if (!h.afternoon) {
+        return { he: `בוקר ${m} (מומלץ)`, en: `Morning ${m} (recommended)` };
+    }
+    const a = `${h.afternoon.start}–${h.afternoon.end}`;
     return {
         he: `אחר הצהריים ${a} (מומלץ) · בוקר ${m} (אפשרי גם)`,
         en: `Afternoon ${a} (recommended) · Morning ${m} (also possible)`,
     };
 }
-/** The stirring hint for the afternoon window. */
+/** When to start stirring for the recommended window. */
 function describePrepStirHint(h) {
+    if (!h.afternoon) {
+        const from = h.morning.stirFrom ?? h.morning.start;
+        return { he: `התחילו לערבב בשעה ${from}`, en: `Start stirring at ${from}` };
+    }
     return {
         he: `התחילו לערבב בשעה ${h.afternoon.stirFrom} (ולא אחרי ${h.afternoon.stirBy}), ויישמו מיד בסיום, עד השקיעה (${h.sunset}).`,
         en: `Start stirring at ${h.afternoon.stirFrom} (no later than ${h.afternoon.stirBy}) and apply right after, before sunset (${h.sunset}).`,
+    };
+}
+/** The hours line written into the notes of a prep task booked from a manual. */
+function describePrepTaskNote(h) {
+    const m = `${h.morning.start}–${h.morning.end}`;
+    if (!h.afternoon) {
+        const from = h.morning.stirFrom ?? h.morning.start;
+        return {
+            he: `מומלץ בבוקר ${m}: התחילו לערבב בשעה ${from} ויישמו מיד בסיום.`,
+            en: `Recommended: morning ${m}. Start stirring at ${from} and apply right after.`,
+        };
+    }
+    const a = `${h.afternoon.start}–${h.afternoon.end}`;
+    return {
+        he: `מומלץ אחר הצהריים ${a}: התחילו לערבב ב-${h.afternoon.stirFrom} ויישמו מיד בסיום, עד השקיעה. אפשרי גם בבוקר ${m}.`,
+        en: `Recommended: afternoon ${a}. Start stirring at ${h.afternoon.stirFrom} and apply right after, before sunset. Also possible: morning ${m}.`,
     };
 }
 //# sourceMappingURL=prepHours.js.map
