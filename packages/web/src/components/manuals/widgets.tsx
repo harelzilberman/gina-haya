@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
@@ -22,11 +22,12 @@ import { CropPickerWidget } from './cropWidgets';
 import { SeasonPickerWidget, SeedRateWidget } from './seasonWidgets';
 import { useSeasonChoice } from './seasonChoice';
 import { CompostTeaWidget } from './teaWidgets';
+import { FermentTrackerWidget, PlantFermentWidget, DilutionWidget } from './fermentWidgets';
+import { useSavedRun } from './savedRun';
 import { TimerReminderButton, AnyDayTaskWidget } from './reminderWidgets';
 import { useCropChoice } from './cropChoice';
 import { useManualTiming } from './useManualTiming';
 import { ChupchuSays, SignInPrompt, TimingError } from './manualUi';
-import { readManualState, writeManualState } from './manualState';
 import { fmtDate, localTodayIso } from './manualFormat';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
 
@@ -55,8 +56,11 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
       if (widget.kind === 'compost-ratio') return <CompostRatioWidget widget={widget} lang={lang} />;
       if (widget.kind === 'seed-rate') return <SeedRateWidget widget={widget} slug={slug} lang={lang} seasons={seasons} />;
       if (widget.kind === 'compost-tea') return <CompostTeaWidget widget={widget} slug={slug} lang={lang} />;
+      if (widget.kind === 'plant-ferment') return <PlantFermentWidget widget={widget} slug={slug} lang={lang} />;
+      if (widget.kind === 'dilution') return <DilutionWidget widget={widget} slug={slug} lang={lang} />;
       return <CalculatorWidget widget={widget} lang={lang} />;
-    case 'seasonPicker':  return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
+    case 'fermentTracker': return <FermentTrackerWidget widget={widget} slug={slug} lang={lang} />;
+    case 'seasonPicker': return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'timingCheck':
       return activityNeedsCrop(widget.activity) && !widget.element
         ? <CropTimingCheck slug={slug} lang={lang} />
@@ -252,8 +256,6 @@ function DirectionRing({ clockwise, running, progress, reducedMotion, flow = tru
   );
 }
 
-/** A persistent timer's saved state (manual state + localStorage). */
-interface TimerState { elapsed: number; startedAt: number | null; finished: boolean }
 /** A countdown that ran out while the page was closed chimes only if it ended this recently. */
 const LATE_CHIME_MS = 60_000;
 
@@ -261,17 +263,10 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
   widget: ManualTimerWidget; slug: string; stepIndex: number; lang: Lang; muted: boolean; onDuck?: (on: boolean) => void;
 }) {
   const total = widget.durationSec;
-  const stateKey = `timer.${stepIndex}`;
-  const saved = widget.persistent ? readManualState<TimerState>(slug, stateKey) : undefined;
-  const [elapsed, setElapsed] = useState(saved?.elapsed ?? 0);        // seconds, while paused
-  const [startedAt, setStartedAt] = useState<number | null>(saved?.startedAt ?? null); // ms, while running
+  // Persistent: the start time survives leaving the step or closing the page.
+  // elapsed: seconds, while paused; startedAt: ms, while running
+  const [{ elapsed, startedAt, finished }, setRun] = useSavedRun(slug, `timer.${stepIndex}`, !!widget.persistent);
   const [now, setNow] = useState(Date.now());
-  const [finished, setFinished] = useState(saved?.finished ?? false);
-
-  // Persistent: the start time survives leaving the step or closing the page
-  useEffect(() => {
-    if (widget.persistent) writeManualState<TimerState>(slug, stateKey, { elapsed, startedAt, finished });
-  }, [widget.persistent, slug, stateKey, elapsed, startedAt, finished]);
   const wakeLock = useRef<WakeLockSentinelLike | null>(null);
   const reducedMotion = usePrefersReducedMotion();
   const mutedRef = useRef(muted);
@@ -322,12 +317,10 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
   useEffect(() => {
     if (running && remaining <= 0) {
       const endedAt = startedAt + (total - elapsed) * 1000;
-      setElapsed(total);
-      setStartedAt(null);
-      setFinished(true);
+      setRun({ elapsed: total, startedAt: null, finished: true });
       if (!mutedRef.current && Date.now() - endedAt < LATE_CHIME_MS) playChime();
     }
-  }, [running, remaining, total, startedAt, elapsed]);
+  }, [running, remaining, total, startedAt, elapsed, setRun]);
 
   // While a stirring timer runs, the music bed steps back so the direction
   // chime stays clear
@@ -354,9 +347,9 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
     }
   }, [phase, running, spent, total]);
 
-  const start = () => { setNow(Date.now()); setStartedAt(Date.now()); setFinished(false); };
-  const pause = () => { setElapsed(spent); setStartedAt(null); };
-  const reset = () => { setElapsed(0); setStartedAt(null); setFinished(false); lastPhase.current = 0; };
+  const start = () => { const at = Date.now(); setNow(at); setRun({ elapsed, startedAt: at, finished: false }); };
+  const pause = () => setRun({ elapsed: spent, startedAt: null, finished });
+  const reset = () => { setRun(IDLE_RUN); lastPhase.current = 0; };
 
   const labels = widget.labels ?? {
     clockwise: { he: 'עם כיוון השעון', en: 'Clockwise' },

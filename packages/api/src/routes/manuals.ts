@@ -24,6 +24,8 @@ import {
   hasReminder,
   isValidReminderEnd,
   timerReminderRow,
+  fermentCheckRow,
+  isValidFermentStart,
   type Crop,
   type DayType,
   type ManualHoursResponse,
@@ -358,6 +360,49 @@ manualsRouter.post('/:slug/reminder', verifyToken, async (req, res) => {
     res.status(201).json(body);
   } catch (err: any) {
     console.error('[POST /api/manuals/:slug/reminder]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
+// POST /api/manuals/:slug/ferment-check { gardenId?, startDate, lang? }
+// One task on the first day of the ready range of a ferment started on startDate
+// (nettle-ferment): the range follows the garden's season (fermentCheckRow). No
+// day check: the brew is ready when it is ready.
+manualsRouter.post('/:slug/ferment-check', verifyToken, async (req, res) => {
+  const manual = getManualFor(req.params.slug, req.user!.email);
+  if (!manual) return res.status(404).json({ error: 'manual_not_found' });
+  const tracker = manualWidgetsOfType(manual, 'fermentTracker')[0];
+  if (!tracker) return res.status(400).json({ error: 'manual_has_no_ferment' });
+  const lang: 'he' | 'en' = req.body?.lang === 'en' ? 'en' : 'he';
+
+  try {
+    const g = await loadGarden(req, req.body?.gardenId);
+    if ('error' in g) return res.status(g.status).json({ error: g.error });
+    const zone = getGardenZone(g.garden);
+    const startDate: unknown = req.body?.startDate;
+    if (!isValidFermentStart(startDate, localTodayISO(zone.timezone))) {
+      return res.status(400).json({ error: 'invalid_start_date' });
+    }
+    const row = fermentCheckRow(tracker, startDate, { latitude: zone.latitude, timezone: zone.timezone }, lang, `/manuals/${manual.slug}`);
+    const { data: task, error } = await db
+      .from('garden_tasks')
+      .insert({
+        user_id:       req.user!.id,
+        status:        'pending',
+        priority:      'medium',
+        source_action: manualTaskSource(manual.slug),
+        ...row,
+      })
+      .select()
+      .single();
+    if (error) {
+      console.error('[POST /api/manuals/:slug/ferment-check] insert failed:', error.message, error.code);
+      return res.status(500).json({ error: 'internal_error' });
+    }
+    const body: ManualScheduleSaved = { saved: true, task, warning: null };
+    res.status(201).json(body);
+  } catch (err: any) {
+    console.error('[POST /api/manuals/:slug/ferment-check]', err?.message);
     res.status(500).json({ error: 'internal_error' });
   }
 });

@@ -44,6 +44,10 @@ export const manualsApi = {
   reminder: (slug: string, body: { gardenId?: string | null; endsAt: string; lang: 'he' | 'en' }, token: string) =>
     api.post<ManualScheduleSaved>(`/api/manuals/${encodeURIComponent(slug)}/reminder`, body, token),
 
+  /** The "is it ready?" task of a ferment started on startDate (the server picks the day). */
+  fermentCheck: (slug: string, body: { gardenId?: string | null; startDate: string; lang: 'he' | 'en' }, token: string) =>
+    api.post<ManualScheduleSaved>(`/api/manuals/${encodeURIComponent(slug)}/ferment-check`, body, token),
+
   /** 201 saved / 200 { saved: false } on a not-good day / 409 on a cooldown conflict. force skips only the day check. */
   schedule: (
     slug: string,

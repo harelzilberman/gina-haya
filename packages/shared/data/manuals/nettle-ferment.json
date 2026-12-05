@@ -1,0 +1,173 @@
+{
+  "slug": "nettle-ferment",
+  "tags": ["fertilizer"],
+  "version": 1,
+  "needsReview": true,
+  "category": "fertilizer",
+  "title": {"he": "הכנת דשן סרפד נוזלי", "en": "Making nettle liquid fertilizer"},
+  "summary": {
+    "he": "מתסיסים עלי סרפד או קומפרי במים שבוע עד שלושה, מהלים ומשקים. דשן חזק, חינמי וטבעי.",
+    "en": "Ferment nettle or comfrey leaves in water for one to three weeks, then dilute and water. A strong, free, natural fertilizer."
+  },
+  "estimatedMinutes": 30,
+  "ambience": {"music": "music-bed"},
+  "review": {
+    "notes": "VALUES TO REVIEW: about 1 kg of fresh plants per 10 L of water, in a 10–15 L bucket with about 10 cm left empty (a 10 L bucket cannot take the full 10 L batch); water without chlorine; ready in 7–14 days in warm weather (spring, summer, autumn) and 14–21 days in cool weather (winter); the done step suggests a check 10 days after the start, which is before the cool-weather range; soil: 1 part brew to 10 parts water; leaves: 1 part to 20, strained; use within a month. The text says nothing about food safety (spraying edible leaves, days before harvest).",
+    "sources": [
+      "No published source has been checked for these quantities and times."
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {"he": "מה צריך", "en": "What you need"},
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נכין דשן נוזלי מצמחים: סרפד או קומפרי.",
+        "en": "Hello-hello! Today we'll make a liquid fertilizer from plants: nettle or comfrey."
+      },
+      "sound": {"layer": "birds-morning"},
+      "clip": "nettle-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {"icon": "🌿", "text": {"he": "כקילו עלים טריים של סרפד או קומפרי, בלי פרחים וזרעים", "en": "About a kilo of fresh nettle or comfrey leaves, without flowers or seeds"}},
+          {"icon": "🪣", "text": {"he": "דלי של 10–15 ליטר עם מכסה", "en": "A 10–15 liter bucket with a lid"}},
+          {"icon": "🌧️", "text": {"he": "מים בלי כלור", "en": "Unchlorinated water"}},
+          {"icon": "🧤", "text": {"he": "כפפות: הסרפד צורב!", "en": "Gloves: nettles sting!"}},
+          {"icon": "🥢", "text": {"he": "מקל ערבוב", "en": "A stirring stick"}},
+          {"icon": "🧺", "text": {"he": "מסננת", "en": "A strainer"}}
+        ]
+      }
+    },
+    {
+      "id": "cut",
+      "title": {"he": "קוצרים וקוצצים", "en": "Cut and chop"},
+      "chupchuLine": {
+        "he": "עם כפפות! קוצרים עלים צעירים, קוצצים גס, וממלאים את הדלי.",
+        "en": "Gloves on! Cut young leaves, chop them roughly, and fill the bucket."
+      },
+      "body": {
+        "he": "קטפו עלים וגבעולים צעירים לפני הפריחה. קצצו לחתיכות של כמה סנטימטרים ושימו בדלי. היחס: כקילו צמחים לכל 10 ליטר מים.",
+        "en": "Pick young leaves and stems before flowering. Chop them into pieces a few centimeters long and put them in the bucket. The ratio: about a kilo of plants for every 10 liters of water."
+      },
+      "sound": {"layer": "birds-morning"},
+      "clip": "nettle-cut",
+      "widget": {
+        "type": "calculator",
+        "kind": "plant-ferment",
+        "params": {
+          "defaultPlantsKg": 1,
+          "litersPerKg": 10,
+          "roundLitersTo": 0.5,
+          "notes": "VALUES TO REVIEW: 10 L of water per kg of fresh plants; default 1 kg. Water rounds to the nearest 0.5 L."
+        },
+        "note": {
+          "he": "צריך להישאר מקום ריק בראש הדלי. בדלי של 10 ליטר מכינים חצי כמות.",
+          "en": "The bucket needs empty room at the top. In a 10-liter bucket, make half the amount."
+        }
+      }
+    },
+    {
+      "id": "ferment",
+      "title": {"he": "מתסיסים", "en": "Ferment"},
+      "chupchuLine": {
+        "he": "מכסים בלי לאטום, מערבבים כל יום, והדשן עובד-עובד.",
+        "en": "Cover it without sealing, stir every day, and the brew works-works."
+      },
+      "body": {
+        "he": "כסו את הצמחים במים והשאירו כ-10 ס\"מ ריקים בראש הדלי. כסו במכסה שלא אוטם, או בבד. ערבבו כל יום. הדשן מוכן כשהבועות נעלמות והנוזל כהה.",
+        "en": "Cover the plants with water and leave about 10 cm empty at the top of the bucket. Cover with a lid that doesn't seal, or with cloth. Stir every day. The brew is ready when the bubbles are gone and the liquid is dark."
+      },
+      "warning": {
+        "he": "הריח חזק מאוד! הניחו את הדלי רחוק מהבית, מחלונות ומהשכנים.",
+        "en": "The smell is very strong! Put the bucket far from the house, from windows and from the neighbors."
+      },
+      "sound": {"layer": "ferment-bubbles"},
+      "clip": "nettle-ferment",
+      "widget": {
+        "type": "fermentTracker",
+        "ranges": [
+          {"id": "warm", "label": {"he": "מזג אוויר חם", "en": "Warm weather"}, "seasons": ["spring", "summer", "autumn"], "minDays": 7, "maxDays": 14},
+          {"id": "cool", "label": {"he": "מזג אוויר קריר", "en": "Cool weather"}, "seasons": ["winter"], "minDays": 14, "maxDays": 21}
+        ],
+        "startButton": {"he": "התחילו את התסיסה", "en": "Start fermenting"},
+        "dailyLine": {"he": "ערבבו היום", "en": "Stir it today"},
+        "readyText": {
+          "he": "אפשר להתחיל לבדוק: אם הבועות נעלמו והנוזל כהה, הדשן מוכן.",
+          "en": "Time to start checking: if the bubbles are gone and the liquid is dark, the brew is ready."
+        },
+        "pastText": {
+          "he": "טווח הזמן הצפוי עבר. אם הבועות נעלמו והנוזל כהה, סננו והשתמשו.",
+          "en": "The expected time has passed. If the bubbles are gone and the liquid is dark, strain it and use it."
+        },
+        "check": {
+          "button": {"he": "הוסיפו בדיקה ליומן", "en": "Add a check to the calendar"},
+          "title": {"he": "בדיקת דשן הסרפד", "en": "Check the nettle brew"},
+          "type": "maintenance",
+          "category": "fertilizing",
+          "notes": {
+            "he": "בדקו אם הבועות נעלמו והנוזל כהה.",
+            "en": "Check whether the bubbles are gone and the liquid is dark."
+          }
+        },
+        "notes": "VALUES TO REVIEW: warm weather 7–14 days, cool weather 14–21 days. Only winter counts as cool; spring, summer and autumn count as warm (the season at the garden on the start date). The calendar check is on the first day of the range; with no garden location, on day 7 after the start."
+      }
+    },
+    {
+      "id": "use",
+      "title": {"he": "מהלים ומשתמשים", "en": "Dilute and use"},
+      "chupchuLine": {
+        "he": "הדשן חזק מאוד, אז תמיד מהלים: מעט דשן, הרבה מים.",
+        "en": "The brew is very strong, so we always dilute: a little brew, lots of water."
+      },
+      "body": {
+        "he": "סננו את הנוזל. להשקיית האדמה: חלק אחד של דשן בעשרה חלקים של מים. לריסוס על עלים: חלק אחד בעשרים חלקים, ומסננים היטב. אל תשתמשו בדשן לא מהול, הוא עלול לשרוף שורשים ועלים. את השאריות המוצקות שלחו לקומפוסט. שמרו את הדשן בכלי סגור במקום מוצל, והשתמשו בו תוך חודש.",
+        "en": "Strain the liquid. For watering the soil: one part brew to ten parts water. For spraying leaves: one part to twenty parts, strained well. Never use it undiluted: it can burn roots and leaves. Send the solid leftovers to the compost. Keep the brew in a closed container in a shady place, and use it within a month."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
+      },
+      "sound": {"layer": "water-pour"},
+      "clip": "nettle-use",
+      "widget": {
+        "type": "calculator",
+        "kind": "dilution",
+        "concentrateName": {"he": "דשן", "en": "brew"},
+        "params": {
+          "options": [
+            {"id": "soil", "label": {"he": "להשקיית האדמה", "en": "Watering the soil"}, "concentrateParts": 1, "waterParts": 10},
+            {"id": "leaves", "label": {"he": "לריסוס על עלים", "en": "Spraying leaves"}, "concentrateParts": 1, "waterParts": 20}
+          ],
+          "defaultVolumeL": 10,
+          "roundConcentrateTo": 0.01,
+          "notes": "VALUES TO REVIEW: soil 1:10, leaves 1:20 (1 part brew to N parts water, so the brew is 1/(N+1) of the total); default total 10 L. The brew rounds down to 0.01 L."
+        }
+      }
+    },
+    {
+      "id": "done",
+      "title": {"he": "סיימנו", "en": "All done"},
+      "chupchuLine": {
+        "he": "הדלי מבעבע, והגינה כבר מחכה-מחכה לארוחה. צ'יפ ✦",
+        "en": "The bucket is bubbling, and the garden is already waiting-waiting for its meal. Chip ✦"
+      },
+      "sound": {"layer": "bees-garden", "oneShot": "chime"},
+      "clip": "nettle-done",
+      "widget": {
+        "type": "addToCalendar",
+        "task": {
+          "title": {"he": "בדיקת דשן הסרפד", "en": "Check the nettle brew"},
+          "offsetDays": 10,
+          "fromFermentStart": true,
+          "type": "maintenance",
+          "category": "fertilizing",
+          "notes": {
+            "he": "בדקו אם הבועות נעלמו והנוזל כהה.",
+            "en": "Check whether the bubbles are gone and the liquid is dark."
+          }
+        }
+      }
+    }
+  ]
+}

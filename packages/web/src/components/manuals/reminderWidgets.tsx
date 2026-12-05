@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ManualAddToCalendarWidget, ManualTaskTemplate, ManualTimerReminder } from '@gina-haya/shared';
-import { addDaysISO } from '@gina-haya/shared';
+import { addDaysISO, dateFromFermentStart } from '@gina-haya/shared';
 import { manualsApi } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
 import { useManualState } from './manualState';
+import { useFermentStart } from './savedRun';
 import { SignInPrompt, TimingError } from './manualUi';
 import { fmtDate, localTodayIso } from './manualFormat';
 
@@ -13,7 +14,7 @@ type Lang = 'he' | 'en';
 
 const isGardenError = (code: string) => code === 'no_gardens' || code === 'garden_required' || code === 'garden_not_found';
 
-function SaveError({ code, lang }: { code: string; lang: Lang }) {
+export function SaveError({ code, lang }: { code: string; lang: Lang }) {
   return isGardenError(code)
     ? <TimingError code={code} lang={lang} />
     : <p className="mp-muted">{lang === 'he' ? 'משהו השתבש. נסו שוב.' : 'Something went wrong. Please try again.'}</p>;
@@ -80,7 +81,12 @@ export function AnyDayTaskWidget({ task, slug, lang }: {
   const token = useAuthStore(s => s.session?.access_token);
   const gardenId = useGardenSwitcherStore(s => s.activeGardenId);
   const today = localTodayIso();
-  const [date, setDate] = useState(() => addDaysISO(today, task.offsetDays));
+  // Counted from the saved start of the manual's ferment, when the task says so
+  const fermentStart = useFermentStart(slug);
+  const from = task.fromFermentStart ? fermentStart : null;
+  const [date, setDate] = useState(() => task.fromFermentStart
+    ? dateFromFermentStart(from, task.offsetDays, today)
+    : addDaysISO(today, task.offsetDays));
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
@@ -119,7 +125,11 @@ export function AnyDayTaskWidget({ task, slug, lang }: {
         </div>
       )}
       {!saved && (
-        <p className="mp-note">{he ? `ההצעה: בעוד ${task.offsetDays} ימים. אפשר לשנות את התאריך.` : `Suggested: in ${task.offsetDays} days. You can change the date.`}</p>
+        <p className="mp-note">
+          {from
+            ? (he ? `ההצעה: ${task.offsetDays} ימים מתחילת התסיסה. אפשר לשנות את התאריך.` : `Suggested: ${task.offsetDays} days from the start of fermenting. You can change the date.`)
+            : (he ? `ההצעה: בעוד ${task.offsetDays} ימים. אפשר לשנות את התאריך.` : `Suggested: in ${task.offsetDays} days. You can change the date.`)}
+        </p>
       )}
       {failed && <SaveError code={failed} lang={lang} />}
       {saved && (

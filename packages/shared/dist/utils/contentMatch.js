@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.NETTLE_FERMENT_SLUG = exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -80,6 +80,8 @@ exports.COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 exports.GREEN_MANURE_SLUG = 'green-manure';
 /** Compost-tea tasks: this guide first, the article of the same slug after it. */
 exports.COMPOST_TEA_SLUG = 'compost-tea';
+/** Nettle / comfrey liquid-fertilizer tasks lead to this guide. */
+exports.NETTLE_FERMENT_SLUG = 'nettle-ferment';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -102,6 +104,7 @@ cropTerms) {
         title: m.title,
         summary: m.summary,
         tags: (m.tags ?? []).filter(contentTags_1.isContentTag),
+        ...(m.keywords?.length ? { keywords: m.keywords } : {}),
         url: `/manuals/${m.slug}`,
         image: posterUrl,
     };
@@ -124,6 +127,8 @@ const SCORE = {
     greenManureGuide: 60,
     /** The compost-tea guide and its article, for a title naming compost tea (see compostTeaIntent). */
     compostTeaGuide: 60,
+    /** The nettle-ferment guide, for a title naming its brew (see nettleFermentIntent). */
+    nettleFermentGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -289,6 +294,25 @@ function compostTeaIntent(title) {
     const tokens = normalizeForMatch(title);
     return COMPOST_TEA_PHRASES.some(p => hasPhrase(tokens, p));
 }
+// ── Nettle / comfrey ferment tasks ───────────────────────────────────────────
+/** The plants themselves. */
+const NETTLE_WORDS = ['סרפד', 'סרפדים', 'קומפרי', 'nettle', 'nettles', 'comfrey'].flatMap(w => (0, textWords_1.cleanWords)(w));
+/** General words for the brew: they lead here only when no other material is named. */
+const BREW_PHRASES = ['תשרית', 'דשן נוזלי', 'liquid fertilizer'].map(p => (0, textWords_1.cleanWords)(p));
+const OTHER_BREW_WORDS = [
+    'קומפוסט', 'ורמיקומפוסט', 'תולעים', 'אצות', 'שתן', 'שום', 'זנב', 'נים', 'cpp',
+    'compost', 'vermicompost', 'seaweed', 'urine', 'garlic', 'horsetail', 'neem',
+].flatMap(w => (0, textWords_1.cleanWords)(w));
+/** Nettle is also a compost prep (504): those tasks are not about the fertilizer. */
+const PREP_WORDS = ['פרפרט', 'פרפרטים', 'פרפרטי', '504', 'prep', 'preps', 'preparation'].flatMap(w => (0, textWords_1.cleanWords)(w));
+function nettleFermentIntent(title) {
+    const words = (0, textWords_1.cleanWords)(title);
+    if (compostPileIntent(title) || hasWord(words, PREP_WORDS))
+        return false;
+    if (hasWord(words, NETTLE_WORDS))
+        return true;
+    return BREW_PHRASES.some(p => findTerm(words, p) >= 0) && !hasWord(words, OTHER_BREW_WORDS);
+}
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -304,7 +328,9 @@ function compostTeaIntent(title) {
  *      and then its article, instead of the sowing guide (when the viewer can
  *      see the guide);
  *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
- *      guide and then its article (when the viewer can see the guide).
+ *      guide and then its article (when the viewer can see the guide);
+ *   i) nettle or comfrey, or תשרית / a liquid fertilizer naming no other
+ *      material, in the title → the nettle-ferment guide (nettleFermentIntent).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -320,9 +346,12 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const toCompostPile = compostPileIntent(task.title);
     const toGreenManure = manuals.some(m => m.slug === exports.GREEN_MANURE_SLUG) && greenManureIntent(task.title);
     const toCompostTea = manuals.some(m => m.slug === exports.COMPOST_TEA_SLUG) && compostTeaIntent(task.title);
+    const toNettleFerment = nettleFermentIntent(task.title);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
+        if (toNettleFerment && item.type === 'manual' && item.slug === exports.NETTLE_FERMENT_SLUG)
+            score += SCORE.nettleFermentGuide;
         if (toCompostPile && item.type === 'manual' && item.slug === exports.COMPOST_PILE_MANUAL_SLUG)
             score += SCORE.compostPileGuide;
         if (sourceManual && item.type === 'manual' && item.slug === sourceManual)

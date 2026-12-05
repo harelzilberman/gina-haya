@@ -37,6 +37,8 @@ export declare const COMPOST_PILE_MANUAL_SLUG = "compost-pile";
 export declare const GREEN_MANURE_SLUG = "green-manure";
 /** Compost-tea tasks: this guide first, the article of the same slug after it. */
 export declare const COMPOST_TEA_SLUG = "compost-tea";
+/** Nettle / comfrey liquid-fertilizer tasks lead to this guide. */
+export declare const NETTLE_FERMENT_SLUG = "nettle-ferment";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -60,6 +62,7 @@ export declare function manualToContentItem(m: {
     title: LocalizedText;
     summary: LocalizedText;
     tags?: string[];
+    keywords?: string[];
 }, posterUrl: string | null, 
 /** The crop list's names; used only on the sowing guide. */
 cropTerms?: CropTerm[]): ContentItem;
@@ -86,7 +89,9 @@ export interface TaskForMatching {
  *      and then its article, instead of the sowing guide (when the viewer can
  *      see the guide);
  *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
- *      guide and then its article (when the viewer can see the guide).
+ *      guide and then its article (when the viewer can see the guide);
+ *   i) nettle or comfrey, or תשרית / a liquid fertilizer naming no other
+ *      material, in the title → the nettle-ferment guide (nettleFermentIntent).
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

@@ -113,6 +113,9 @@ export const GREEN_MANURE_SLUG = 'green-manure';
 /** Compost-tea tasks: this guide first, the article of the same slug after it. */
 export const COMPOST_TEA_SLUG = 'compost-tea';
 
+/** Nettle / comfrey liquid-fertilizer tasks lead to this guide. */
+export const NETTLE_FERMENT_SLUG = 'nettle-ferment';
+
 export interface ScoredContentItem extends ContentItem {
   score: number;
 }
@@ -144,7 +147,7 @@ export function articleToContentItem(a: ArticleSource): ContentItem {
 }
 
 export function manualToContentItem(
-  m: { slug: string; title: LocalizedText; summary: LocalizedText; tags?: string[] },
+  m: { slug: string; title: LocalizedText; summary: LocalizedText; tags?: string[]; keywords?: string[] },
   posterUrl: string | null,
   /** The crop list's names; used only on the sowing guide. */
   cropTerms?: CropTerm[],
@@ -156,6 +159,7 @@ export function manualToContentItem(
     title: m.title,
     summary: m.summary,
     tags: (m.tags ?? []).filter(isContentTag),
+    ...(m.keywords?.length ? { keywords: m.keywords } : {}),
     url: `/manuals/${m.slug}`,
     image: posterUrl,
   };
@@ -180,6 +184,8 @@ const SCORE = {
   greenManureGuide: 60,
   /** The compost-tea guide and its article, for a title naming compost tea (see compostTeaIntent). */
   compostTeaGuide: 60,
+  /** The nettle-ferment guide, for a title naming its brew (see nettleFermentIntent). */
+  nettleFermentGuide: 60,
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
@@ -360,6 +366,26 @@ function compostTeaIntent(title: string): boolean {
   return COMPOST_TEA_PHRASES.some(p => hasPhrase(tokens, p));
 }
 
+// ── Nettle / comfrey ferment tasks ───────────────────────────────────────────
+
+/** The plants themselves. */
+const NETTLE_WORDS = ['סרפד', 'סרפדים', 'קומפרי', 'nettle', 'nettles', 'comfrey'].flatMap(w => cleanWords(w));
+/** General words for the brew: they lead here only when no other material is named. */
+const BREW_PHRASES = ['תשרית', 'דשן נוזלי', 'liquid fertilizer'].map(p => cleanWords(p));
+const OTHER_BREW_WORDS = [
+  'קומפוסט', 'ורמיקומפוסט', 'תולעים', 'אצות', 'שתן', 'שום', 'זנב', 'נים', 'cpp',
+  'compost', 'vermicompost', 'seaweed', 'urine', 'garlic', 'horsetail', 'neem',
+].flatMap(w => cleanWords(w));
+/** Nettle is also a compost prep (504): those tasks are not about the fertilizer. */
+const PREP_WORDS = ['פרפרט', 'פרפרטים', 'פרפרטי', '504', 'prep', 'preps', 'preparation'].flatMap(w => cleanWords(w));
+
+function nettleFermentIntent(title: string): boolean {
+  const words = cleanWords(title);
+  if (compostPileIntent(title) || hasWord(words, PREP_WORDS)) return false;
+  if (hasWord(words, NETTLE_WORDS)) return true;
+  return BREW_PHRASES.some(p => findTerm(words, p) >= 0) && !hasWord(words, OTHER_BREW_WORDS);
+}
+
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
   title: string;
@@ -384,7 +410,9 @@ export interface TaskForMatching {
  *      and then its article, instead of the sowing guide (when the viewer can
  *      see the guide);
  *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
- *      guide and then its article (when the viewer can see the guide).
+ *      guide and then its article (when the viewer can see the guide);
+ *   i) nettle or comfrey, or תשרית / a liquid fertilizer naming no other
+ *      material, in the title → the nettle-ferment guide (nettleFermentIntent).
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -412,9 +440,12 @@ export function relatedContentForTask(
 
   const toCompostTea = manuals.some(m => m.slug === COMPOST_TEA_SLUG) && compostTeaIntent(task.title);
 
+  const toNettleFerment = nettleFermentIntent(task.title);
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
+    if (toNettleFerment && item.type === 'manual' && item.slug === NETTLE_FERMENT_SLUG) score += SCORE.nettleFermentGuide;
     if (toCompostPile && item.type === 'manual' && item.slug === COMPOST_PILE_MANUAL_SLUG) score += SCORE.compostPileGuide;
     if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
     if (prepTag && item.tags.includes(prepTag)) score += SCORE.prepTag;

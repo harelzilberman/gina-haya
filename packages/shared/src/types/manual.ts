@@ -158,6 +158,94 @@ export interface ManualSeedRateCalculatorWidget {
   note?: LocalizedText;
 }
 
+/** Constants for the plant-ferment calculator (kept in the manual JSON). */
+export interface PlantFermentParams {
+  defaultPlantsKg: number;
+  /** Liters of water for 1 kg of fresh plants. */
+  litersPerKg: number;
+  /** Water is rounded to this step (liters). */
+  roundLitersTo: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
+}
+
+/** Kilograms of fresh plants → liters of water to ferment them in. */
+export interface ManualPlantFermentCalculatorWidget {
+  type: 'calculator';
+  kind: 'plant-ferment';
+  params: PlantFermentParams;
+  note?: LocalizedText;
+}
+
+/** One way of diluting: concentrateParts of concentrate to waterParts of water. */
+export interface DilutionOption {
+  id: string;
+  label: LocalizedText;
+  concentrateParts: number;
+  waterParts: number;
+}
+
+/** Constants for the dilution calculator (kept in the manual JSON). */
+export interface DilutionParams {
+  /** The first option is the default. */
+  options: DilutionOption[];
+  /** Finished volume shown in the input (L). */
+  defaultVolumeL: number;
+  /** The concentrate is rounded down to this step (L). */
+  roundConcentrateTo: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
+}
+
+/** A ratio and a finished volume → liters of concentrate and of water. */
+export interface ManualDilutionCalculatorWidget {
+  type: 'calculator';
+  kind: 'dilution';
+  params: DilutionParams;
+  /** What is being diluted, as it reads after "liters of". */
+  concentrateName: LocalizedText;
+  note?: LocalizedText;
+}
+
+/** One expected ready range of a ferment (days after the start). */
+export interface FermentRange {
+  id: string;
+  label: LocalizedText;
+  /** The garden seasons (utils/season.ts) that use this range. */
+  seasons: Season[];
+  minDays: number;
+  maxDays: number;
+}
+
+/** The "is it ready?" calendar task, on the first day of the ready range. */
+export interface ManualFermentCheck {
+  /** The button's text. */
+  button: LocalizedText;
+  title: LocalizedText;
+  /** garden_tasks.type */
+  type: 'maintenance' | 'custom';
+  /** garden_tasks.category */
+  category: string;
+  /** In the task's notes, above the manual link. */
+  notes?: LocalizedText;
+}
+
+/** Start fermenting → "day N", the expected ready range and a daily line. */
+export interface ManualFermentTrackerWidget {
+  type: 'fermentTracker';
+  /** The season's range is shown; no garden location → all of them. */
+  ranges: FermentRange[];
+  startButton: LocalizedText;
+  /** Shown every day while fermenting ("stir it today"). */
+  dailyLine: LocalizedText;
+  /** Shown once the ready range starts, and after it ends. */
+  readyText: LocalizedText;
+  pastText: LocalizedText;
+  check: ManualFermentCheck;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
+}
+
 /** One season's seed mix. */
 export interface SeasonOption {
   id: string;
@@ -278,6 +366,11 @@ export interface ManualTaskTemplate {
   offsetFromCrop?: 'germinationMaxDays';
   /** Season tasks (seasonPicker): add the chosen season's minimum days to flowering to offsetDays. */
   offsetFromSeason?: 'daysToFloweringMin';
+  /**
+   * An any-day task suggested offsetDays after the saved start of the manual's
+   * ferment (fermentTracker); not started → after today.
+   */
+  fromFermentStart?: boolean;
   /** Plan / crop tasks: which hours line goes in the notes (treatmentPlan or timingCheck hours). */
   slot?: 'morning' | 'afternoon';
 }
@@ -473,6 +566,9 @@ export type ManualWidget =
   | ManualCompostRatioCalculatorWidget
   | ManualSeedRateCalculatorWidget
   | ManualCompostTeaCalculatorWidget
+  | ManualPlantFermentCalculatorWidget
+  | ManualDilutionCalculatorWidget
+  | ManualFermentTrackerWidget
   | ManualSeasonPickerWidget
   | ManualPrepPlacementWidget
   | ManualCompostDiagnoseWidget
@@ -582,6 +678,8 @@ export interface ManualIndexEntry {
   estimatedMinutes: number;
   /** Waiting time on top of estimatedMinutes (e.g. "+ steeping"). */
   extraTime?: LocalizedText;
+  /** Extra words a task or search should find this manual by; not shown. */
+  keywords?: string[];
   order: number;
 }
 

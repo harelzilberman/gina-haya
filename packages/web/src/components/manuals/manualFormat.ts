@@ -11,9 +11,14 @@ export function fmtDate(iso: string, lang: Lang, withWeekday = true): string {
   });
 }
 
+/** An instant's date in the browser's timezone, "YYYY-MM-DD". */
+export function localIsoOf(at: number | Date): string {
+  const d = new Date(at);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** Today in the browser's timezone, "YYYY-MM-DD". */
 export function localTodayIso(): string {
-  const now = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
+  return localIsoOf(Date.now());
 }
