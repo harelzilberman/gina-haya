@@ -15,6 +15,9 @@ import {
   type ManualTaskTemplate,
   type ManualTreatmentPlanWidget,
   manualWidgetsOfType,
+  resolveAmbience,
+  resolveStepSound,
+  type SoundManifest,
 } from '@gina-haya/shared';
 import { db } from '../db/client';
 
@@ -28,7 +31,17 @@ import { db } from '../db/client';
 
 const MANUALS_DIR = path.resolve(__dirname, '../../../shared/data/manuals');
 
-let cache: { index: ManualIndexEntry[]; bySlug: Map<string, Manual> } | null = null;
+let cache: { index: ManualIndexEntry[]; bySlug: Map<string, Manual>; sounds: SoundManifest } | null = null;
+
+/** data/manuals/sounds.json (written by manual-studio's sound:build); {} when absent. */
+function loadSoundManifest(): SoundManifest {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(MANUALS_DIR, 'sounds.json'), 'utf8')) as unknown;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as SoundManifest : {};
+  } catch {
+    return {};
+  }
+}
 
 function load() {
   if (cache) return cache;
@@ -46,7 +59,11 @@ function load() {
       console.error(`[manuals] cannot load ${file}:`, err?.message);
     }
   }
-  cache = { index: [...index].sort((a, b) => a.order - b.order).filter(e => bySlug.has(e.slug)), bySlug };
+  cache = {
+    index: [...index].sort((a, b) => a.order - b.order).filter(e => bySlug.has(e.slug)),
+    bySlug,
+    sounds: loadSoundManifest(),
+  };
   return cache;
 }
 
@@ -108,6 +125,7 @@ export function calendarTarget(manual: Manual): CalendarTarget {
 
 // ── Storage URLs ─────────────────────────────────────────────────────────────
 // Public bucket "manuals": clips/<clipId>.mp4 + clips/<clipId>.jpg (poster),
+// sound/<name>.mp3 (+ -2, -3 … versions; listed in data/manuals/sounds.json),
 // voice/<lang>/<slug>/<stepId>-<hash>.mp3 (paths stored in the manual JSON).
 
 function storageBase(): string {
@@ -141,18 +159,25 @@ export function listManualsFor(viewerEmail: string | null | undefined): ManualLi
     });
 }
 
-export function resolveManual(manual: Manual): ResolvedManual {
+export function resolveManual(manual: Manual, sounds: SoundManifest = load().sounds): ResolvedManual {
+  const { ambience, ...rest } = manual;
+  const music = resolveAmbience(ambience, sounds, manualAssetUrl);
   return {
-    ...manual,
-    steps: manual.steps.map(({ voice, voiceText: _voiceText, ...step }) => ({
-      ...step,
-      clipUrl: clipUrl(step.clip),
-      posterUrl: posterUrl(step.clip),
-      voiceUrl: {
-        ...(voice?.he ? { he: manualAssetUrl(voice.he) } : {}),
-        ...(voice?.en ? { en: manualAssetUrl(voice.en) } : {}),
-      },
-    })),
+    ...rest,
+    ...(music ? { ambience: music } : {}),
+    steps: manual.steps.map(({ voice, voiceText: _voiceText, sound, ...step }) => {
+      const resolvedSound = resolveStepSound(sound, sounds, manualAssetUrl);
+      return {
+        ...step,
+        clipUrl: clipUrl(step.clip),
+        posterUrl: posterUrl(step.clip),
+        voiceUrl: {
+          ...(voice?.he ? { he: manualAssetUrl(voice.he) } : {}),
+          ...(voice?.en ? { en: manualAssetUrl(voice.en) } : {}),
+        },
+        ...(resolvedSound ? { sound: resolvedSound } : {}),
+      };
+    }),
   };
 }
 

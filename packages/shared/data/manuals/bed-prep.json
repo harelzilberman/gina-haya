@@ -13,6 +13,7 @@
     "en": "Making a living bed: get to know the soil, loosen it without turning, add compost, wake it with 500 and cover it with mulch."
   },
   "estimatedMinutes": 120,
+  "ambience": { "music": "music-bed" },
   "steps": [
     {
       "id": "gather",
@@ -24,6 +25,7 @@
         "he": "שלום-שלום! היום נכין יחד ערוגה חיה. בואו נאסוף כלים, קומפוסט טוב והרבה סבלנות.",
         "en": "Hello-hello! Today we'll make a living bed together. Let's gather tools, good compost and lots of patience."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "bedprep-gather",
       "widget": {
         "type": "equipment",
@@ -52,6 +54,7 @@
         "he": "הזמן הטוב לעבודת אדמה הוא בימי ירח יורד, ועדיף בימי שורש. בדקו את הלחות: קחו אגרוף אדמה ולחצו. אם היא נדבקת ונמרחת כמו פלסטלינה, היא רטובה מדי, חכו יום או יומיים. אם היא יבשה ומתפוררת לאבק, השקו יום לפני.",
         "en": "The best time for soil work is on descending-moon days, ideally root days. Check the moisture: take a fistful of soil and squeeze. If it sticks and smears like modelling clay, it's too wet: wait a day or two. If it's dry and crumbles to dust, water it the day before."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "bedprep-timing",
       "widget": {
         "type": "timingCheck",
@@ -72,6 +75,7 @@
         "he": "חפרו גוש אדמה בעומק כף חפירה, כ-20 ס\"מ, והניחו אותו על שקית. ספרו את התולעים. אחר כך לחצו אגרוף אדמה לחה בכף היד ופתחו: אדמה טובה מחזיקה צורה ומתפוררת כשנוגעים בה.",
         "en": "Dig out a clod one spade deep, about 20 cm, and set it on a bag. Count the worms. Then squeeze a fistful of moist soil in your palm and open it: good soil holds its shape and crumbles when you touch it."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "bedprep-soiltest",
       "widget": {
         "type": "soilTest",
@@ -167,6 +171,7 @@
         "he": "אל תשתמשו בקוטלי עשבים. הם פוגעים בחיים שבאדמה, ושאריות שלהם מזיקות גם לפרפרטים הביודינמיים.",
         "en": "Don't use herbicides. They harm the life in the soil, and their residues also damage the biodynamic preparations."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "bedprep-weeds"
     },
     {
@@ -183,6 +188,7 @@
         "he": "תקעו את הקלשון לעומק 20–30 ס\"מ, נענעו קדימה ואחורה כדי לפתוח סדקים, הוציאו והתקדמו 15–20 ס\"מ. אל תהפכו את הגוש: בשכבה העליונה חיים יצורים שצריכים אוויר, והשכבה התחתונה לא אוהבת שמש. שמרו על רוחב ערוגה של עד 1.2 מטר, ואחרי האוורור עבדו רק מהשבילים, בלי לדרוך על הערוגה.",
         "en": "Push the fork 20–30 cm deep, rock it back and forth to open cracks, pull it out and move 15–20 cm along. Don't flip the clod: creatures that need air live in the top layer, and the lower layer doesn't like the sun. Keep the bed at most 1.2 m wide, and after loosening work only from the paths, without stepping on the bed."
       },
+      "sound": { "layer": "soil-dig" },
       "clip": "bedprep-loosen"
     },
     {
@@ -199,6 +205,7 @@
         "he": "פזרו שכבה של 2–5 ס\"מ קומפוסט בשל על פני הערוגה. ערבבו קלות בחמשת הסנטימטרים העליונים במגרפה, או השאירו מלמעלה. קומפוסט בשל מריח כמו אדמת יער, ואי אפשר לזהות בו את החומרים המקוריים.",
         "en": "Spread a 2–5 cm layer of mature compost over the bed. Mix it lightly into the top five centimeters with a rake, or leave it on top. Mature compost smells like forest soil, and you can't recognize the original materials in it."
       },
+      "sound": { "layer": "compost-fork" },
       "clip": "bedprep-compost",
       "widget": {
         "type": "calculator",
@@ -229,6 +236,7 @@
         "he": "יישמו פרפרט 500 על הערוגה אחרי הקומפוסט ולפני החיפוי, אחר הצהריים כשהשמש נמוכה. כל ההוראות נמצאות במדריך יישום פרפרט 500.",
         "en": "Apply BD 500 to the bed after the compost and before the mulch, in the afternoon when the sun is low. All the instructions are in the BD 500 manual."
       },
+      "sound": { "layer": "water-drops-soil" },
       "clip": "bd500-spray",
       "widget": {
         "type": "manualLink",
@@ -250,6 +258,7 @@
         "he": "כסו את הערוגה ב-5–10 ס\"מ קש, עלים יבשים או גזם קצוץ. השקו בעדינות. תנו לערוגה לנוח שבוע או שבועיים לפני שתילה. כשתשתלו, פשוט הזיזו את החיפוי הצידה. אם לא תשתלו בקרוב, זרעו זבל ירוק.",
         "en": "Cover the bed with 5–10 cm of straw, dry leaves or chopped prunings. Water gently. Let the bed rest for a week or two before planting. When you plant, just move the mulch aside. If you won't plant soon, sow a green manure."
       },
+      "sound": { "layer": "straw-rustle" },
       "clip": "bedprep-mulch",
       "widget": {
         "type": "articleLink",
@@ -267,6 +276,7 @@
         "he": "הערוגה מוכנה-מוכנה! עוד שבועיים היא תחכה לזרעים שלכם. צ'יפ ✦",
         "en": "The bed is ready-ready! In two weeks it will be waiting for your seeds. Chip ✦"
       },
+      "sound": { "layer": "bees-garden", "oneShot": "chime" },
       "clip": "bedprep-done",
       "widget": {
         "type": "addToCalendar",

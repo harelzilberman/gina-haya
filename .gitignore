@@ -25,3 +25,5 @@ __pycache__/
 # Remotion renders (manual-studio, remotion)
 packages/manual-studio/out/
 packages/remotion/out/
+packages/manual-studio/sound/source/
+packages/manual-studio/sound/candidates/

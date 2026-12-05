@@ -44,4 +44,5 @@ __exportStar(require("./utils/soilTest"), exports);
 __exportStar(require("./utils/garlicRecipe"), exports);
 __exportStar(require("./utils/treatmentPlan"), exports);
 __exportStar(require("./utils/manualWidgets"), exports);
+__exportStar(require("./utils/manualSound"), exports);
 //# sourceMappingURL=index.js.map

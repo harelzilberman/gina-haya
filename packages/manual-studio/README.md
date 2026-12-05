@@ -129,3 +129,19 @@ regenerates all lines.
   installed in the Railway image.
 - This package has no `build` script, so the root `pnpm build` skips it.
 - `out/` and `voice-local/.venv` are git-ignored.
+
+## Soundscape (music bed + nature layers)
+
+Manuals name sounds by base name: `"ambience": { "music": "music-bed" }` on the
+manual, `"sound": { "layer": "birds-morning", "oneShot": "chime" }` on a step.
+Adding a sound:
+
+1. Add `{ name, category, seconds, prompt }` to `sound/sounds.json`.
+2. Generate takes in ComfyUI (Stable Audio 3 Medium): `python sound/comfy_batch.py --only <name>`.
+3. Listen and keep: `python sound/comfy_batch.py --review` (kept takes land in
+   `sound/source/<name>.mp3`, `<name>-2.mp3` …; git-ignored).
+4. `pnpm --filter @gina-haya/manual-studio sound:build` (trim, seamless loop,
+   loudness, mp3 → `out/sound/`; writes `packages/shared/data/manuals/sounds.json`
+   and `sound/provenance.json`). Uses ffmpeg from PATH or `$FFMPEG`.
+5. `pnpm --filter @gina-haya/manual-studio sound:upload` (bucket `manuals/sound/`, 1-year cache; clients add `?v=<hash>`).
+6. Commit `sounds.json` + `provenance.json`, then assign the base name in the manual JSON.

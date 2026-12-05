@@ -13,6 +13,7 @@
     "en": "Make a garlic spray, add the add-in that suits the pest, and spray twice a day for three days in a row."
   },
   "estimatedMinutes": 20,
+  "ambience": { "music": "music-bed" },
   "steps": [
     {
       "id": "gather",
@@ -21,6 +22,7 @@
         "he": "שלום-שלום! היום נכין תרסיס שום שמרחיק מזיקים מהגינה, בלי רעל.",
         "en": "Hello-hello! Today we'll make a garlic spray that keeps pests out of the garden, with no poison."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "garlic-gather",
       "widget": {
         "type": "equipment",
@@ -70,6 +72,7 @@
         "he": "שום לבד מרחיק את רוב המזיקים. תוספת מתאימה מחזקת אותו נגד מזיק מסוים. פייחת שחורה על העלים היא סימן לכנימות: הפטרייה גדלה על טל הדבש שהן מפרישות.",
         "en": "Garlic alone keeps most pests away. The right add-in makes it stronger against a particular pest. Black sooty mold on the leaves is a sign of aphids: the fungus grows on the honeydew they excrete."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "garlic-problem",
       "widget": {
         "type": "pestRecipe",
@@ -208,6 +211,7 @@
         "he": "מעכו או כתשו את השיניים, הוסיפו למים בצנצנת וסגרו. השרו לפחות שעתיים. השרייה של לילה שלם נותנת תרסיס חזק יותר. אם בחרתם פלפל חריף, הוסיפו אותו עכשיו, עם כפפות.",
         "en": "Crush or pound the cloves, add them to the water in the jar and close it. Steep for at least two hours. Steeping overnight makes a stronger spray. If you chose hot pepper, add it now, with gloves on."
       },
+      "sound": { "layer": "garlic-crush" },
       "clip": "garlic-steep",
       "widget": {
         "type": "timer",
@@ -228,6 +232,7 @@
         "he": "סננו דרך בד דק, כדי שהעיסה לא תסתום את המרסס. את עיסת השום שלחו לקומפוסט. הוסיפו את התוספות לפי המתכון ונערו היטב.",
         "en": "Strain through a fine cloth so the pulp doesn't clog the sprayer. Send the garlic pulp to the compost. Add the add-ins from the recipe and shake well."
       },
+      "sound": { "layer": "water-pour" },
       "clip": "garlic-strain"
     },
     {
@@ -241,6 +246,7 @@
         "he": "רססו כמה עלים בצמח ובדקו אחרי יום. אם מופיעים כתמים חומים או קצוות שרופים, דללו את התרסיס במים. חשוב במיוחד כשמוסיפים שמן, נים, פלפל או סודה.",
         "en": "Spray a few leaves on the plant and check after a day. If brown spots or burnt edges appear, dilute the spray with water. This matters most when you add oil, neem, pepper or baking soda."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "garlic-test"
     },
     {
@@ -258,6 +264,7 @@
         "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
         "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
       },
+      "sound": { "layer": "fine-mist-spray" },
       "clip": "garlic-spray"
     },
     {
@@ -271,6 +278,7 @@
         "he": "מרססים פעמיים ביום, בבוקר ולקראת ערב, שלושה ימים ברציפות. אם המזיק עדיין שם, ממשיכים עוד יומיים. אם צריך, חוזרים כעבור כשבוע על ריסוס של יומיים. אחרי גשם מרססים שוב. את התרסיס שומרים במקרר, בכלי סגור, ומשתמשים בו תוך שבוע.",
         "en": "Spray twice a day, in the morning and toward evening, three days in a row. If the pest is still there, keep going for two more days. If needed, repeat a two-day round about a week later. Spray again after rain. Keep the spray in the fridge, in a closed container, and use it within a week."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "garlic-plan",
       "widget": {
         "type": "treatmentPlan",
@@ -344,6 +352,7 @@
       "id": "done",
       "title": {"he": "סיימנו", "en": "All done"},
       "chupchuLine": {"he": "הגינה שלכם מוגנת, בלי רעל ובלי פשרות. צ'יפ ✦", "en": "Your garden is protected, with no poison and no compromises. Chip ✦"},
+      "sound": { "layer": "bees-garden", "oneShot": "chime" },
       "clip": "garlic-done"
     }
   ]

@@ -28,4 +28,5 @@ export * from './utils/soilTest';
 export * from './utils/garlicRecipe';
 export * from './utils/treatmentPlan';
 export * from './utils/manualWidgets';
+export * from './utils/manualSound';
 //# sourceMappingURL=index.d.ts.map

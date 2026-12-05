@@ -1,0 +1,294 @@
+{
+  "bees-garden": [
+    {
+      "file": "sound/bees-garden.mp3",
+      "seconds": 27.91,
+      "hash": "fd2252f5b3"
+    },
+    {
+      "file": "sound/bees-garden-2.mp3",
+      "seconds": 28.27,
+      "hash": "f35153a8b6"
+    },
+    {
+      "file": "sound/bees-garden-3.mp3",
+      "seconds": 28.18,
+      "hash": "c75bfd54c6"
+    }
+  ],
+  "birds-morning": [
+    {
+      "file": "sound/birds-morning.mp3",
+      "seconds": 28.11,
+      "hash": "beb0c26e87"
+    },
+    {
+      "file": "sound/birds-morning-2.mp3",
+      "seconds": 27.92,
+      "hash": "245755036e"
+    },
+    {
+      "file": "sound/birds-morning-3.mp3",
+      "seconds": 27.8,
+      "hash": "05a5e4dce7"
+    }
+  ],
+  "bubbling-aerator": [
+    {
+      "file": "sound/bubbling-aerator.mp3",
+      "seconds": 27.72,
+      "hash": "c99663993b"
+    },
+    {
+      "file": "sound/bubbling-aerator-2.mp3",
+      "seconds": 27.78,
+      "hash": "4d104b09e9"
+    }
+  ],
+  "chime": [
+    {
+      "file": "sound/chime.mp3",
+      "seconds": 2.6,
+      "hash": "f7c24b0c68"
+    }
+  ],
+  "compost-fork": [
+    {
+      "file": "sound/compost-fork.mp3",
+      "seconds": 16.58,
+      "hash": "797e68aae2"
+    },
+    {
+      "file": "sound/compost-fork-2.mp3",
+      "seconds": 16.56,
+      "hash": "e6331b399d"
+    },
+    {
+      "file": "sound/compost-fork-3.mp3",
+      "seconds": 16.71,
+      "hash": "3b56e3c6af"
+    }
+  ],
+  "cow-pasture": [
+    {
+      "file": "sound/cow-pasture.mp3",
+      "seconds": 28.01,
+      "hash": "5d293e6f73"
+    },
+    {
+      "file": "sound/cow-pasture-3.mp3",
+      "seconds": 28.07,
+      "hash": "cdac95cece"
+    }
+  ],
+  "dawn-chorus": [
+    {
+      "file": "sound/dawn-chorus.mp3",
+      "seconds": 28.18,
+      "hash": "336a53683e"
+    },
+    {
+      "file": "sound/dawn-chorus-2.mp3",
+      "seconds": 28.21,
+      "hash": "e624dbf26d"
+    }
+  ],
+  "evening-crickets": [
+    {
+      "file": "sound/evening-crickets.mp3",
+      "seconds": 28.21,
+      "hash": "cae7f77b3d"
+    },
+    {
+      "file": "sound/evening-crickets-2.mp3",
+      "seconds": 28.22,
+      "hash": "6efc33e3d4"
+    },
+    {
+      "file": "sound/evening-crickets-4.mp3",
+      "seconds": 27.94,
+      "hash": "4597084f12"
+    }
+  ],
+  "ferment-bubbles": [
+    {
+      "file": "sound/ferment-bubbles.mp3",
+      "seconds": 27.18,
+      "hash": "e1677c19c1"
+    }
+  ],
+  "fine-mist-spray": [
+    {
+      "file": "sound/fine-mist-spray.mp3",
+      "seconds": 16.64,
+      "hash": "a0d6730e8b"
+    }
+  ],
+  "garlic-crush": [
+    {
+      "file": "sound/garlic-crush.mp3",
+      "seconds": 11.47,
+      "hash": "07236903fe"
+    },
+    {
+      "file": "sound/garlic-crush-2.mp3",
+      "seconds": 11.43,
+      "hash": "65c3ef3b82"
+    }
+  ],
+  "music-bed": [
+    {
+      "file": "sound/music-bed.mp3",
+      "seconds": 41.52,
+      "hash": "2b845c0343"
+    }
+  ],
+  "music-bed-morning": [
+    {
+      "file": "sound/music-bed-morning.mp3",
+      "seconds": 39.49,
+      "hash": "c5d30de04b"
+    },
+    {
+      "file": "sound/music-bed-morning-2.mp3",
+      "seconds": 144.84,
+      "hash": "89d3ed69ca"
+    },
+    {
+      "file": "sound/music-bed-morning-3.mp3",
+      "seconds": 39.02,
+      "hash": "4e1eb2fbb9"
+    },
+    {
+      "file": "sound/music-bed-morning-5.mp3",
+      "seconds": 40.06,
+      "hash": "24bb648a33"
+    },
+    {
+      "file": "sound/music-bed-morning-6.mp3",
+      "seconds": 40.52,
+      "hash": "b605921103"
+    }
+  ],
+  "pot-simmer": [
+    {
+      "file": "sound/pot-simmer.mp3",
+      "seconds": 27.17,
+      "hash": "18019b61a5"
+    },
+    {
+      "file": "sound/pot-simmer-2.mp3",
+      "seconds": 27.31,
+      "hash": "1ec5afdb0a"
+    },
+    {
+      "file": "sound/pot-simmer-3.mp3",
+      "seconds": 27.79,
+      "hash": "feed79872e"
+    }
+  ],
+  "rain-light": [
+    {
+      "file": "sound/rain-light.mp3",
+      "seconds": 27.96,
+      "hash": "4a5c1b3645"
+    },
+    {
+      "file": "sound/rain-light-2.mp3",
+      "seconds": 27.72,
+      "hash": "b5ebf54a3f"
+    },
+    {
+      "file": "sound/rain-light-3.mp3",
+      "seconds": 28.17,
+      "hash": "88d02a3be3"
+    }
+  ],
+  "seeds-sowing": [
+    {
+      "file": "sound/seeds-sowing.mp3",
+      "seconds": 10.17,
+      "hash": "33d363e2fe"
+    },
+    {
+      "file": "sound/seeds-sowing-2.mp3",
+      "seconds": 9.25,
+      "hash": "b597055b78"
+    },
+    {
+      "file": "sound/seeds-sowing-3.mp3",
+      "seconds": 8.83,
+      "hash": "12a9cd5591"
+    }
+  ],
+  "soil-dig": [
+    {
+      "file": "sound/soil-dig.mp3",
+      "seconds": 16.86,
+      "hash": "c198ef4aaf"
+    },
+    {
+      "file": "sound/soil-dig-2.mp3",
+      "seconds": 16.79,
+      "hash": "638b12b770"
+    }
+  ],
+  "straw-rustle": [
+    {
+      "file": "sound/straw-rustle.mp3",
+      "seconds": 11.38,
+      "hash": "68510aa443"
+    },
+    {
+      "file": "sound/straw-rustle-2.mp3",
+      "seconds": 11.27,
+      "hash": "4587a40573"
+    },
+    {
+      "file": "sound/straw-rustle-3.mp3",
+      "seconds": 10.99,
+      "hash": "1ac33ed848"
+    }
+  ],
+  "water-drops-soil": [
+    {
+      "file": "sound/water-drops-soil.mp3",
+      "seconds": 16.61,
+      "hash": "a10baa100e"
+    }
+  ],
+  "water-pour": [
+    {
+      "file": "sound/water-pour.mp3",
+      "seconds": 16.12,
+      "hash": "3224a23595"
+    },
+    {
+      "file": "sound/water-pour-2.mp3",
+      "seconds": 15.83,
+      "hash": "244fa92755"
+    },
+    {
+      "file": "sound/water-pour-3.mp3",
+      "seconds": 15.37,
+      "hash": "aaeca688ed"
+    },
+    {
+      "file": "sound/water-pour-4.mp3",
+      "seconds": 15.89,
+      "hash": "7f5ea1d8d9"
+    }
+  ],
+  "water-stir": [
+    {
+      "file": "sound/water-stir.mp3",
+      "seconds": 27.14,
+      "hash": "8b552e722d"
+    },
+    {
+      "file": "sound/water-stir-3.mp3",
+      "seconds": 27.29,
+      "hash": "52c22648ef"
+    }
+  ]
+}

@@ -1,18 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ResolvedManual } from '@gina-haya/shared';
 import { stepWidgets } from '@gina-haya/shared';
 import { ManualWidgetView } from './widgets';
+import { Soundscape } from './soundscape';
 import './manuals.css';
 
 type Lang = 'he' | 'en';
 
-const MUTE_KEY = 'manuals.voiceMuted';
+const MUTE_KEY = 'manuals.soundMuted';
+/** The key before sound replaced Chupchu's voice; moved over once. */
+const OLD_MUTE_KEY = 'manuals.voiceMuted';
 const CHUPCHU_AVATAR = '/chupchu_head.jpg';
 const SWIPE_MIN_PX = 50;
 
 function readMuted(): boolean {
-  try { return localStorage.getItem(MUTE_KEY) === '1'; } catch { return false; }
+  try {
+    const old = localStorage.getItem(OLD_MUTE_KEY);
+    if (old !== null) {
+      if (localStorage.getItem(MUTE_KEY) === null) localStorage.setItem(MUTE_KEY, old);
+      localStorage.removeItem(OLD_MUTE_KEY);
+    }
+    return localStorage.getItem(MUTE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 function writeMuted(v: boolean) {
   try { localStorage.setItem(MUTE_KEY, v ? '1' : '0'); } catch { /* private mode */ }
@@ -27,9 +39,10 @@ interface Props {
 }
 
 /**
- * Story-style player: a looping muted clip per step, Chupchu's line (voice
- * when available), live text and the step's widget. Advances only when the
- * gardener taps / swipes / presses an arrow key.
+ * Story-style player: a looping muted clip per step, Chupchu's line, live text
+ * and the step's widgets, over a soundscape (music bed + a nature layer per
+ * step; starts on the first tap). Advances only when the gardener taps /
+ * swipes / presses an arrow key.
  */
 export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
   const isRTL = lang === 'he';
@@ -38,36 +51,66 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
   const next = manual.steps[step + 1];
 
   const [muted, setMuted] = useState<boolean>(readMuted);
-  const [speaking, setSpeaking] = useState(false);
   const [clipFailed, setClipFailed] = useState(false);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  // ── Soundscape: one engine per manual, released when leaving ──────────────
+  const hasSound = useMemo(
+    () => !!manual.ambience?.musicUrls.length || manual.steps.some(s => !!s.sound?.layerUrls.length || !!s.sound?.oneShotUrl),
+    [manual],
+  );
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
+  // Created in an effect (not during render) so StrictMode's mount → cleanup →
+  // mount ends with a live engine; the ref serves the tap handlers synchronously.
+  const [sound, setSound] = useState<Soundscape | null>(null);
+  const soundRef = useRef<Soundscape | null>(null);
+  const [unlocked, setUnlocked] = useState(false);
+  useEffect(() => {
+    const s = new Soundscape(manual.ambience, mutedRef.current);
+    soundRef.current = s;
+    setSound(s);
+    setUnlocked(false);
+    return () => {
+      s.dispose();
+      if (soundRef.current === s) soundRef.current = null;
+    };
+  }, [manual]);
+  useEffect(() => { sound?.setMuted(muted); }, [sound, muted]);
+  useEffect(() => {
+    sound?.setStep(current.sound);
+    sound?.preload(next?.sound);
+  }, [sound, current, next]);
+  useEffect(() => {
+    if (!sound) return;
+    const onVis = () => sound.setHidden(document.visibilityState === 'hidden');
+    onVis();
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [sound]);
+  /** Inside every tap / key handler: the first one starts the sound (iOS needs it there). */
+  const unlockSound = useCallback(() => {
+    soundRef.current?.unlock();
+    setUnlocked(true);
+  }, []);
+  const duck = useCallback((on: boolean) => soundRef.current?.setDucked(on), []);
 
   const go = useCallback((delta: number) => {
+    unlockSound();
     const target = step + delta;
     if (target >= 0 && target < total) onStepChange(target);
-  }, [step, total, onStepChange]);
-
-  // ── Voice: auto-play per step (browsers may block until the first tap) ────
-  useEffect(() => {
-    audioRef.current?.pause();
-    audioRef.current = null;
-    setSpeaking(false);
-    const url = current.voiceUrl[lang];
-    if (!url || muted) return;
-    const audio = new Audio(url);
-    audioRef.current = audio;
-    audio.onplay  = () => setSpeaking(true);
-    audio.onended = () => setSpeaking(false);
-    audio.onpause = () => setSpeaking(false);
-    audio.play().catch(() => setSpeaking(false));
-    return () => { audio.pause(); };
-  }, [current, lang, muted]);
+  }, [step, total, onStepChange, unlockSound]);
 
   useEffect(() => { setClipFailed(false); }, [current.clipUrl]);
 
   const toggleMute = () => {
-    setMuted(m => { writeMuted(!m); return !m; });
+    // Before the first tap the speaker starts the sound (and unmutes if needed)
+    if (!unlocked && !muted) { unlockSound(); return; }
+    const nextMuted = !muted;
+    writeMuted(nextMuted);
+    setMuted(nextMuted);
+    if (!nextMuted) unlockSound();
   };
+  const showSoundHint = hasSound && !unlocked && !muted;
 
   // ── Keyboard: arrows follow reading direction ─────────────────────────────
   useEffect(() => {
@@ -118,7 +161,7 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
               aria-selected={i === step}
               aria-label={`${i + 1}. ${s.title[lang]}`}
               className={i < step ? 'is-done' : i === step ? 'is-current' : ''}
-              onClick={() => onStepChange(i)}
+              onClick={() => { unlockSound(); onStepChange(i); }}
             />
           ))}
         </div>
@@ -127,13 +170,20 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
           <span className="mp-title">{manual.title[lang]} · {step + 1}/{total}</span>
           {manual.needsReview && <span className="mp-badge-draft">{lang === 'he' ? 'טיוטה – דורש בדיקה' : 'Draft – needs review'}</span>}
           <button
-            className="mp-iconbtn"
+            className={`mp-iconbtn ${showSoundHint ? 'has-hint' : ''}`}
             onClick={toggleMute}
             aria-pressed={muted}
-            aria-label={muted ? (lang === 'he' ? 'הפעלת קול' : 'Unmute voice') : (lang === 'he' ? 'השתקת קול' : 'Mute voice')}
+            aria-label={showSoundHint
+              ? (lang === 'he' ? 'הקישו לצלילי הגינה' : 'Tap for garden sounds')
+              : muted ? (lang === 'he' ? 'הפעלת צלילים' : 'Unmute sounds') : (lang === 'he' ? 'השתקת צלילים' : 'Mute sounds')}
           >
             {muted ? '🔇' : '🔊'}
           </button>
+          {showSoundHint && (
+            <button type="button" className="mp-sound-hint" onClick={unlockSound}>
+              {lang === 'he' ? 'הקישו לצלילי הגינה' : 'Tap for garden sounds'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -165,10 +215,9 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
         <h2 className="mp-step-title">{current.title[lang]}</h2>
         <div className="mp-chupchu">
           <img
-            className={`mp-avatar ${speaking ? 'is-speaking' : ''}`}
+            className="mp-avatar"
             src={CHUPCHU_AVATAR}
             alt={lang === 'he' ? "צ'ופצ'ו" : 'Chupchu'}
-            onClick={() => { if (audioRef.current) { audioRef.current.currentTime = 0; void audioRef.current.play().catch(() => {}); } }}
           />
           <div className="mp-bubble">{current.chupchuLine[lang]}</div>
         </div>
@@ -184,7 +233,7 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
           </div>
         )}
         {stepWidgets(current).map((w, i) => (
-          <ManualWidgetView key={`${current.id}-${i}`} widget={w} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} />
+          <ManualWidgetView key={`${current.id}-${i}`} widget={w} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} onDuck={duck} />
         ))}
       </div>
 

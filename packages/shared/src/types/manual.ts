@@ -304,11 +304,13 @@ export interface ManualStep {
   /**
    * What the voice says, when it should differ from chupchuLine (spelled for the
    * TTS: numbers in words, nikud, phonetic names). Absent → chupchuLine is spoken.
-   * Build-time only: the API does not send it.
+   * Build-time only: the API does not send it. (Voice playback is off for now.)
    */
   voiceText?: Partial<Record<'he' | 'en', string>>;
-  /** Storage paths in the "manuals" bucket, written by manual-studio's voice-local/finalize.py. */
+  /** Storage paths in the "manuals" bucket, written by manual-studio's voice-local/finalize.py. Unused for now. */
   voice?: Partial<Record<'he' | 'en', string>>;
+  /** The nature sound layer under this step (base names from data/manuals/sounds.json). */
+  sound?: ManualStepSound;
   widget?: ManualWidget;
   /** More widgets, shown after `widget` (e.g. a recipe and an article link). */
   widgets?: ManualWidget[];
@@ -327,8 +329,51 @@ export interface Manual {
   estimatedMinutes: number;
   /** Links the manual to the BD prep cooldown rules (bdPrepRules.ts). */
   prepCode?: PrepCode;
+  /** The soft music bed under the whole manual. */
+  ambience?: ManualAmbience;
   steps: ManualStep[];
 }
+
+// ── Soundscape ───────────────────────────────────────────────────────────────
+// Manual JSON names sounds by base name ("birds-morning"); the manifest
+// data/manuals/sounds.json (written by manual-studio's sound:build) lists every
+// processed version of each base name. The API turns base names into public
+// URLs; a base name missing from the manifest is simply left out.
+
+/** Default music bed volume (0..1). */
+export const AMBIENCE_DEFAULT_VOLUME = 0.35;
+/** Default step layer volume (0..1). */
+export const STEP_SOUND_DEFAULT_VOLUME = 1;
+
+export interface ManualAmbience {
+  /** Base name of the music bed, e.g. "music-bed". */
+  music: string;
+  /** 0..1, default AMBIENCE_DEFAULT_VOLUME. */
+  volume?: number;
+}
+
+export type ManualOneShot = 'chime';
+
+export interface ManualStepSound {
+  /** Base name of the looping nature layer, e.g. "birds-morning". */
+  layer?: string;
+  /** 0..1, default STEP_SOUND_DEFAULT_VOLUME. */
+  volume?: number;
+  /** Played once when the step opens. */
+  oneShot?: ManualOneShot;
+}
+
+/** One processed version of a sound in the manifest. */
+export interface SoundVersion {
+  /** Storage path in the "manuals" bucket, e.g. "sound/birds-morning-2.mp3". */
+  file: string;
+  seconds: number;
+  /** Short content hash; clients load the file as ?v=<hash>. */
+  hash: string;
+}
+
+/** data/manuals/sounds.json: base name → its versions (only names with at least one file). */
+export type SoundManifest = Record<string, SoundVersion[]>;
 
 /** One entry of packages/shared/data/manuals/index.json. */
 export interface ManualIndexEntry {
@@ -352,13 +397,40 @@ export interface ManualListItem extends ManualIndexEntry {
   posterUrl: string | null;
 }
 
-export interface ResolvedManualStep extends Omit<ManualStep, 'voice' | 'voiceText'> {
-  clipUrl: string;
-  posterUrl: string;
-  voiceUrl: Partial<Record<'he' | 'en', string>>;
+/**
+ * GET /api/manuals/:slug → step.sound. Base names stay as in the JSON; the URLs
+ * list every available version (each with ?v=<hash>). A player picks one at
+ * random each time the layer starts (never the same one twice in a row) and
+ * loops it gaplessly. Empty layerUrls / no oneShotUrl: nothing to play.
+ */
+export interface ResolvedStepSound extends ManualStepSound {
+  volume: number;
+  layerUrls: string[];
+  oneShotUrl?: string;
 }
 
-export interface ResolvedManual extends Omit<Manual, 'steps'> {
+/**
+ * GET /api/manuals/:slug → ambience. One version is picked at random per manual
+ * session and looped under every step. Absent when the manual has no ambience
+ * or none of its versions exist yet.
+ */
+export interface ResolvedAmbience extends ManualAmbience {
+  volume: number;
+  musicUrls: string[];
+}
+
+export interface ResolvedManualStep extends Omit<ManualStep, 'voice' | 'voiceText' | 'sound'> {
+  clipUrl: string;
+  posterUrl: string;
+  /** Voice files when they exist. The web player does not play them for now. */
+  voiceUrl: Partial<Record<'he' | 'en', string>>;
+  /** Present when the step names a sound (layerUrls may be empty until the file exists). */
+  sound?: ResolvedStepSound;
+}
+
+/** The full GET /api/manuals/:slug response (web now, mobile later). */
+export interface ResolvedManual extends Omit<Manual, 'steps' | 'ambience'> {
+  ambience?: ResolvedAmbience;
   steps: ResolvedManualStep[];
 }
 

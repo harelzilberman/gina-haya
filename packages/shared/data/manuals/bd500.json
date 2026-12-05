@@ -14,6 +14,7 @@
   },
   "estimatedMinutes": 90,
   "prepCode": "BD500",
+  "ambience": { "music": "music-bed" },
   "steps": [
     {
       "id": "gather",
@@ -25,6 +26,7 @@
         "he": "שלום-שלום! היום נכין יחד פרפרט 500. הזמן הכי טוב הוא אחר הצהריים, כשהשמש נמוכה: מתחילים לערבב שעה וחצי לפני השקיעה, ומיישמים מיד בסיום. קודם כול, בואו נאסוף את מה שצריך.",
         "en": "Hello-hello! Today we'll make BD 500 together. The best time is the late afternoon, when the sun is low: start stirring an hour and a half before sunset, and apply right when you finish. First, let's gather what we need."
       },
+      "sound": { "layer": "birds-morning" },
       "clip": "bd500-gather",
       "widget": {
         "type": "equipment",
@@ -52,6 +54,7 @@
         "he": "יש רק מי ברז? השאירו אותם בדלי פתוח לילה שלם כדי שהכלור יתנדף. חממו לכ-35 מעלות, ופזרו את הפרפרט על פני המים.",
         "en": "Only tap water? Leave it in an open bucket overnight so the chlorine can escape. Warm it to about 35°C and sprinkle the prep over the surface."
       },
+      "sound": { "layer": "water-pour" },
       "clip": "bd500-water",
       "widget": {
         "type": "calculator",
@@ -104,6 +107,7 @@
         "he": "ערבבו במעגל מהדופן פנימה עד שנפתח בור עמוק במרכז. אז הפכו כיוון בבת אחת, תנו למים להישבר לכאוס, ובנו מערבולת חדשה. מערבבים שעה שלמה, גם כשהמנה קטנה.",
         "en": "Stir in circles from the rim inward until a deep crater opens in the middle. Then reverse at once, let the water break into chaos, and build a new vortex. Stir the full hour, even for a small batch."
       },
+      "sound": { "layer": "water-stir" },
       "clip": "bd500-stir",
       "widget": {
         "type": "timer",
@@ -129,6 +133,7 @@
         "he": "מיישמים בימי ירח יורד, לא ביום צומת. השעה המומלצת: אחר הצהריים, כשהשמש נמוכה והאדמה מתחילה לנשום פנימה. מתחילים לערבב כשעה וחצי לפני השקיעה, ומיישמים מיד בסיום הערבוב. אפשר גם מוקדם בבוקר, לפני שהשמש מתחזקת. אף פעם לא בצהריים.",
         "en": "Apply on descending-moon days, never on a node day. The recommended time is the late afternoon, when the sun is low and the soil starts breathing in. Start stirring about an hour and a half before sunset, and apply right after stirring. Early morning, before the sun gets strong, also works. Never at midday."
       },
+      "sound": { "layer": "evening-crickets" },
       "clip": "bd500-timing",
       "widget": {
         "type": "timingCheck",
@@ -153,6 +158,7 @@
         "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות פוגעות בפרפרט 500 או הורגות אותו, והוא לא יעזור לאדמה להתאושש. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל, או במברשת ודלי.",
         "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues damage or kill the 500, and it won't help the soil recover. Use a dedicated sprayer that has never held chemicals, or a brush and bucket."
       },
+      "sound": { "layer": "water-drops-soil" },
       "clip": "bd500-spray"
     },
     {
@@ -169,6 +175,7 @@
         "he": "בין שני יישומים של פרפרט 500 צריכים לעבור לפחות 28 ימים. אני אבדוק את זה בשבילכם.",
         "en": "Leave at least 28 days between two applications of BD 500. I'll check that for you."
       },
+      "sound": { "layer": "bees-garden", "oneShot": "chime" },
       "clip": "bd500-done",
       "widget": {
         "type": "addToCalendar",

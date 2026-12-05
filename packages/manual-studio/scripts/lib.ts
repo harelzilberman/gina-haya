@@ -38,11 +38,12 @@ export async function ensureBucket(sb: SupabaseClient) {
   console.log(`Created public bucket "${BUCKET}".`);
 }
 
-export async function uploadFile(sb: SupabaseClient, storagePath: string, file: string, contentType: string) {
+/** cacheControl: max-age in seconds (default one hour). */
+export async function uploadFile(sb: SupabaseClient, storagePath: string, file: string, contentType: string, cacheControl = '3600') {
   const { error } = await sb.storage.from(BUCKET).upload(storagePath, fs.readFileSync(file), {
     contentType,
     upsert: true,
-    cacheControl: '3600',
+    cacheControl,
   });
   if (error) throw new Error(`upload ${storagePath}: ${error.message}`);
 }

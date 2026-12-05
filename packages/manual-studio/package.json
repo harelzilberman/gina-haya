@@ -7,6 +7,8 @@
     "studio": "remotion studio src/index.ts",
     "render": "tsx scripts/render.ts",
     "upload": "tsx scripts/upload.ts",
+    "sound:build": "tsx scripts/sound-build.ts",
+    "sound:upload": "tsx scripts/sound-upload.ts",
     "type-check": "tsc --noEmit",
     "voice:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File voice-local/setup.ps1",
     "voice:setup:tools": "powershell -NoProfile -ExecutionPolicy Bypass -File voice-local/setup.ps1 -Tools",
@@ -25,12 +27,15 @@
     "remotion": "4.0.548"
   },
   "devDependencies": {
+    "@remotion/media-parser": "4.0.548",
+    "@remotion/zod-types": "4.0.548",
     "@supabase/supabase-js": "^2.39.0",
     "@types/node": "^22.0.0",
     "@types/react": "^18.3.0",
     "@types/react-dom": "^18.3.0",
     "dotenv": "^16.4.0",
     "tsx": "^4.7.0",
-    "typescript": "^5.4.0"
+    "typescript": "^5.4.0",
+    "zod": "4.6.7"
   }
 }

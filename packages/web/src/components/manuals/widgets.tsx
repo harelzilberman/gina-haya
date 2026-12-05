@@ -34,12 +34,14 @@ export interface WidgetProps {
   stepIndex?: number;
   /** The player's mute toggle: silences chimes and vibration too. */
   muted?: boolean;
+  /** Lower the music bed while true (a running stirring timer). */
+  onDuck?: (on: boolean) => void;
 }
 
-export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false }: WidgetProps) {
+export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false, onDuck }: WidgetProps) {
   switch (widget.type) {
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
-    case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} />;
+    case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} onDuck={onDuck} />;
     case 'calculator':
       return widget.kind === 'compost-volume'
         ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
@@ -240,7 +242,9 @@ interface TimerState { elapsed: number; startedAt: number | null; finished: bool
 /** A countdown that ran out while the page was closed chimes only if it ended this recently. */
 const LATE_CHIME_MS = 60_000;
 
-function TimerWidget({ widget, slug, stepIndex, lang, muted }: { widget: ManualTimerWidget; slug: string; stepIndex: number; lang: Lang; muted: boolean }) {
+function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
+  widget: ManualTimerWidget; slug: string; stepIndex: number; lang: Lang; muted: boolean; onDuck?: (on: boolean) => void;
+}) {
   const total = widget.durationSec;
   const stateKey = `timer.${stepIndex}`;
   const saved = widget.persistent ? readManualState<TimerState>(slug, stateKey) : undefined;
@@ -307,6 +311,15 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted }: { widget: ManualT
       if (!mutedRef.current && Date.now() - endedAt < LATE_CHIME_MS) playChime();
     }
   }, [running, remaining, total, startedAt, elapsed]);
+
+  // While a stirring timer runs, the music bed steps back so the direction
+  // chime stays clear
+  const ducking = running && every > 0;
+  useEffect(() => {
+    if (!ducking || !onDuck) return;
+    onDuck(true);
+    return () => onDuck(false);
+  }, [ducking, onDuck]);
 
   // On a direction flip while running: pulse the label once, a soft chime and
   // a short vibration (both silenced by the mute toggle).
