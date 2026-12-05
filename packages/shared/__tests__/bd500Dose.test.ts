@@ -4,10 +4,10 @@
  */
 import assert from 'assert';
 import manual from '../data/manuals/bd500.json';
-import { computeBd500Dose } from '../src/utils/bd500Dose';
-import type { Bd500DoseParams } from '../src/types/manual';
+import { computeBd500Dose } from '../src/utils/prepDose';
+import type { PrepDoseParams } from '../src/types/manual';
 
-const calc = manual.steps.flatMap(s => ('widget' in s && s.widget?.type === 'calculator' ? [s.widget] : []))[0] as { params: Bd500DoseParams };
+const calc = manual.steps.flatMap(s => ('widget' in s && s.widget?.type === 'calculator' ? [s.widget] : []))[0] as { params: PrepDoseParams };
 const p = calc.params;
 
 // The agreed numbers: 0.025 g/m², 0.01 L/m², minimum batch 5 g in 4 L

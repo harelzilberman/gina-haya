@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.GARLIC_SPRAY_SLUG = exports.HORSETAIL_TEA_SLUG = exports.NETTLE_FERMENT_SLUG = exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.CPP_ARTICLE_SLUG = exports.CPP_APPLY_SLUG = exports.GARLIC_SPRAY_SLUG = exports.HORSETAIL_TEA_SLUG = exports.NETTLE_FERMENT_SLUG = exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -86,6 +86,9 @@ exports.NETTLE_FERMENT_SLUG = 'nettle-ferment';
 exports.HORSETAIL_TEA_SLUG = 'horsetail-tea';
 /** Powdery mildew stays with the garlic spray unless the task names horsetail / 508. */
 exports.GARLIC_SPRAY_SLUG = 'garlic-spray';
+/** CPP (cow pat pit, barrel compost): this guide first, the CPP article after it. */
+exports.CPP_APPLY_SLUG = 'cpp-apply';
+exports.CPP_ARTICLE_SLUG = 'cpp';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -137,6 +140,13 @@ const SCORE = {
     horsetailGuide: 60,
     /** The garlic spray (guide and article), for powdery mildew with no horsetail / 508. */
     garlicMildew: 60,
+    /** The CPP guide and the CPP article, for a title naming CPP (see cppIntent). */
+    cppGuide: 60,
+    /**
+     * The CPP guide yields on a task that never mentions CPP: a general compost or
+     * soil task keeps its own guide (more than one title word, "קומפוסט").
+     */
+    cppUnasked: -4,
     /** The horsetail guide loses a tie on a task that is not about it (a general pest task). */
     horsetailTieBreak: -1,
     /** A tag whose keywords appear in the text. */
@@ -367,6 +377,24 @@ function horsetailScore(item, intent, visible) {
     return SCORE.horsetailTieBreak;
 }
 const hasHorsetailGuide = (items) => items.some(i => i.type === 'manual' && i.slug === exports.HORSETAIL_TEA_SLUG);
+// ── CPP (cow pat pit) tasks ──────────────────────────────────────────────────
+const CPP_PHRASES = ['cpp', 'בור פרה', 'קומפוסט חבית', 'cow pat', 'barrel compost'].map(p => (0, textWords_1.cleanWords)(p));
+function cppIntent(title) {
+    return hasPrefixedPhrase((0, textWords_1.cleanWords)(title), CPP_PHRASES);
+}
+/** The boost cppIntent gives the guide and the article; nothing when the viewer can't see the guide. */
+function cppScore(item, intent) {
+    if (!intent)
+        return 0;
+    const guide = item.type === 'manual' && item.slug === exports.CPP_APPLY_SLUG;
+    const article = item.type === 'article' && item.slug === exports.CPP_ARTICLE_SLUG;
+    return guide || article ? SCORE.cppGuide : 0;
+}
+/** True when nothing about the task points at CPP: not its words, its prep or the manual it came from. */
+function cppUnasked(item, mentioned) {
+    return !mentioned && item.type === 'manual' && item.slug === exports.CPP_APPLY_SLUG;
+}
+const hasCppGuide = (items) => items.some(i => i.type === 'manual' && i.slug === exports.CPP_APPLY_SLUG);
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -387,7 +415,10 @@ const hasHorsetailGuide = (items) => items.some(i => i.type === 'manual' && i.sl
  *      material, in the title → the nettle-ferment guide (nettleFermentIntent);
  *   j) horsetail / 508, or a fungal disease in the title → the horsetail-tea
  *      guide; powdery mildew without horsetail / 508 → the garlic spray first
- *      (horsetailIntent).
+ *      (horsetailIntent);
+ *   k) CPP, cow pat pit or barrel compost in the title → the cpp-apply guide and
+ *      then the CPP article (when the viewer can see the guide). A task that
+ *      never mentions CPP ranks that guide below its equals.
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -406,6 +437,8 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const toNettleFerment = nettleFermentIntent(task.title);
     const fungus = horsetailIntent(task.title, task.notes ?? '');
     const horsetailVisible = hasHorsetailGuide(manuals);
+    const toCpp = hasCppGuide(manuals) && cppIntent(task.title);
+    const mentionsCpp = toCpp || textTags.includes('cpp') || prepTag === 'cpp' || sourceManual === exports.CPP_APPLY_SLUG;
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
@@ -429,6 +462,9 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
         if (toTransplant && isTransplantGuide(item))
             score += SCORE.transplantGuide;
         score += horsetailScore(item, fungus, horsetailVisible);
+        score += cppScore(item, toCpp);
+        if (cppUnasked(item, mentionsCpp))
+            score += SCORE.cppUnasked;
         return { ix, score };
     });
     return rank(scored, max, MIN_RELATED_SCORE);

@@ -25,6 +25,14 @@ exports.PREP_HOURS_RULES = {
         stirMinutes: 60,
         latestStirMinutesBeforeSunset: 90,
     },
+    CPP: {
+        profile: 'afternoon',
+        afternoonMinutesBeforeSunset: 150,
+        morningMinutesAfterSunrise: 120,
+        stirMinutes: 20,
+        latestStirMinutesBeforeSunset: 50,
+        notes: 'Values to review: the BD 500 windows; stirring 20 minutes plus 30 minutes to apply, so start no later than 50 minutes before sunset.',
+    },
     BD501: {
         profile: 'morning',
         morningStartMinutesBeforeSunrise: 60,

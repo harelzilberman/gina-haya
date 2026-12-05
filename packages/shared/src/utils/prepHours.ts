@@ -12,6 +12,7 @@ import type { LocalizedText } from '../types/manual';
 //   BD 500 — late afternoon while the sun is low (recommended), or early in the
 //            morning before the sun gets strong.
 //   BD 501 — the early morning only (stirring starts before sunrise).
+//   CPP    — the BD 500 windows, with a 20-minute stir.
 
 /** Late afternoon recommended, early morning also possible (BD 500). */
 export interface AfternoonPrepHoursRule {
@@ -24,6 +25,8 @@ export interface AfternoonPrepHoursRule {
   stirMinutes: number;
   /** Start stirring no later than this many minutes before sunset (stir + spray). */
   latestStirMinutesBeforeSunset: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
 }
 
 /** One recommended window around sunrise, no afternoon (BD 501). */
@@ -48,6 +51,14 @@ export const PREP_HOURS_RULES: Partial<Record<PrepCode, PrepHoursRule>> = {
     morningMinutesAfterSunrise: 120,
     stirMinutes: 60,
     latestStirMinutesBeforeSunset: 90,
+  },
+  CPP: {
+    profile: 'afternoon',
+    afternoonMinutesBeforeSunset: 150,
+    morningMinutesAfterSunrise: 120,
+    stirMinutes: 20,
+    latestStirMinutesBeforeSunset: 50,
+    notes: 'Values to review: the BD 500 windows; stirring 20 minutes plus 30 minutes to apply, so start no later than 50 minutes before sunset.',
   },
   BD501: {
     profile: 'morning',

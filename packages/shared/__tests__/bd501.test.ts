@@ -13,7 +13,7 @@ import garlic from '../data/manuals/garlic-spray.json';
 import index from '../data/manuals/index.json';
 import sounds from '../data/manuals/sounds.json';
 import articlesData from '../data/articles.json';
-import { computeBd501Dose } from '../src/utils/bd501Dose';
+import { computeBd501Dose } from '../src/utils/prepDose';
 import {
   PREP_HOURS_RULES,
   prepDayHours,
@@ -30,7 +30,7 @@ import {
   relatedContentForTask,
   type ArticleSource,
 } from '../src/utils/contentMatch';
-import type { Bd501DoseParams, Manual, SoundManifest } from '../src/types/manual';
+import type { PrepDoseParams, Manual, SoundManifest } from '../src/types/manual';
 
 const manual = manualJson as unknown as Manual;
 
@@ -75,7 +75,7 @@ const manual = manualJson as unknown as Manual;
 {
   const w = manualWidgetsOfType(manual, 'calculator')[0];
   assert.equal(w.kind, 'bd501-dose');
-  const p = w.params as Bd501DoseParams;
+  const p = w.params as PrepDoseParams;
   assert.deepEqual(
     [p.gramsPerM2, p.waterLitersPerM2, p.minGrams, p.minWaterLiters, p.roundGramsTo, p.roundLitersTo],
     [0.00025, 0.0033, 0.5, 5, 0.1, 1],

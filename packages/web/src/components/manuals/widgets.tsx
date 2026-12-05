@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computePrepDose, PREP_DOSE_INFO, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
@@ -414,9 +414,8 @@ function fmtAmount(n: number, lang: Lang, decimals = n < 10 ? 1 : 0): string {
 function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; lang: Lang }) {
   const p = widget.params;
   const [area, setArea] = useState<string>(String(p.defaultAreaM2));
-  const is501 = widget.kind === 'bd501-dose';
-  const dose = (is501 ? computeBd501Dose : computeBd500Dose)(Number(area), p);
-  const prepNumber = is501 ? '501' : '500';
+  const info = PREP_DOSE_INFO[widget.kind];
+  const dose = computePrepDose(Number(area), p);
   const he = lang === 'he';
   const bucket = p.bucketLiters ?? 10;
   return (
@@ -436,8 +435,8 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
       </div>
       <div className="mp-calc-out">
         <div>
-          <strong>{fmtAmount(dose.grams, lang, is501 ? 1 : undefined)}</strong>
-          <span>{he ? `גרם פרפרט ${prepNumber}` : `grams of BD ${prepNumber}`}</span>
+          <strong>{fmtAmount(dose.grams, lang, info.gramDecimals)}</strong>
+          <span>{he ? `גרם ${info.name.he}` : `grams of ${info.name.en}`}</span>
         </div>
         <div>
           <strong>{fmtAmount(dose.liters, lang)}</strong>
@@ -457,7 +456,7 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
         </p>
       )}
       {dose.isMinimumBatch && widget.minimumBatchNote && <p className="mp-note">{widget.minimumBatchNote[lang]}</p>}
-      <p className="mp-note">{he ? 'ערבוב: שעה שלמה, בכל גודל של מנה.' : 'Stirring: a full hour, whatever the batch size.'}</p>
+      <p className="mp-note">{info.stirNote[lang]}</p>
       {widget.note && <p className="mp-note">{widget.note[lang]}</p>}
       {(widget.rateNote || widget.sources?.length) && (
         <details className="mp-sources">

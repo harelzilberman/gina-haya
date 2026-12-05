@@ -134,5 +134,26 @@
     "stepCount": 5,
     "estimatedMinutes": 90,
     "order": 11
+  },
+  {
+    "slug": "cpp-apply",
+    "tags": [
+      "cpp",
+      "compost",
+      "soil"
+    ],
+    "title": {
+      "he": "יישום קומפוסט בור פרה (CPP)",
+      "en": "Applying cow pat pit (CPP)"
+    },
+    "category": "bd-preps",
+    "stepCount": 6,
+    "estimatedMinutes": 45,
+    "keywords": [
+      "בור פרה",
+      "קומפוסט חבית",
+      "barrel compost"
+    ],
+    "order": 12
   }
 ]

@@ -11,6 +11,8 @@ export interface AfternoonPrepHoursRule {
     stirMinutes: number;
     /** Start stirring no later than this many minutes before sunset (stir + spray). */
     latestStirMinutesBeforeSunset: number;
+    /** Where the numbers come from (values to review). */
+    notes?: string;
 }
 /** One recommended window around sunrise, no afternoon (BD 501). */
 export interface MorningPrepHoursRule {

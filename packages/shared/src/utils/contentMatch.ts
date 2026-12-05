@@ -121,6 +121,10 @@ export const HORSETAIL_TEA_SLUG = 'horsetail-tea';
 /** Powdery mildew stays with the garlic spray unless the task names horsetail / 508. */
 export const GARLIC_SPRAY_SLUG = 'garlic-spray';
 
+/** CPP (cow pat pit, barrel compost): this guide first, the CPP article after it. */
+export const CPP_APPLY_SLUG = 'cpp-apply';
+export const CPP_ARTICLE_SLUG = 'cpp';
+
 export interface ScoredContentItem extends ContentItem {
   score: number;
 }
@@ -195,6 +199,13 @@ const SCORE = {
   horsetailGuide: 60,
   /** The garlic spray (guide and article), for powdery mildew with no horsetail / 508. */
   garlicMildew: 60,
+  /** The CPP guide and the CPP article, for a title naming CPP (see cppIntent). */
+  cppGuide: 60,
+  /**
+   * The CPP guide yields on a task that never mentions CPP: a general compost or
+   * soil task keeps its own guide (more than one title word, "קומפוסט").
+   */
+  cppUnasked: -4,
   /** The horsetail guide loses a tie on a task that is not about it (a general pest task). */
   horsetailTieBreak: -1,
   /** A tag whose keywords appear in the text. */
@@ -441,6 +452,29 @@ function horsetailScore(item: ContentItem, intent: ReturnType<typeof horsetailIn
 
 const hasHorsetailGuide = (items: ContentItem[]) => items.some(i => i.type === 'manual' && i.slug === HORSETAIL_TEA_SLUG);
 
+// ── CPP (cow pat pit) tasks ──────────────────────────────────────────────────
+
+const CPP_PHRASES = ['cpp', 'בור פרה', 'קומפוסט חבית', 'cow pat', 'barrel compost'].map(p => cleanWords(p));
+
+function cppIntent(title: string): boolean {
+  return hasPrefixedPhrase(cleanWords(title), CPP_PHRASES);
+}
+
+/** The boost cppIntent gives the guide and the article; nothing when the viewer can't see the guide. */
+function cppScore(item: ContentItem, intent: boolean): number {
+  if (!intent) return 0;
+  const guide = item.type === 'manual' && item.slug === CPP_APPLY_SLUG;
+  const article = item.type === 'article' && item.slug === CPP_ARTICLE_SLUG;
+  return guide || article ? SCORE.cppGuide : 0;
+}
+
+/** True when nothing about the task points at CPP: not its words, its prep or the manual it came from. */
+function cppUnasked(item: ContentItem, mentioned: boolean): boolean {
+  return !mentioned && item.type === 'manual' && item.slug === CPP_APPLY_SLUG;
+}
+
+const hasCppGuide = (items: ContentItem[]) => items.some(i => i.type === 'manual' && i.slug === CPP_APPLY_SLUG);
+
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
   title: string;
@@ -470,7 +504,10 @@ export interface TaskForMatching {
  *      material, in the title → the nettle-ferment guide (nettleFermentIntent);
  *   j) horsetail / 508, or a fungal disease in the title → the horsetail-tea
  *      guide; powdery mildew without horsetail / 508 → the garlic spray first
- *      (horsetailIntent).
+ *      (horsetailIntent);
+ *   k) CPP, cow pat pit or barrel compost in the title → the cpp-apply guide and
+ *      then the CPP article (when the viewer can see the guide). A task that
+ *      never mentions CPP ranks that guide below its equals.
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -503,6 +540,9 @@ export function relatedContentForTask(
   const fungus = horsetailIntent(task.title, task.notes ?? '');
   const horsetailVisible = hasHorsetailGuide(manuals);
 
+  const toCpp = hasCppGuide(manuals) && cppIntent(task.title);
+  const mentionsCpp = toCpp || textTags.includes('cpp') || prepTag === 'cpp' || sourceManual === CPP_APPLY_SLUG;
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
@@ -517,6 +557,8 @@ export function relatedContentForTask(
     if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
     if (toTransplant && isTransplantGuide(item)) score += SCORE.transplantGuide;
     score += horsetailScore(item, fungus, horsetailVisible);
+    score += cppScore(item, toCpp);
+    if (cppUnasked(item, mentionsCpp)) score += SCORE.cppUnasked;
     return { ix, score };
   });
   return rank(scored, max, MIN_RELATED_SCORE);

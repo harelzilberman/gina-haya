@@ -58,7 +58,11 @@ assert.equal(
 assert.ok(describePrepStirHint(winter).he.includes(`התחילו לערבב בשעה ${winter.afternoon!.start}`));
 
 // ── No rule / no sunset ─────────────────────────────────────────────────────
-assert.equal(prepDayHours('CPP', '2026-12-21', GAN_HASHOMRON.lat, GAN_HASHOMRON.lon, GAN_HASHOMRON.tz), null, 'no hours rule for CPP');
+assert.equal(
+  prepDayHours('CPP', '2026-12-21', GAN_HASHOMRON.lat, GAN_HASHOMRON.lon, GAN_HASHOMRON.tz)!.afternoon!.start,
+  winter.afternoon!.start,
+  'CPP uses the BD 500 afternoon window',
+);
 assert.equal(prepDayHours('BD500', '2026-06-21', 78.2, 15.6, 'Arctic/Longyearbyen'), null, 'midnight sun → null');
 
 console.log('winter:', line.he);

@@ -104,8 +104,8 @@ export interface ManualCompostTeaCalculatorWidget {
   note?: LocalizedText;
 }
 
-/** Constants for the BD 500 dose calculator — kept in the manual JSON so they can be corrected without a code change. */
-export interface Bd500DoseParams {
+/** Constants for a prep dose calculator — kept in the manual JSON so they can be corrected without a code change. */
+export interface PrepDoseParams {
   /** Grams of prep per m² of garden. */
   gramsPerM2: number;
   /** Liters of water per m² of garden. */
@@ -120,6 +120,8 @@ export interface Bd500DoseParams {
   defaultAreaM2: number;
   /** Above this many liters, also show the batch as N buckets of this size. */
   bucketLiters?: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
 }
 
 /** A published dose recommendation the app's rate was checked against. */
@@ -128,16 +130,17 @@ export interface ManualDoseSource {
   rate: LocalizedText;
 }
 
-/** BD 501 dose constants: the same shape as BD 500's, plus where they come from. */
-export interface Bd501DoseParams extends Bd500DoseParams {
-  /** Where the numbers come from (values to review). */
-  notes?: string;
-}
+/** BD 500 and BD 501 dose constants: names of the shared shape. */
+export type Bd500DoseParams = PrepDoseParams;
+export type Bd501DoseParams = PrepDoseParams;
+
+/** The preps with a dose calculator (utils/prepDose.ts). */
+export type PrepDoseKind = 'bd500-dose' | 'bd501-dose' | 'cpp-dose';
 
 export interface ManualCalculatorWidget {
   type: 'calculator';
-  kind: 'bd500-dose' | 'bd501-dose';
-  params: Bd500DoseParams | Bd501DoseParams;
+  kind: PrepDoseKind;
+  params: PrepDoseParams;
   note?: LocalizedText;
   /** An extra line shown only when the minimum batch applies. */
   minimumBatchNote?: LocalizedText;

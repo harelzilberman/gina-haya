@@ -43,6 +43,9 @@ export declare const NETTLE_FERMENT_SLUG = "nettle-ferment";
 export declare const HORSETAIL_TEA_SLUG = "horsetail-tea";
 /** Powdery mildew stays with the garlic spray unless the task names horsetail / 508. */
 export declare const GARLIC_SPRAY_SLUG = "garlic-spray";
+/** CPP (cow pat pit, barrel compost): this guide first, the CPP article after it. */
+export declare const CPP_APPLY_SLUG = "cpp-apply";
+export declare const CPP_ARTICLE_SLUG = "cpp";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -98,7 +101,10 @@ export interface TaskForMatching {
  *      material, in the title → the nettle-ferment guide (nettleFermentIntent);
  *   j) horsetail / 508, or a fungal disease in the title → the horsetail-tea
  *      guide; powdery mildew without horsetail / 508 → the garlic spray first
- *      (horsetailIntent).
+ *      (horsetailIntent);
+ *   k) CPP, cow pat pit or barrel compost in the title → the cpp-apply guide and
+ *      then the CPP article (when the viewer can see the guide). A task that
+ *      never mentions CPP ranks that guide below its equals.
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

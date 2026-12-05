@@ -24,7 +24,7 @@ export const CONTENT_TAGS = {
   },
   cpp: {
     he: 'CPP', en: 'CPP',
-    keywords: ['cpp', 'פרפרט cpp', 'בור זבל', 'cow pat'],
+    keywords: ['cpp', 'פרפרט cpp', 'בור זבל', 'בור פרה', 'קומפוסט חבית', 'cow pat', 'barrel compost'],
   },
   compost: {
     he: 'קומפוסט', en: 'Compost',

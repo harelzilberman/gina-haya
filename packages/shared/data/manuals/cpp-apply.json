@@ -1,0 +1,238 @@
+{
+  "slug": "cpp-apply",
+  "tags": [
+    "cpp",
+    "compost",
+    "soil"
+  ],
+  "version": 1,
+  "needsReview": true,
+  "category": "bd-preps",
+  "title": {
+    "he": "יישום קומפוסט בור פרה (CPP)",
+    "en": "Applying cow pat pit (CPP)"
+  },
+  "summary": {
+    "he": "מערבבים CPP עשרים דקות במים ומיישמים בטיפות גדולות על אדמה לחה, אחר הצהריים.",
+    "en": "Stir CPP in water for twenty minutes and apply it in big drops on moist soil, in the afternoon."
+  },
+  "estimatedMinutes": 45,
+  "prepCode": "CPP",
+  "ambience": {
+    "music": "music-bed"
+  },
+  "review": {
+    "notes": "Values to review: dose 0.05 g/m² and 0.01 L/m², minimum batch 10 g in 4 L; 20 minutes of stirring; at least 21 days between applications; days: descending moon, no node (as BD 500); hours: the BD 500 windows, start stirring no later than 50 minutes before sunset.",
+    "sources": [
+      "BioDynamie Services: 240 g/ha stirred 20 min in 35–50 L"
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {
+        "he": "מה צריך",
+        "en": "What you need"
+      },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נעבוד עם קומפוסט בור פרה. הוא עוזר לאדמה לפרק חומר אורגני ולבנות חומוס.",
+        "en": "Hello-hello! Today we'll work with cow pat pit. It helps the soil break down organic matter and build humus."
+      },
+      "sound": {
+        "layer": "cow-pasture"
+      },
+      "clip": "cpp-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {
+            "icon": "🫙",
+            "text": {
+              "he": "CPP",
+              "en": "CPP (cow pat pit)"
+            }
+          },
+          {
+            "icon": "🪣",
+            "text": {
+              "he": "דלי עם מים פושרים: מי גשם או מים בלי כלור",
+              "en": "A bucket of lukewarm water: rainwater or chlorine-free water"
+            }
+          },
+          {
+            "icon": "🪵",
+            "text": {
+              "he": "מקל ערבוב",
+              "en": "A stirring stick"
+            }
+          },
+          {
+            "icon": "🧺",
+            "text": {
+              "he": "מסננת או בד",
+              "en": "A strainer or a cloth"
+            }
+          },
+          {
+            "icon": "🖌️",
+            "text": {
+              "he": "מרסס ייעודי שמעולם לא היה בו רעל, עם פייה גסה, או מברשת ודלי",
+              "en": "A dedicated sprayer that has never held poison, with a coarse nozzle, or a brush and bucket"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "timing",
+      "title": {
+        "he": "מתי מיישמים",
+        "en": "When to apply"
+      },
+      "chupchuLine": {
+        "he": "CPP אוהב אדמה לחה ואחר צהריים רגוע. בין יישום ליישום מחכים לפחות 21 יום.",
+        "en": "CPP loves moist soil and a calm afternoon. Between one application and the next we wait at least 21 days."
+      },
+      "body": {
+        "he": "מיישמים אחר הצהריים, על אדמה לחה: אחרי גשם או אחרי השקיה. אפשר לאורך כל עונת הגידול, ובמיוחד בסתיו ובאביב. שמרו על 21 יום לפחות בין יישומי CPP.",
+        "en": "Apply in the afternoon, on moist soil: after rain or after watering. You can apply all through the growing season, especially in autumn and spring. Leave at least 21 days between CPP applications."
+      },
+      "sound": {
+        "layer": "birds-morning"
+      },
+      "clip": "cpp-timing",
+      "widget": {
+        "type": "timingCheck",
+        "prepCode": "CPP"
+      }
+    },
+    {
+      "id": "dose",
+      "title": {
+        "he": "כמה צריך",
+        "en": "How much you need"
+      },
+      "chupchuLine": {
+        "he": "רק קצת CPP לכל שטח. נחשב יחד.",
+        "en": "Just a little CPP for any area. Let's work it out together."
+      },
+      "sound": {
+        "layer": "water-pour"
+      },
+      "clip": "cpp-dose",
+      "widget": {
+        "type": "calculator",
+        "kind": "cpp-dose",
+        "params": {
+          "gramsPerM2": 0.05,
+          "waterLitersPerM2": 0.01,
+          "minGrams": 10,
+          "minWaterLiters": 4,
+          "roundGramsTo": 0.5,
+          "roundLitersTo": 0.5,
+          "defaultAreaM2": 50,
+          "bucketLiters": 10,
+          "notes": "Values to review. Source: BioDynamie Services: 240 g/ha stirred 20 min in 35–50 L. App default, generous for small gardens (like bd500): 0.05 g/m² (500 g/ha) and 0.01 L/m² (100 L/ha); minimum batch 10 g in 4 L. Grams and liters round up to 0.5."
+        },
+        "note": {
+          "he": "בגינה קטנה מכינים לפחות 10 גרם ב-4 ליטר ומיישמים את כל הכמות. מערבבים עשרים דקות, גם כשהמנה קטנה.",
+          "en": "In a small garden make at least 10 g in 4 L and apply all of it. Stir for twenty minutes, even for a small batch."
+        },
+        "rateNote": {
+          "he": "הכמות באפליקציה (500 גרם להקטר) נדיבה בכוונה, כדי שגם בגינה קטנה יהיה מספיק לכסות הכול.",
+          "en": "The app's rate (500 g/ha) is deliberately generous, so even a small garden gets full coverage."
+        },
+        "sources": [
+          {
+            "name": "BioDynamie Services",
+            "rate": {
+              "he": "240 גרם להקטר, בערבוב של 20 דקות ב-35–50 ליטר מים",
+              "en": "240 g/ha, stirred for 20 minutes in 35–50 L of water"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "stir",
+      "title": {
+        "he": "מערבבים עשרים דקות",
+        "en": "Stir for twenty minutes"
+      },
+      "chupchuLine": {
+        "he": "הפעם רק עשרים דקות: מערבולת, כאוס, ולכיוון השני.",
+        "en": "This time just twenty minutes: vortex, chaos, and the other way."
+      },
+      "body": {
+        "he": "ערבבו כמו ב-500: מערבולת עמוקה, שבירה לכאוס ומערבולת לכיוון השני, אבל רק עשרים דקות.",
+        "en": "Stir as for the 500: a deep vortex, a break into chaos and a vortex the other way, but only for twenty minutes."
+      },
+      "sound": {
+        "layer": "water-stir"
+      },
+      "clip": "bd500-stir",
+      "widget": {
+        "type": "timer",
+        "durationSec": 1200,
+        "alternateEverySec": 60,
+        "labels": {
+          "clockwise": {
+            "he": "עם כיוון השעון",
+            "en": "Clockwise"
+          },
+          "counterClockwise": {
+            "he": "נגד כיוון השעון",
+            "en": "Counter-clockwise"
+          }
+        },
+        "doneText": {
+          "he": "עברו עשרים דקות! ה-CPP מוכן ליישום ✦",
+          "en": "Twenty minutes! The CPP is ready to apply ✦"
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "title": {
+        "he": "היישום",
+        "en": "Applying"
+      },
+      "chupchuLine": {
+        "he": "טיפות גדולות על האדמה, כמו ב-500.",
+        "en": "Big drops on the soil, just like the 500."
+      },
+      "body": {
+        "he": "אם אתם מרססים, סננו קודם דרך בד או מסננת כדי שהפייה לא תיסתם. יישמו בטיפות גדולות על פני האדמה: על ערוגות, סביב עצים ועל ערימות קומפוסט. עדיף ליישם את כל הכמות באותו יום.",
+        "en": "If you're spraying, strain first through a cloth or a strainer so the nozzle doesn't clog. Apply in big drops over the soil surface: on beds, around trees and on compost piles. It's best to apply the whole batch the same day."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל. גם שאריות קטנות פוגעות בפרפרט.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals. Even small residues damage the prep."
+      },
+      "sound": {
+        "layer": "water-drops-soil"
+      },
+      "clip": "cpp-apply"
+    },
+    {
+      "id": "done",
+      "title": {
+        "he": "סיימנו",
+        "en": "All done"
+      },
+      "chupchuLine": {
+        "he": "האדמה קיבלה חיזוק-חיזוק. צ'יפ ✦",
+        "en": "The soil got a boost-boost. Chip ✦"
+      },
+      "sound": {
+        "layer": "bees-garden",
+        "oneShot": "chime"
+      },
+      "clip": "cpp-done",
+      "widget": {
+        "type": "addToCalendar",
+        "prepCode": "CPP"
+      }
+    }
+  ]
+}
