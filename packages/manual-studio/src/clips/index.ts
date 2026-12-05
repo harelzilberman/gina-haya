@@ -8,6 +8,9 @@ import { SowingDays, SowingChoose, SowingSeeds, SowingDepth, SowingSow, SowingDo
 import {
   TransplantGather, TransplantTiming, TransplantPrepare, TransplantPlant, TransplantWater, TransplantDone,
 } from './transplant';
+import {
+  CompostGather, CompostPlace, CompostRatio, CompostLayers, CompostPreps, CompostCover, CompostCheck, CompostDone,
+} from './compost';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -49,4 +52,13 @@ export const CLIPS: Record<string, React.FC> = {
   'transplant-plant':   TransplantPlant,
   'transplant-water':   TransplantWater,
   'transplant-done':    TransplantDone,
+  // compost-pile
+  'compost-gather': CompostGather,
+  'compost-place':  CompostPlace,
+  'compost-ratio':  CompostRatio,
+  'compost-layers': CompostLayers,
+  'compost-preps':  CompostPreps,
+  'compost-cover':  CompostCover,
+  'compost-check':  CompostCheck,
+  'compost-done':   CompostDone,
 };

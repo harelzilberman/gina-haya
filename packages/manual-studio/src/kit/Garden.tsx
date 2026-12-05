@@ -95,6 +95,10 @@ export const Wheelbarrow: React.FC<{ x: number; y: number; scale?: number; load?
   </g>
 );
 
+/** Outline of CompostPile (base centre x, y). */
+export const compostPilePath = (x: number, y: number, w: number, h: number) =>
+  `M ${x - w / 2} ${y} C ${x - w * 0.42} ${y - h * 0.7} ${x - w * 0.2} ${y - h} ${x} ${y - h} C ${x + w * 0.22} ${y - h} ${x + w * 0.44} ${y - h * 0.65} ${x + w / 2} ${y} Z`;
+
 /** A mature compost heap with a little warm steam. (x, y) = the base centre. */
 export const CompostPile: React.FC<{ id: string; x: number; y: number; w: number; h: number; steam?: boolean }> = ({ id, x, y, w, h, steam = true }) => {
   const { p } = useLoop();
@@ -108,7 +112,7 @@ export const CompostPile: React.FC<{ id: string; x: number; y: number; w: number
         </radialGradient>
       </defs>
       <path
-        d={`M ${x - w / 2} ${y} C ${x - w * 0.42} ${y - h * 0.7} ${x - w * 0.2} ${y - h} ${x} ${y - h} C ${x + w * 0.22} ${y - h} ${x + w * 0.44} ${y - h * 0.65} ${x + w / 2} ${y} Z`}
+        d={compostPilePath(x, y, w, h)}
         fill={`url(#${id}-cp)`}
         filter="url(#shadow)"
       />
