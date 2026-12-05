@@ -12,13 +12,15 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, type Crop, computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { PestRecipeWidget } from './pestWidgets';
 import { TreatmentPlanWidget } from './planWidgets';
 import { CropPickerWidget } from './cropWidgets';
+import { SeasonPickerWidget, SeedRateWidget } from './seasonWidgets';
+import { useSeasonChoice } from './seasonChoice';
 import { useCropChoice } from './cropChoice';
 import { useManualTiming } from './useManualTiming';
 import { ChupchuSays, SignInPrompt, TimingError } from './manualUi';
@@ -38,21 +40,26 @@ export interface WidgetProps {
   muted?: boolean;
   /** Lower the music bed while true (a running stirring timer). */
   onDuck?: (on: boolean) => void;
+  /** The manual's seasonPicker options (read by the seed-rate calculator and the calendar). */
+  seasons?: SeasonOption[];
 }
 
-export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false, onDuck }: WidgetProps) {
+export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false, onDuck, seasons = [] }: WidgetProps) {
   switch (widget.type) {
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
     case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} onDuck={onDuck} />;
     case 'calculator':
       if (widget.kind === 'compost-volume') return <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'compost-ratio') return <CompostRatioWidget widget={widget} lang={lang} />;
+      if (widget.kind === 'seed-rate') return <SeedRateWidget widget={widget} slug={slug} lang={lang} seasons={seasons} />;
       return <CalculatorWidget widget={widget} lang={lang} />;
+    case 'seasonPicker':  return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'timingCheck':
-      return activityNeedsCrop(widget.activity)
+      return activityNeedsCrop(widget.activity) && !widget.element
         ? <CropTimingCheck slug={slug} lang={lang} />
-        : <TimingCheckWidget slug={slug} lang={lang} />;
+        : <TimingCheckWidget slug={slug} lang={lang} element={widget.element} />;
     case 'addToCalendar':
+      if (widget.element) return <SeasonCalendarWidget widget={widget} slug={slug} lang={lang} seasons={seasons} />;
       if (widget.cropActivity) return <CropCalendarWidget widget={widget} slug={slug} lang={lang} />;
       // Several tasks from one start date: the list first, no day check
       if (widget.tasks) {
@@ -506,8 +513,10 @@ function CropTimingCheck({ slug, lang }: { slug: string; lang: Lang }) {
   );
 }
 
-function TimingCheckWidget({ slug, lang, crop }: { slug: string; lang: Lang; crop?: Crop }) {
+function TimingCheckWidget({ slug, lang, crop, element: fixed }: { slug: string; lang: Lang; crop?: Crop; element?: DayType }) {
   const { data, error, loading, signedIn } = useManualTiming(slug, 'check', crop?.id);
+  // The day type the windows are recommended by: the crop's, or the manual's own
+  const element = crop?.element ?? fixed;
   return (
     <div className="mp-widget">
       <h4>{lang === 'he' ? 'מתי אצלכם?' : 'When, where you are?'}{crop && ` · ${crop.name[lang]}`}</h4>
@@ -555,7 +564,7 @@ function TimingCheckWidget({ slug, lang, crop }: { slug: string; lang: Lang; cro
                         <span className="mp-star">
                           ★ {data.prepCode
                             ? (lang === 'he' ? 'מומלץ בלוח' : 'calendar pick')
-                            : crop
+                            : element
                               ? (lang === 'he' ? 'מומלץ' : 'recommended')
                               : (lang === 'he' ? 'יום שורש' : 'root day')}
                         </span>
@@ -563,9 +572,9 @@ function TimingCheckWidget({ slug, lang, crop }: { slug: string; lang: Lang; cro
                     </div>
                     {w.hours && <div className="mp-window-hours">{describePrepDayHours(w.hours)[lang]}</div>}
                     {w.afternoon && <div className="mp-window-hours">{describeAfternoonWindow(w.afternoon)[lang]}</div>}
-                    {crop && w.recommendedDates.length > 0 && (
+                    {element && w.recommendedDates.length > 0 && (
                       <div className="mp-window-hours">
-                        {ELEMENT_DAY_LABELS[crop.element][lang]}: {w.recommendedDates.map(d => fmtDate(d, lang)).join(', ')}
+                        {ELEMENT_DAY_LABELS[element][lang]}: {w.recommendedDates.map(d => fmtDate(d, lang)).join(', ')}
                       </div>
                     )}
                   </div>
@@ -644,16 +653,28 @@ function CropCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalenda
   );
 }
 
-function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
+/** Tasks day-checked for the manual's own day type, dated by the chosen season. */
+function SeasonCalendarWidget({ widget, slug, lang, seasons }: { widget: ManualAddToCalendarWidget; slug: string; lang: Lang; seasons: SeasonOption[] }) {
+  const { option } = useSeasonChoice(slug, seasons);
+  return <AddToCalendarWidget key={option?.id ?? ''} widget={widget} slug={slug} lang={lang} season={option} />;
+}
+
+function AddToCalendarWidget({ widget, slug, lang, crop, season, chosenDate }: {
   widget: ManualAddToCalendarWidget; slug: string; lang: Lang;
   /** Crop tasks (cropActivity). */
   crop?: Crop;
+  /** Season tasks (a fixed day type + seasonPicker). */
+  season?: SeasonOption;
   /** A day the gardener tapped in cropPicker. */
   chosenDate?: string;
 }) {
   const he = lang === 'he';
   const template = widget.task ?? null;
-  const cropTasks = crop && widget.tasks ? resolveCropTasks(widget.tasks, crop) : null;
+  // Several tasks from the checked start date: a crop's, or a season's
+  const cropTasks = !widget.tasks ? null
+    : crop ? resolveCropTasks(widget.tasks, crop)
+    : widget.element ? resolveSeasonTasks(widget.tasks, season)
+    : null;
   const timing = useManualTiming(slug, 'calendar', crop?.id);
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
@@ -675,7 +696,7 @@ function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
     if (!timing.token || !when) return;
     setBusy(true); setConflict(null); setNotGood(null); setFailed(false);
     try {
-      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang, force, crop: crop?.id }, timing.token);
+      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang, force, crop: crop?.id, season: season?.id }, timing.token);
       if (res.saved) {
         setSaved({ date: res.task.date, warning: res.warning });
         timing.reload();
@@ -707,6 +728,13 @@ function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
             <li key={e.template.title.he}>{e.template.title[lang]}{date && <span className="mp-muted"> · {fmtDate(e.date, lang)}</span>}</li>
           ))}
         </ul>
+      )}
+      {season && (
+        <p className="mp-note">
+          {he
+            ? `לפי התערובת "${season.label.he}": בדיקת הפריחה בעוד ${season.daysToFlowering.min} ימים מהזריעה.`
+            : `For the ${season.label.en} mix: the flowering check is ${season.daysToFlowering.min} days after sowing.`}
+        </p>
       )}
       {widget.cropActivity === 'SOWING' && crop && timing.data && date && !isCropInSeason(crop, date, timing.data.hemisphere) && (
         <p className="mp-note">{he ? 'שימו לב: התאריך מחוץ לחודשי הזריעה המקובלים של הגידול.' : "Note: this date is outside the crop's usual sowing months."}</p>

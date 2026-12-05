@@ -42,7 +42,7 @@ export const manualsApi = {
   /** 201 saved / 200 { saved: false } on a not-good day / 409 on a cooldown conflict. force skips only the day check. */
   schedule: (
     slug: string,
-    body: { gardenId?: string | null; date: string; lang: 'he' | 'en'; force?: boolean; crop?: string },
+    body: { gardenId?: string | null; date: string; lang: 'he' | 'en'; force?: boolean; crop?: string; season?: string },
     token: string,
   ) => api.post<ManualScheduleResult>(`/api/manuals/${encodeURIComponent(slug)}/schedule`, body, token),
 };

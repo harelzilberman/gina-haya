@@ -1,0 +1,184 @@
+{
+  "slug": "green-manure",
+  "tags": ["fertilizer", "soil", "sowing"],
+  "version": 1,
+  "needsReview": true,
+  "category": "soil",
+  "title": {
+    "he": "זריעת זבל ירוק",
+    "en": "Sowing green manure"
+  },
+  "summary": {
+    "he": "זורעים תערובת של קטניות ודגנים שמאכילים את האדמה, קוצרים בתחילת הפריחה ומשאירים אותם כחיפוי.",
+    "en": "Sow a mix of legumes and grains that feed the soil, cut them as they start to flower and leave them as mulch."
+  },
+  "estimatedMinutes": 60,
+  "ambience": { "music": "music-bed" },
+  "review": {
+    "notes": "VALUES TO REVIEW: sowing rates (winter mix 12 g/m², summer mix 8 g/m²); sowing depth 1–3 cm; days to flowering (winter mix 90–120, summer mix 45–60); wait 2–3 weeks after cutting (the green-manure article says 3–4 weeks); summer watering once or twice a week; the two mixes; which garden seasons default to which mix; leaf days for sowing.",
+    "sources": [
+      "No published source yet: the quantities are the ones requested for this manual.",
+      "App article green-manure (דשן ירוק): general background; its plant list and waiting time differ."
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": { "he": "מה צריך", "en": "What you need" },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נזרע זבל ירוק: צמחים שיאכילו את האדמה, במקום שאנחנו נאכל אותם.",
+        "en": "Hello-hello! Today we'll sow green manure: plants that will feed the soil, instead of us eating them."
+      },
+      "sound": { "layer": "birds-morning" },
+      "clip": "greenmanure-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          { "icon": "🌱", "text": { "he": "תערובת זרעים לזבל ירוק לפי העונה", "en": "A green manure seed mix for the season" } },
+          { "icon": "🧹", "text": { "he": "מגרפה", "en": "A rake" } },
+          { "icon": "💧", "text": { "he": "מים", "en": "Water" } },
+          { "icon": "🌾", "text": { "he": "מעט קש לחיפוי קל (לא חובה)", "en": "A little straw for a light mulch (optional)" } },
+          { "icon": "✂️", "text": { "he": "מזמרה או חרמש לקציר בהמשך", "en": "Pruning shears or a scythe, for cutting later" } }
+        ]
+      }
+    },
+    {
+      "id": "choose",
+      "title": { "he": "בוחרים תערובת לפי העונה", "en": "Choose a mix for the season" },
+      "chupchuLine": {
+        "he": "בחורף ובאביב: בקיה, שיבולת שועל, אפונה ופול. בקיץ: לוביה, כוסמת וסורגום.",
+        "en": "In winter and spring: vetch, oats, peas and fava beans. In summer: cowpea, buckwheat and sorghum."
+      },
+      "body": {
+        "he": "תערובת טובה משלבת קטניות, שמוסיפות חנקן לאדמה, עם דגנים, שמוסיפים הרבה חומר אורגני ומחזקים את מבנה האדמה. בארץ זורעים זבל ירוק לחורף עם הגשם הראשון, בערך באוקטובר-נובמבר.",
+        "en": "A good mix combines legumes, which add nitrogen to the soil, with grains, which add plenty of organic matter and strengthen the soil's structure. In Israel the winter green manure is sown with the first rain, around October-November."
+      },
+      "sound": { "layer": "rain-light" },
+      "clip": "greenmanure-choose",
+      "widget": {
+        "type": "seasonPicker",
+        "options": [
+          {
+            "id": "winter",
+            "label": { "he": "חורף-אביב", "en": "Winter–spring" },
+            "defaultInSeasons": ["autumn", "winter", "spring"],
+            "mix": [
+              { "he": "בקיה", "en": "Vetch" },
+              { "he": "שיבולת שועל", "en": "Oats" },
+              { "he": "אפונה", "en": "Peas" },
+              { "he": "פול", "en": "Fava beans" }
+            ],
+            "daysToFlowering": { "min": 90, "max": 120 }
+          },
+          {
+            "id": "summer",
+            "label": { "he": "קיץ", "en": "Summer" },
+            "defaultInSeasons": ["summer"],
+            "mix": [
+              { "he": "לוביה", "en": "Cowpea" },
+              { "he": "כוסמת", "en": "Buckwheat" },
+              { "he": "סורגום", "en": "Sorghum" }
+            ],
+            "daysToFlowering": { "min": 45, "max": 60 }
+          }
+        ],
+        "notes": "Values to review: the mixes, the days to flowering and the default months (meteorological seasons: only the garden's summer defaults to the summer mix)."
+      }
+    },
+    {
+      "id": "sow",
+      "title": { "he": "זורעים", "en": "Sow" },
+      "chupchuLine": {
+        "he": "מפזרים את הזרעים, מכסים בשכבה דקה של אדמה, ומשקים.",
+        "en": "Scatter the seeds, cover them with a thin layer of soil, and water."
+      },
+      "body": {
+        "he": "הכינו את הערוגה בלי להפוך את האדמה. פזרו את הזרעים באופן אחיד, גרפו קלות כדי לכסות אותם ב-1–3 ס\"מ אדמה, והשקו. זרעו ביום טוב לזריעה לפי הלוח.",
+        "en": "Prepare the bed without turning the soil over. Scatter the seeds evenly, rake lightly to cover them with 1–3 cm of soil, and water. Sow on a good sowing day by the calendar."
+      },
+      "sound": { "layer": "seeds-sowing" },
+      "clip": "greenmanure-sow",
+      "widgets": [
+        {
+          "type": "calculator",
+          "kind": "seed-rate",
+          "params": {
+            "defaultAreaM2": 10,
+            "gramsPerM2": { "winter": 12, "summer": 8 },
+            "notes": "Values to review: winter mix 12 g/m², summer mix 8 g/m². Grams are rounded up."
+          }
+        },
+        { "type": "timingCheck", "activity": "SOWING", "element": "leaf" },
+        {
+          "type": "manualLink",
+          "slug": "bed-prep",
+          "label": { "he": "איך מכינים ערוגה בלי להפוך?", "en": "How do you prepare a bed without turning it?" }
+        }
+      ]
+    },
+    {
+      "id": "grow",
+      "title": { "he": "נותנים לגדול", "en": "Let it grow" },
+      "chupchuLine": {
+        "he": "הזבל הירוק גדל, מגן על האדמה ומאכיל את החיים שבה. משקים רק אם אין גשם.",
+        "en": "The green manure grows, protects the soil and feeds the life in it. Water only if there's no rain."
+      },
+      "body": {
+        "he": "כיסוי צמחי צפוף מגן על האדמה מגשם חזק ומשמש, ושורשי הקטניות מוסיפים לה חנקן. בחורף הגשם בדרך כלל מספיק. בקיץ השקו פעם או פעמיים בשבוע.",
+        "en": "A dense plant cover protects the soil from heavy rain and sun, and the legume roots add nitrogen to it. In winter the rain is usually enough. In summer water once or twice a week."
+      },
+      "sound": { "layer": "rain-light" },
+      "clip": "greenmanure-grow"
+    },
+    {
+      "id": "cut",
+      "title": { "he": "קוצרים בתחילת הפריחה", "en": "Cut as flowering starts" },
+      "chupchuLine": {
+        "he": "ה... הרגע הנכון הוא תחילת הפריחה! אז יש בצמחים הכי הרבה כוח.",
+        "en": "Th... the right moment is the start of flowering! That's when the plants have the most strength."
+      },
+      "body": {
+        "he": "קצרו כשכמחצית מהצמחים מתחילים לפרוח, לפני שהם יוצרים זרעים. קצצו את הצמחים והשאירו אותם על הערוגה כחיפוי, או ערבבו קלות בשכבה העליונה, בלי להפוך את האדמה. חכו שבועיים-שלושה לפני שזורעים או שותלים בערוגה.",
+        "en": "Cut when about half the plants are starting to flower, before they set seed. Chop the plants and leave them on the bed as mulch, or mix them lightly into the top layer without turning the soil over. Wait two or three weeks before sowing or planting in the bed."
+      },
+      "sound": { "layer": "bees-garden" },
+      "clip": "greenmanure-cut",
+      "widget": {
+        "type": "articleLink",
+        "slug": "green-manure",
+        "label": { "he": "למאמר על דשן ירוק", "en": "Read the green manure article" }
+      }
+    },
+    {
+      "id": "done",
+      "title": { "he": "סיימנו", "en": "All done" },
+      "chupchuLine": {
+        "he": "הזרעים באדמה, והאדמה כבר מחייכת-מחייכת. צ'יפ ✦",
+        "en": "The seeds are in the ground, and the soil is already smiling-smiling. Chip ✦"
+      },
+      "sound": { "layer": "bees-garden", "oneShot": "chime" },
+      "clip": "greenmanure-done",
+      "widget": {
+        "type": "addToCalendar",
+        "cropActivity": "SOWING",
+        "element": "leaf",
+        "tasks": [
+          {
+            "title": { "he": "זריעת זבל ירוק", "en": "Sow green manure" },
+            "offsetDays": 0,
+            "type": "maintenance",
+            "category": "planting",
+            "activityCode": "SOWING"
+          },
+          {
+            "title": { "he": "בדיקה: האם הזבל הירוק מתחיל לפרוח?", "en": "Check: is the green manure starting to flower?" },
+            "offsetDays": 0,
+            "offsetFromSeason": "daysToFloweringMin",
+            "type": "maintenance",
+            "category": "planting"
+          }
+        ]
+      }
+    }
+  ]
+}

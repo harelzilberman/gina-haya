@@ -107,6 +107,9 @@ export const TRANSPLANT_MANUAL_SLUG = 'transplanting';
 /** The manual that pile-building and compost-prep (502–507) tasks lead to. */
 export const COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 
+/** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
+export const GREEN_MANURE_SLUG = 'green-manure';
+
 export interface ScoredContentItem extends ContentItem {
   score: number;
 }
@@ -170,6 +173,8 @@ const SCORE = {
   transplantGuide: 60,
   /** The compost-pile guide, for a title about building a pile or its preps (see compostPileIntent). */
   compostPileGuide: 60,
+  /** The green-manure guide and its article, for a title naming green manure (see greenManureIntent). */
+  greenManureGuide: 60,
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
@@ -325,6 +330,18 @@ function compostPileIntent(title: string): boolean {
   return COMPOST_PILE_PHRASES.some(p => hasPhrase(tokens, p));
 }
 
+// ── Green-manure tasks ───────────────────────────────────────────────────────
+
+const GREEN_MANURE_PHRASES = [
+  'זבל ירוק', 'דשן ירוק', 'גידול כיסוי', 'גידולי כיסוי', 'גידול הכיסוי', 'green manure', 'cover crop', 'cover crops',
+].map(p => normalizeForMatch(p));
+const VETCH_WORDS = ['בקיה', 'באקיה', 'vetch'].flatMap(w => cleanWords(w));
+
+function greenManureIntent(title: string): boolean {
+  const tokens = normalizeForMatch(title);
+  return GREEN_MANURE_PHRASES.some(p => hasPhrase(tokens, p)) || hasWord(cleanWords(title), VETCH_WORDS);
+}
+
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
   title: string;
@@ -344,7 +361,10 @@ export interface TaskForMatching {
  *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
  *      the transplanting guide instead, when the viewer can see it;
  *   f) a pile-building phrase or a compost prep (502–507) in the title → the
- *      compost-pile guide (compostPileIntent).
+ *      compost-pile guide (compostPileIntent);
+ *   g) green manure, a cover crop or vetch in the title → the green-manure guide
+ *      and then its article, instead of the sowing guide (when the viewer can
+ *      see the guide).
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -368,6 +388,8 @@ export function relatedContentForTask(
 
   const toCompostPile = compostPileIntent(task.title);
 
+  const toGreenManure = manuals.some(m => m.slug === GREEN_MANURE_SLUG) && greenManureIntent(task.title);
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
@@ -375,7 +397,9 @@ export function relatedContentForTask(
     if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
     if (prepTag && item.tags.includes(prepTag)) score += SCORE.prepTag;
     if (categoryTag && item.tags.includes(categoryTag)) score += SCORE.categoryTag;
-    if (item.sowingTerms && !toTransplant && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
+    // the guide and its article share the slug, so both get the boost
+    if (toGreenManure && item.slug === GREEN_MANURE_SLUG) score += SCORE.greenManureGuide;
+    if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
     if (toTransplant && isTransplantGuide(item)) score += SCORE.transplantGuide;
     return { ix, score };
   });

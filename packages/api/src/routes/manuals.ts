@@ -17,7 +17,11 @@ import {
   activityNeedsCrop,
   findCrop,
   resolveCropTasks,
+  resolveSeasonTasks,
+  findSeasonOption,
+  tasksNeedSeason,
   type Crop,
+  type DayType,
   type ManualHoursResponse,
   type ManualActivityCode,
   type PrepDayHours,
@@ -47,6 +51,8 @@ import {
   timingActivity,
   calendarTarget,
   workHoursRule,
+  timingElement,
+  seasonOptions,
 } from '../services/manuals';
 
 // ── Guided manuals ───────────────────────────────────────────────────────────
@@ -62,7 +68,9 @@ import {
 // (calendarTarget: a BD prep, a task template with offsetDays, or crop tasks).
 // SOWING and TRANSPLANT also need ?crop= / body.crop (an id from data/crops.json):
 // the crop's element decides which days are good (SOWING) or recommended
-// (TRANSPLANT, which also returns the manual's afternoon hours).
+// (TRANSPLANT, which also returns the manual's afternoon hours). A manual may fix
+// the day type itself (green-manure: element "leaf"): then no crop is needed, and
+// /schedule takes body.season (a seasonPicker option id).
 
 export const manualsRouter: IRouter = Router();
 
@@ -97,9 +105,12 @@ interface GardenRow {
   location_name: string | null;
 }
 
-/** The crop a SOWING / TRANSPLANT check is for: null when the activity needs none; an error code when missing / unknown. */
-function cropFor(activity: ManualActivityCode | null, requested: unknown): { crop: Crop | null } | { error: string } {
-  if (!activityNeedsCrop(activity)) return { crop: null };
+/**
+ * The crop a SOWING / TRANSPLANT check is for: null when the activity needs none
+ * (or the manual fixes the day type itself); an error code when missing / unknown.
+ */
+function cropFor(activity: ManualActivityCode | null, requested: unknown, fixed?: DayType): { crop: Crop | null } | { error: string } {
+  if (!activityNeedsCrop(activity) || fixed) return { crop: null };
   if (typeof requested !== 'string' || !requested) return { error: 'crop_required' };
   const crop = findCrop(CROPS, requested);
   return crop ? { crop } : { error: 'unknown_crop' };
@@ -174,11 +185,12 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
   const prep = forCalendar ? target.activity : timingActivity(manual);
   if (!prep) return res.status(400).json({ error: 'manual_has_no_timing' });
   const offsetDays = forCalendar && target.template ? Math.max(0, Math.round(target.template.offsetDays)) : 0;
-  const picked = cropFor(prep, req.query.crop);
+  const fixed = forCalendar ? target.element : timingElement(manual, prep);
+  const picked = cropFor(prep, req.query.crop, fixed);
   if ('error' in picked) return res.status(400).json({ error: picked.error });
-  const ctx = { element: picked.crop?.element };
-  // What the suggested date is for: a task template, or the first of a crop's tasks
-  const dated = !forCalendar ? null : target.template ?? (picked.crop ? { offsetDays: 0, activityCode: prep } : null);
+  const ctx = { element: fixed ?? picked.crop?.element };
+  // What the suggested date is for: a task template, or the first of a crop's (or fixed day type's) tasks
+  const dated = !forCalendar ? null : target.template ?? (ctx.element ? { offsetDays: 0, activityCode: prep } : null);
 
   try {
     const g = await loadGarden(req, req.query.gardenId);
@@ -237,13 +249,13 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
 manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  const prep = calendarTarget(manual).activity;
+  const { activity: prep, element: fixed } = calendarTarget(manual);
   if (!prep) return res.status(400).json({ error: 'manual_has_no_timing' });
   if (!isIsoDate(req.query.date)) {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
   const date = req.query.date;
-  const picked = cropFor(prep, req.query.crop);
+  const picked = cropFor(prep, req.query.crop, fixed);
   if ('error' in picked) return res.status(400).json({ error: picked.error });
 
   try {
@@ -256,7 +268,7 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
       getVariantDays([date], calendarLocationOf(zone)),
       isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
     ]);
-    const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date', { element: picked.crop?.element });
+    const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date', { element: fixed ?? picked.crop?.element });
     const coords = gardenSunCoords(g.garden, zone.timezone);
     const body: ManualDayResponse = {
       activity: prep,
@@ -314,7 +326,7 @@ manualsRouter.get('/:slug/hours', verifyToken, async (req, res) => {
 manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  const { activity: prep, template, plan, cropTasks } = calendarTarget(manual);
+  const { activity: prep, template, plan, cropTasks, element: fixed } = calendarTarget(manual);
   if (!prep && !template && !plan) return res.status(400).json({ error: 'manual_has_no_calendar' });
 
   const { gardenId, date } = (req.body ?? {}) as { gardenId?: string; date?: string };
@@ -323,9 +335,14 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   if (!isIsoDate(date)) {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
-  const picked = cropFor(prep, req.body?.crop);
+  const picked = cropFor(prep, req.body?.crop, fixed);
   if ('error' in picked) return res.status(400).json({ error: picked.error });
-  const element = picked.crop?.element;
+  const element = fixed ?? picked.crop?.element;
+  // Tasks dated from the chosen season (seasonPicker) need body.season
+  const season = findSeasonOption(seasonOptions(manual), req.body?.season);
+  if (cropTasks && tasksNeedSeason(cropTasks) && !season) {
+    return res.status(400).json({ error: req.body?.season ? 'unknown_season' : 'season_required' });
+  }
 
   try {
     const g = await loadGarden(req, gardenId);
@@ -403,10 +420,12 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     const link = `/manuals/${manual.slug}`;
     // The chosen crop's tasks, all from the checked start date (sowing + germination check,
     // planting out + seedling check). A task with slot 'afternoon' gets that day's hours.
-    if (cropTasks && picked.crop) {
+    // With a fixed day type there is no crop; the season sets the later tasks' dates.
+    if (cropTasks && element) {
       const rule = prep ? workHoursRule(manual, prep) : null;
       const coords = gardenSunCoords(g.garden, zone.timezone);
-      const rows = treatmentPlanRows(resolveCropTasks(cropTasks, picked.crop), date, lang, {
+      const resolved = picked.crop ? resolveCropTasks(cropTasks, picked.crop) : resolveSeasonTasks(cropTasks, season);
+      const rows = treatmentPlanRows(resolved, date, lang, {
         link,
         hoursOn: d => {
           const afternoon = afternoonOn(rule, d, coords, zone.timezone);

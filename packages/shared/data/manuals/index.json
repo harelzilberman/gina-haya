@@ -83,5 +83,17 @@
     "stepCount": 8,
     "estimatedMinutes": 180,
     "order": 7
+  },
+  {
+    "slug": "green-manure",
+    "tags": ["fertilizer", "soil", "sowing"],
+    "title": {
+      "he": "זריעת זבל ירוק",
+      "en": "Sowing green manure"
+    },
+    "category": "soil",
+    "stepCount": 6,
+    "estimatedMinutes": 60,
+    "order": 8
   }
 ]

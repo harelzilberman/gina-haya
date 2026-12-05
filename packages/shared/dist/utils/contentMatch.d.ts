@@ -33,6 +33,8 @@ export declare const SOWING_MANUAL_SLUG = "sowing-calendar";
 export declare const TRANSPLANT_MANUAL_SLUG = "transplanting";
 /** The manual that pile-building and compost-prep (502–507) tasks lead to. */
 export declare const COMPOST_PILE_MANUAL_SLUG = "compost-pile";
+/** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
+export declare const GREEN_MANURE_SLUG = "green-manure";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -77,7 +79,10 @@ export interface TaskForMatching {
  *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
  *      the transplanting guide instead, when the viewer can see it;
  *   f) a pile-building phrase or a compost prep (502–507) in the title → the
- *      compost-pile guide (compostPileIntent).
+ *      compost-pile guide (compostPileIntent);
+ *   g) green manure, a cover crop or vetch in the title → the green-manure guide
+ *      and then its article, instead of the sowing guide (when the viewer can
+ *      see the guide).
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

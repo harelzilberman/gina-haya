@@ -2,6 +2,8 @@ import type { PrepCode } from '../constants/bdPrepRules';
 import type { CropActivityCode, ManualActivityCode } from '../constants/manualActivities';
 import type { AfternoonWindowRule, DayHours, DayHoursRule, PrepDayHours, TimeRange } from '../utils/prepHours';
 import type { ContentTag } from '../constants/contentTags';
+import type { DayType } from './calendar';
+import type { Season } from '../utils/season';
 export interface LocalizedText {
     he: string;
     en: string;
@@ -88,6 +90,40 @@ export interface CompostVolumeParams {
     defaultLengthM: number;
     defaultWidthM: number;
 }
+/** Grams of seed mix per m², by season option id (kept in the manual JSON). */
+export interface SeedRateParams {
+    defaultAreaM2: number;
+    gramsPerM2: Record<string, number>;
+    /** Where the numbers come from (values to review). */
+    notes?: string;
+}
+/** Area → grams of the chosen season's seed mix (see seasonPicker). */
+export interface ManualSeedRateCalculatorWidget {
+    type: 'calculator';
+    kind: 'seed-rate';
+    params: SeedRateParams;
+    note?: LocalizedText;
+}
+/** One season's seed mix. */
+export interface SeasonOption {
+    id: string;
+    label: LocalizedText;
+    /** The garden seasons (utils/season.ts) in which this option is the default. */
+    defaultInSeasons: Season[];
+    mix: LocalizedText[];
+    /** Typical days from sowing to the start of flowering. */
+    daysToFlowering: {
+        min: number;
+        max: number;
+    };
+}
+/** Choose the season's mix; the choice is kept for later steps (calculator, calendar). */
+export interface ManualSeasonPickerWidget {
+    type: 'seasonPicker';
+    options: SeasonOption[];
+    /** Where the numbers come from (values to review). */
+    notes?: string;
+}
 export interface ManualCompostCalculatorWidget {
     type: 'calculator';
     kind: 'compost-volume';
@@ -154,6 +190,8 @@ export interface ManualTimingCheckWidget {
     activity?: ManualActivityCode;
     /** The recommended afternoon hours for work that is not a prep (TRANSPLANT). */
     hours?: ManualWorkHours;
+    /** SOWING with a fixed day type (green manure: leaf): no crop to choose. */
+    element?: DayType;
 }
 /** Afternoon hours for garden work, kept in the manual JSON. */
 export interface ManualWorkHours extends AfternoonWindowRule {
@@ -178,6 +216,8 @@ export interface ManualTaskTemplate {
      * germination time to offsetDays. "{crop}" in the title / notes is its name.
      */
     offsetFromCrop?: 'germinationMaxDays';
+    /** Season tasks (seasonPicker): add the chosen season's minimum days to flowering to offsetDays. */
+    offsetFromSeason?: 'daysToFloweringMin';
     /** Plan / crop tasks: which hours line goes in the notes (treatmentPlan or timingCheck hours). */
     slot?: 'morning' | 'afternoon';
 }
@@ -199,6 +239,11 @@ export interface ManualAddToCalendarWidget {
      * and the start date is day-checked for this activity and that crop.
      */
     cropActivity?: CropActivityCode;
+    /**
+     * With cropActivity: a fixed day type instead of a chosen crop (green manure:
+     * leaf). The start date is day-checked for it; a seasonPicker may set offsets.
+     */
+    element?: DayType;
 }
 /**
  * Choose a crop from data/crops.json. 'pick' (default): searchable list, the
@@ -352,7 +397,7 @@ export interface ManualArticleLinkWidget {
     slug: string;
     label: LocalizedText;
 }
-export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualCompostRatioCalculatorWidget | ManualPrepPlacementWidget | ManualCompostDiagnoseWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget | ManualPestRecipeWidget | ManualTreatmentPlanWidget | ManualCropPickerWidget;
+export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualCompostRatioCalculatorWidget | ManualSeedRateCalculatorWidget | ManualSeasonPickerWidget | ManualPrepPlacementWidget | ManualCompostDiagnoseWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget | ManualPestRecipeWidget | ManualTreatmentPlanWidget | ManualCropPickerWidget;
 export interface ManualStep {
     id: string;
     title: LocalizedText;

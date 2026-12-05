@@ -19,6 +19,8 @@ import {
   resolveAmbience,
   resolveStepSound,
   type SoundManifest,
+  type DayType,
+  type SeasonOption,
 } from '@gina-haya/shared';
 import { db } from '../db/client';
 
@@ -116,6 +118,18 @@ export interface CalendarTarget {
   plan: Pick<ManualTreatmentPlanWidget, 'tasks' | 'note' | 'hours'> | null;
   /** Tasks for the chosen crop; the start date is day-checked (sowing-calendar, transplanting). */
   cropTasks?: ManualTaskTemplate[];
+  /** cropTasks with a fixed day type instead of a chosen crop (green-manure: leaf). */
+  element?: DayType;
+}
+
+/** The fixed day type of the manual's timingCheck for `activity`, if it has one. */
+export function timingElement(manual: Manual, activity: ManualActivityCode | null): DayType | undefined {
+  return manualWidgetsOfType(manual, 'timingCheck').find(w => w.activity === activity)?.element;
+}
+
+/** The season options of the manual's seasonPicker ([] when it has none). */
+export function seasonOptions(manual: Manual): SeasonOption[] {
+  return manualWidgetsOfType(manual, 'seasonPicker')[0]?.options ?? [];
 }
 
 /**
@@ -126,7 +140,9 @@ export function calendarTarget(manual: Manual): CalendarTarget {
   const plan = manualWidgetsOfType(manual, 'treatmentPlan')[0];
   if (plan) return { activity: null, template: null, plan };
   const w = manualWidgetsOfType(manual, 'addToCalendar')[0];
-  if (w?.cropActivity && w.tasks?.length) return { activity: w.cropActivity, template: null, plan: null, cropTasks: w.tasks };
+  if (w?.cropActivity && w.tasks?.length) {
+    return { activity: w.cropActivity, template: null, plan: null, cropTasks: w.tasks, ...(w.element ? { element: w.element } : {}) };
+  }
   if (w?.tasks?.length) return { activity: null, template: null, plan: { tasks: w.tasks } };
   if (w?.task) return { activity: w.task.activityCode ?? null, template: w.task, plan: null };
   return { activity: w?.prepCode ?? manual.prepCode ?? null, template: null, plan: null };

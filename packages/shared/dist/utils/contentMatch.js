@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -76,6 +76,8 @@ exports.SOWING_MANUAL_SLUG = 'sowing-calendar';
 exports.TRANSPLANT_MANUAL_SLUG = 'transplanting';
 /** The manual that pile-building and compost-prep (502–507) tasks lead to. */
 exports.COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
+/** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
+exports.GREEN_MANURE_SLUG = 'green-manure';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -116,6 +118,8 @@ const SCORE = {
     transplantGuide: 60,
     /** The compost-pile guide, for a title about building a pile or its preps (see compostPileIntent). */
     compostPileGuide: 60,
+    /** The green-manure guide and its article, for a title naming green manure (see greenManureIntent). */
+    greenManureGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -262,6 +266,15 @@ function compostPileIntent(title) {
     const tokens = normalizeForMatch(title);
     return COMPOST_PILE_PHRASES.some(p => hasPhrase(tokens, p));
 }
+// ── Green-manure tasks ───────────────────────────────────────────────────────
+const GREEN_MANURE_PHRASES = [
+    'זבל ירוק', 'דשן ירוק', 'גידול כיסוי', 'גידולי כיסוי', 'גידול הכיסוי', 'green manure', 'cover crop', 'cover crops',
+].map(p => normalizeForMatch(p));
+const VETCH_WORDS = ['בקיה', 'באקיה', 'vetch'].flatMap(w => (0, textWords_1.cleanWords)(w));
+function greenManureIntent(title) {
+    const tokens = normalizeForMatch(title);
+    return GREEN_MANURE_PHRASES.some(p => hasPhrase(tokens, p)) || hasWord((0, textWords_1.cleanWords)(title), VETCH_WORDS);
+}
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -272,7 +285,10 @@ function compostPileIntent(title) {
  *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
  *      the transplanting guide instead, when the viewer can see it;
  *   f) a pile-building phrase or a compost prep (502–507) in the title → the
- *      compost-pile guide (compostPileIntent).
+ *      compost-pile guide (compostPileIntent);
+ *   g) green manure, a cover crop or vetch in the title → the green-manure guide
+ *      and then its article, instead of the sowing guide (when the viewer can
+ *      see the guide).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -286,6 +302,7 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const isTransplantGuide = (item) => item.type === 'manual' && item.slug === exports.TRANSPLANT_MANUAL_SLUG;
     const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
     const toCompostPile = compostPileIntent(task.title);
+    const toGreenManure = manuals.some(m => m.slug === exports.GREEN_MANURE_SLUG) && greenManureIntent(task.title);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
@@ -297,7 +314,10 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
             score += SCORE.prepTag;
         if (categoryTag && item.tags.includes(categoryTag))
             score += SCORE.categoryTag;
-        if (item.sowingTerms && !toTransplant && sowingIntent(task, item.sowingTerms, isPrepTask))
+        // the guide and its article share the slug, so both get the boost
+        if (toGreenManure && item.slug === exports.GREEN_MANURE_SLUG)
+            score += SCORE.greenManureGuide;
+        if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask))
             score += SCORE.sowingGuide;
         if (toTransplant && isTransplantGuide(item))
             score += SCORE.transplantGuide;

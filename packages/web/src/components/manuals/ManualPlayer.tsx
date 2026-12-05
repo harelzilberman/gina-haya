@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type { ResolvedManual } from '@gina-haya/shared';
-import { stepWidgets } from '@gina-haya/shared';
+import { manualWidgetsOfType, stepWidgets } from '@gina-haya/shared';
 import { ManualWidgetView } from './widgets';
 import { Soundscape } from './soundscape';
 import './manuals.css';
@@ -50,6 +50,8 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
   const current = manual.steps[Math.min(Math.max(step, 0), total - 1)];
   const next = manual.steps[step + 1];
 
+  // The season mixes (seasonPicker) are also read by later steps' widgets
+  const seasons = manualWidgetsOfType(manual, 'seasonPicker')[0]?.options;
   const [muted, setMuted] = useState<boolean>(readMuted);
   const [clipFailed, setClipFailed] = useState(false);
 
@@ -233,7 +235,7 @@ export function ManualPlayer({ manual, lang, step, onStepChange }: Props) {
           </div>
         )}
         {stepWidgets(current).map((w, i) => (
-          <ManualWidgetView key={`${current.id}-${i}`} widget={w} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} onDuck={duck} />
+          <ManualWidgetView key={`${current.id}-${i}`} widget={w} slug={manual.slug} lang={lang} stepIndex={step} muted={muted} onDuck={duck} seasons={seasons} />
         ))}
       </div>
 
