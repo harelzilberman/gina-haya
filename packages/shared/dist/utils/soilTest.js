@@ -4,7 +4,8 @@ exports.soilTestRuleMatches = soilTestRuleMatches;
 exports.evaluateSoilTest = evaluateSoilTest;
 function soilTestRuleMatches(rule, answers) {
     const conditions = Object.entries(rule.when);
-    return conditions.length > 0 && conditions.every(([q, options]) => answers[q] != null && options.includes(answers[q]));
+    const hit = ([q, options]) => answers[q] != null && options.includes(answers[q]);
+    return conditions.length > 0 && (rule.match === 'any' ? conditions.some(hit) : conditions.every(hit));
 }
 function evaluateSoilTest(widget, answers) {
     const complete = widget.questions.every(q => q.options.some(o => o.id === answers[q.id]));

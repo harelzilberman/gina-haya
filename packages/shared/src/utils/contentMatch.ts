@@ -104,6 +104,8 @@ export interface ContentItem {
 export const SOWING_MANUAL_SLUG = 'sowing-calendar';
 /** The manual that planting-out tasks lead to. */
 export const TRANSPLANT_MANUAL_SLUG = 'transplanting';
+/** The manual that pile-building and compost-prep (502–507) tasks lead to. */
+export const COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 
 export interface ScoredContentItem extends ContentItem {
   score: number;
@@ -166,6 +168,8 @@ const SCORE = {
   sowingGuide: 60,
   /** The transplanting guide, for a title with a planting-out word (see transplantIntent). */
   transplantGuide: 60,
+  /** The compost-pile guide, for a title about building a pile or its preps (see compostPileIntent). */
+  compostPileGuide: 60,
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
@@ -308,6 +312,19 @@ function sowingIntent(task: TaskForMatching, terms: CropTerm[], isPrepTask: bool
   return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'transplanting' || t === 'calendar');
 }
 
+// ── Compost-pile tasks ───────────────────────────────────────────────────────
+
+/** Building a pile, or one of the compost preps: these lead to the compost-pile guide. */
+const COMPOST_PILE_PHRASES = [
+  'ערימת קומפוסט', 'לבנות קומפוסט', 'בניית קומפוסט', 'לבנות ערימת קומפוסט', 'פרפרטי קומפוסט', 'פרפרטים לקומפוסט',
+  '502', '503', '504', '505', '506', '507', 'compost pile', 'compost heap', 'build compost', 'compost preps',
+].map(p => normalizeForMatch(p));
+
+function compostPileIntent(title: string): boolean {
+  const tokens = normalizeForMatch(title);
+  return COMPOST_PILE_PHRASES.some(p => hasPhrase(tokens, p));
+}
+
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
   title: string;
@@ -325,7 +342,9 @@ export interface TaskForMatching {
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
  *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
  *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
- *      the transplanting guide instead, when the viewer can see it.
+ *      the transplanting guide instead, when the viewer can see it;
+ *   f) a pile-building phrase or a compost prep (502–507) in the title → the
+ *      compost-pile guide (compostPileIntent).
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -347,9 +366,12 @@ export function relatedContentForTask(
   const isTransplantGuide = (item: ContentItem) => item.type === 'manual' && item.slug === TRANSPLANT_MANUAL_SLUG;
   const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
 
+  const toCompostPile = compostPileIntent(task.title);
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
+    if (toCompostPile && item.type === 'manual' && item.slug === COMPOST_PILE_MANUAL_SLUG) score += SCORE.compostPileGuide;
     if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
     if (prepTag && item.tags.includes(prepTag)) score += SCORE.prepTag;
     if (categoryTag && item.tags.includes(categoryTag)) score += SCORE.categoryTag;

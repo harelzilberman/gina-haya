@@ -71,5 +71,17 @@
     "stepCount": 6,
     "estimatedMinutes": 40,
     "order": 6
+  },
+  {
+    "slug": "compost-pile",
+    "tags": ["compost", "soil"],
+    "title": {
+      "he": "בניית ערימת קומפוסט ביודינמית",
+      "en": "Building a biodynamic compost pile"
+    },
+    "category": "compost",
+    "stepCount": 8,
+    "estimatedMinutes": 180,
+    "order": 7
   }
 ]

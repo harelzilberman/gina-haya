@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ManualCompostCalculatorWidget, ManualSoilTestWidget } from '@gina-haya/shared';
+import type { ManualCompostCalculatorWidget, ManualQuestionnaire, ManualSoilTestWidget } from '@gina-haya/shared';
 import { computeCompostVolume, clampCompostLayer, evaluateSoilTest } from '@gina-haya/shared';
 import { readManualState, useManualState, SOIL_TEST_KEY, type SoilTestState } from './manualState';
 
@@ -7,6 +7,39 @@ type Lang = 'he' | 'en';
 
 function fmt(n: number, lang: Lang, digits = 1): string {
   return n.toLocaleString(lang === 'he' ? 'he-IL' : 'en-US', { maximumFractionDigits: digits });
+}
+
+// ── Single-choice questions (soil test, compost check) ───────────────────────
+
+export function QuestionList({ widget, answers, lang, onAnswer }: {
+  widget: ManualQuestionnaire; answers: Record<string, string>; lang: Lang;
+  onAnswer: (questionId: string, optionId: string) => void;
+}) {
+  return (
+    <>
+      {widget.questions.map(q => (
+        <fieldset key={q.id} className="mp-choice">
+          <legend>{q.prompt[lang]}</legend>
+          <div className="mp-choice-options">
+            {q.options.map(o => {
+              const on = answers[q.id] === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  className={`mp-chip ${on ? 'is-on' : ''}`}
+                  aria-pressed={on}
+                  onClick={() => onAnswer(q.id, o.id)}
+                >
+                  {o.label[lang]}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+    </>
+  );
 }
 
 // ── Soil test: three questions → advice + a recommended compost layer ───────
@@ -24,27 +57,7 @@ export function SoilTestWidget({ widget, slug, lang }: { widget: ManualSoilTestW
   return (
     <div className="mp-widget">
       <h4>{he ? 'בדיקת אדמה' : 'Soil test'}</h4>
-      {widget.questions.map(q => (
-        <fieldset key={q.id} className="mp-choice">
-          <legend>{q.prompt[lang]}</legend>
-          <div className="mp-choice-options">
-            {q.options.map(o => {
-              const on = state.answers[q.id] === o.id;
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  className={`mp-chip ${on ? 'is-on' : ''}`}
-                  aria-pressed={on}
-                  onClick={() => answer(q.id, o.id)}
-                >
-                  {o.label[lang]}
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
+      <QuestionList widget={widget} answers={state.answers} lang={lang} onAnswer={answer} />
       {result.complete ? (
         <div className="mp-result" aria-live="polite">
           <div className="mp-result-title">{he ? 'מה האדמה מספרת' : 'What your soil says'}</div>

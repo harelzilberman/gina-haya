@@ -1,0 +1,546 @@
+{
+  "slug": "compost-pile",
+  "tags": [
+    "compost",
+    "soil"
+  ],
+  "version": 1,
+  "needsReview": true,
+  "category": "compost",
+  "title": {
+    "he": "בניית ערימת קומפוסט ביודינמית",
+    "en": "Building a biodynamic compost pile"
+  },
+  "summary": {
+    "he": "בונים ערימה בשכבות של חומר ירוק וחום, מכניסים את פרפרטי הקומפוסט 502–507, מכסים ונותנים לזמן לעבוד.",
+    "en": "Build a pile in layers of green and brown material, add the compost preparations 502–507, cover it and let time do the work."
+  },
+  "estimatedMinutes": 180,
+  "ambience": {
+    "music": "music-bed"
+  },
+  "review": {
+    "notes": "VALUES TO REVIEW: minimum pile 1 × 1 m and about 1 m high; green : brown 1 : 2 to 1 : 3 by volume (default 1 : 2.5), the soil between layers not counted and no allowance for settling; 80 L wheelbarrow; layers of 15–20 cm on a base of thin branches; moisture like a wrung-out sponge; five holes 30–50 cm deep for 502–506; 507 stirred about 15 minutes in 1 L of lukewarm water; moisture check every week or two; centre 50–65°C within a few days; ready after about 4–12 months; calendar checks on days 7, 21 and 120. The pile-check rules and the positions in the diagram are schematic.",
+    "sources": [
+      "The manual brief (not yet checked against a published biodynamic or composting source)"
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {
+        "he": "מה צריך",
+        "en": "What you need"
+      },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נבנה ערימת קומפוסט ביודינמית: מזון לגינה לשנה שלמה.",
+        "en": "Hello-hello! Today we'll build a biodynamic compost pile: a whole year of food for the garden."
+      },
+      "sound": {
+        "layer": "birds-morning"
+      },
+      "clip": "compost-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {
+            "icon": "🥬",
+            "text": {
+              "he": "חומר ירוק: שאריות ירקות, דשא קצוץ, זבל בהמות",
+              "en": "Green material: vegetable scraps, chopped grass, livestock manure"
+            }
+          },
+          {
+            "icon": "🍂",
+            "text": {
+              "he": "חומר חום: קש, עלים יבשים, גזם קצוץ, קרטון חום בלי דיו צבעוני",
+              "en": "Brown material: straw, dry leaves, chopped prunings, brown cardboard without coloured ink"
+            }
+          },
+          {
+            "icon": "🟤",
+            "text": {
+              "he": "מעט אדמה מהגינה",
+              "en": "A little soil from the garden"
+            }
+          },
+          {
+            "icon": "🔱",
+            "text": {
+              "he": "קלשון",
+              "en": "A garden fork"
+            }
+          },
+          {
+            "icon": "🚿",
+            "text": {
+              "he": "צינור מים",
+              "en": "A water hose"
+            }
+          },
+          {
+            "icon": "🌿",
+            "text": {
+              "he": "ערכת פרפרטים לקומפוסט 502–507",
+              "en": "A set of compost preparations 502–507"
+            }
+          },
+          {
+            "icon": "🪵",
+            "text": {
+              "he": "מקל עבה לניקוב חורים",
+              "en": "A thick stick for poking holes"
+            }
+          },
+          {
+            "icon": "🌾",
+            "text": {
+              "he": "כיסוי: קש או יריעת יוטה",
+              "en": "A cover: straw or a jute sheet"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "place",
+      "title": {
+        "he": "בוחרים מקום",
+        "en": "Choosing a spot"
+      },
+      "chupchuLine": {
+        "he": "ערימה טובה אוהבת צל חלקי, אדמה ישירה מתחתיה ומקום שקל להגיע אליו.",
+        "en": "A good pile loves partial shade, bare soil right under it and a spot that's easy to reach."
+      },
+      "body": {
+        "he": "בחרו מקום מוצל חלקית ומוגן מרוח, על אדמה ולא על בטון, כדי שתולעים ויצורי אדמה יוכלו לעלות לערימה. גודל מינימלי: מטר על מטר, בגובה של כמטר. ערימה קטנה יותר לא מתחממת כמו שצריך.",
+        "en": "Choose a partly shaded spot sheltered from the wind, on soil and not on concrete, so worms and soil creatures can climb into the pile. Minimum size: one metre by one metre, about a metre high. A smaller pile doesn't heat up properly."
+      },
+      "sound": {
+        "layer": "birds-morning"
+      },
+      "clip": "compost-place"
+    },
+    {
+      "id": "ratio",
+      "title": {
+        "he": "ירוק וחום",
+        "en": "Green and brown"
+      },
+      "chupchuLine": {
+        "he": "הסוד הוא האיזון: חלק אחד ירוק לשניים או שלושה חלקים חומים.",
+        "en": "The secret is balance: one part green to two or three parts brown."
+      },
+      "body": {
+        "he": "חומר ירוק עשיר בחנקן ומחמם את הערימה. חומר חום עשיר בפחמן ונותן לה אוויר ומבנה. בערך חלק אחד ירוק לשניים עד שלושה חלקים חומים, לפי נפח.",
+        "en": "Green material is rich in nitrogen and heats the pile. Brown material is rich in carbon and gives it air and structure. Use roughly one part green to two or three parts brown, by volume."
+      },
+      "sound": {
+        "layer": "compost-fork"
+      },
+      "clip": "compost-ratio",
+      "widget": {
+        "type": "calculator",
+        "kind": "compost-ratio",
+        "params": {
+          "defaultLengthM": 1,
+          "defaultWidthM": 1,
+          "defaultHeightM": 1,
+          "minLengthM": 1,
+          "minWidthM": 1,
+          "minHeightM": 1,
+          "minRatio": 2,
+          "maxRatio": 3,
+          "defaultRatio": 2.5,
+          "ratioStep": 0.25,
+          "litersPerM3": 1000,
+          "wheelbarrowLiters": 80,
+          "notes": "Values to review: minimum 1 × 1 × 1 m; 1 part green to 2–3 parts brown by volume; box volume (length × width × height); 80 L wheelbarrow, as in bed-prep."
+        },
+        "note": {
+          "he": "החישוב לפי נפח הערימה, בלי האדמה שבין השכבות. החומר שוקע, ולכן כדאי להכין קצת יותר.",
+          "en": "Worked out from the pile's volume, without the soil between the layers. Material settles, so have a little extra ready."
+        },
+        "smallPileNote": {
+          "he": "הערימה קטנה מהמינימום: מטר על מטר, בגובה של כמטר. ערימה קטנה יותר לא מתחממת כמו שצריך.",
+          "en": "This pile is below the minimum: one metre by one metre, about a metre high. A smaller pile doesn't heat up properly."
+        }
+      }
+    },
+    {
+      "id": "layers",
+      "title": {
+        "he": "בונים בשכבות",
+        "en": "Building in layers"
+      },
+      "chupchuLine": {
+        "he": "שכבה חומה, שכבה ירוקה, קצת אדמה, ומשקים. ושוב, עד שהערימה גבוהה.",
+        "en": "A brown layer, a green layer, a little soil, and water. And again, until the pile is tall."
+      },
+      "body": {
+        "he": "התחילו בשכבה של ענפים דקים בתחתית, לאוורור. מעליה בנו שכבות של 15–20 ס\"מ: חום, ירוק ומעט אדמה מהגינה. הרטיבו כל שכבה. הלחות הנכונה היא כמו ספוג סחוט: כשלוחצים חופן, לא נוטפות ממנו טיפות.",
+        "en": "Start with a layer of thin branches at the bottom, for air. On top of it build layers of 15–20 cm: brown, green and a little garden soil. Wet every layer. The right moisture is like a wrung-out sponge: when you squeeze a handful, no drops fall from it."
+      },
+      "sound": {
+        "layer": "compost-fork"
+      },
+      "clip": "compost-layers"
+    },
+    {
+      "id": "preps",
+      "title": {
+        "he": "מכניסים את הפרפרטים",
+        "en": "Adding the preparations"
+      },
+      "chupchuLine": {
+        "he": "ה... זה הרגע הביודינמי! הפרפרטים 502 עד 506 נכנסים לחורים בערימה, ו-507 עוטף את הכול.",
+        "en": "Th... this is the biodynamic moment! Preparations 502 to 506 go into holes in the pile, and 507 wraps it all up."
+      },
+      "body": {
+        "he": "נקבו במקל חמישה חורים בעומק 30–50 ס\"מ, מפוזרים על פני הערימה. בכל חור שימו פרפרט אחד (502, 503, 504, 505, 506), עטוף בקצת קומפוסט או אדמה לחה, וסגרו את החור. את 507 (ולריאנה) ערבבו כ-15 דקות בליטר מים פושרים, שפכו חלק לחור נוסף ורססו את השאר על כל הערימה.",
+        "en": "With the stick, poke five holes 30–50 cm deep, spread over the pile. Put one preparation in each hole (502, 503, 504, 505, 506), wrapped in a little compost or moist soil, and close the hole. Stir 507 (valerian) for about 15 minutes in a litre of lukewarm water, pour some into one more hole and spray the rest over the whole pile."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
+      },
+      "sound": {
+        "layer": "water-stir"
+      },
+      "clip": "compost-preps",
+      "widget": {
+        "type": "prepPlacement",
+        "items": [
+          {
+            "code": "502",
+            "name": {
+              "he": "אכילאה",
+              "en": "Yarrow"
+            },
+            "x": 22,
+            "y": 28,
+            "method": "hole"
+          },
+          {
+            "code": "503",
+            "name": {
+              "he": "קמומיל",
+              "en": "Chamomile"
+            },
+            "x": 50,
+            "y": 18,
+            "method": "hole"
+          },
+          {
+            "code": "504",
+            "name": {
+              "he": "סרפד",
+              "en": "Stinging nettle"
+            },
+            "x": 78,
+            "y": 28,
+            "method": "hole"
+          },
+          {
+            "code": "505",
+            "name": {
+              "he": "קליפת אלון",
+              "en": "Oak bark"
+            },
+            "x": 68,
+            "y": 74,
+            "method": "hole"
+          },
+          {
+            "code": "506",
+            "name": {
+              "he": "שן הארי",
+              "en": "Dandelion"
+            },
+            "x": 32,
+            "y": 74,
+            "method": "hole"
+          },
+          {
+            "code": "507",
+            "name": {
+              "he": "ולריאנה",
+              "en": "Valerian"
+            },
+            "x": 50,
+            "y": 49,
+            "method": "spray"
+          }
+        ],
+        "methodNotes": {
+          "hole": {
+            "he": "לחור משלו, עטוף בקצת קומפוסט או אדמה לחה.",
+            "en": "Into its own hole, wrapped in a little compost or moist soil."
+          },
+          "spray": {
+            "he": "מערבבים במים פושרים, שופכים חלק לחור ומרססים את השאר על כל הערימה.",
+            "en": "Stirred in lukewarm water: pour some into a hole and spray the rest over the whole pile."
+          }
+        },
+        "notes": "Values to review: five holes 30–50 cm deep, one prep each, and a sixth for part of the 507; the positions are schematic."
+      },
+      "widgets": [
+        {
+          "type": "timer",
+          "durationSec": 900,
+          "label": {
+            "he": "ערבוב 507",
+            "en": "Stirring 507"
+          },
+          "doneText": {
+            "he": "רבע שעה עברה! 507 מוכן לחור ולריסוס ✦",
+            "en": "A quarter of an hour! 507 is ready for the hole and the spraying ✦"
+          }
+        }
+      ]
+    },
+    {
+      "id": "cover",
+      "title": {
+        "he": "מכסים",
+        "en": "Covering"
+      },
+      "chupchuLine": {
+        "he": "ערימה מכוסה שומרת על חום ולחות. מכסים ונותנים לה לעבוד.",
+        "en": "A covered pile keeps its warmth and moisture. Cover it and let it work."
+      },
+      "body": {
+        "he": "כסו את הערימה בשכבת קש עבה או ביריעת יוטה, לא בניילון אטום: הערימה צריכה לנשום. בדקו את הלחות כל שבוע או שבועיים, ובקיץ השקו לפי הצורך.",
+        "en": "Cover the pile with a thick layer of straw or a jute sheet, not with sealed plastic: the pile needs to breathe. Check the moisture every week or two, and in summer water as needed."
+      },
+      "sound": {
+        "layer": "straw-rustle"
+      },
+      "clip": "compost-cover"
+    },
+    {
+      "id": "check",
+      "title": {
+        "he": "בודקים חום ולחות",
+        "en": "Checking heat and moisture"
+      },
+      "chupchuLine": {
+        "he": "אחרי כמה ימים הערימה מתחממת. זה סימן שהחיים בפנים עובדים-עובדים!",
+        "en": "After a few days the pile warms up. That's a sign the life inside is working-working!"
+      },
+      "body": {
+        "he": "תוך כמה ימים מרכז הערימה אמור להתחמם ל-50–65 מעלות. הקומפוסט מוכן אחרי כ-4 עד 12 חודשים, כשהוא כהה, מתפורר ומריח כמו אדמת יער.",
+        "en": "Within a few days the centre of the pile should heat up to 50–65°C. The compost is ready after about 4 to 12 months, when it is dark, crumbly and smells like forest soil."
+      },
+      "sound": {
+        "layer": "birds-morning"
+      },
+      "clip": "compost-check",
+      "widget": {
+        "type": "compostDiagnose",
+        "questions": [
+          {
+            "id": "temperature",
+            "prompt": {
+              "he": "כמה חם בפנים?",
+              "en": "How warm is it inside?"
+            },
+            "options": [
+              {
+                "id": "hot",
+                "label": {
+                  "he": "חם מאוד בפנים",
+                  "en": "Very hot inside"
+                }
+              },
+              {
+                "id": "warm",
+                "label": {
+                  "he": "פושר",
+                  "en": "Lukewarm"
+                }
+              },
+              {
+                "id": "cold",
+                "label": {
+                  "he": "קר",
+                  "en": "Cold"
+                }
+              }
+            ]
+          },
+          {
+            "id": "smell",
+            "prompt": {
+              "he": "איך היא מריחה?",
+              "en": "How does it smell?"
+            },
+            "options": [
+              {
+                "id": "forest",
+                "label": {
+                  "he": "ריח יער",
+                  "en": "Like a forest"
+                }
+              },
+              {
+                "id": "rotten",
+                "label": {
+                  "he": "ריח רקוב או אמוניה",
+                  "en": "Rotten or like ammonia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "moisture",
+            "prompt": {
+              "he": "כמה היא לחה?",
+              "en": "How moist is it?"
+            },
+            "options": [
+              {
+                "id": "sponge",
+                "label": {
+                  "he": "כמו ספוג סחוט",
+                  "en": "Like a wrung-out sponge"
+                }
+              },
+              {
+                "id": "dry",
+                "label": {
+                  "he": "יבש",
+                  "en": "Dry"
+                }
+              },
+              {
+                "id": "dripping",
+                "label": {
+                  "he": "רטוב ונוטף",
+                  "en": "Wet and dripping"
+                }
+              }
+            ]
+          }
+        ],
+        "rules": [
+          {
+            "id": "cold",
+            "when": {
+              "temperature": [
+                "cold"
+              ],
+              "smell": [
+                "forest"
+              ],
+              "moisture": [
+                "sponge",
+                "dry"
+              ]
+            },
+            "advice": {
+              "he": "חסר חומר ירוק או מים: הוסיפו ירוק והרטיבו",
+              "en": "Not enough green material or water: add green and wet the pile"
+            }
+          },
+          {
+            "id": "too-wet",
+            "match": "any",
+            "when": {
+              "smell": [
+                "rotten"
+              ],
+              "moisture": [
+                "dripping"
+              ]
+            },
+            "advice": {
+              "he": "יותר מדי ירוק או מים: הוסיפו חומר חום ופתחו לאוורור",
+              "en": "Too much green material or water: add brown material and open it up to the air"
+            }
+          },
+          {
+            "id": "dry",
+            "when": {
+              "moisture": [
+                "dry"
+              ]
+            },
+            "advice": {
+              "he": "הרטיבו בהדרגה בזמן שאתם מוסיפים שכבות",
+              "en": "Wet it gradually as you add layers"
+            }
+          }
+        ],
+        "noIssues": {
+          "advice": {
+            "he": "הערימה בריאה. תנו לה זמן.",
+            "en": "The pile is healthy. Give it time."
+          }
+        },
+        "note": {
+          "he": "ערימה בת כמה חודשים שהתקררה, כהה, מתפוררת ומריחה כמו אדמת יער, כנראה כבר מוכנה.",
+          "en": "A pile several months old that has cooled and is dark, crumbly and smells like forest soil is probably ready."
+        }
+      },
+      "widgets": [
+        {
+          "type": "articleLink",
+          "slug": "compost-dont",
+          "label": {
+            "he": "מה לא לשים בקומפוסט",
+            "en": "What not to compost"
+          }
+        }
+      ]
+    },
+    {
+      "id": "done",
+      "title": {
+        "he": "הערימה בנויה",
+        "en": "The pile is built"
+      },
+      "chupchuLine": {
+        "he": "הערימה בנויה! עכשיו נותנים לזמן ולפרפרטים לעשות את שלהם. צ'יפ ✦",
+        "en": "The pile is built! Now we let time and the preparations do their thing. Chip ✦"
+      },
+      "sound": {
+        "layer": "bees-garden",
+        "oneShot": "chime"
+      },
+      "clip": "compost-done",
+      "widget": {
+        "type": "addToCalendar",
+        "tasks": [
+          {
+            "title": {
+              "he": "בדיקת חום ולחות בערימה",
+              "en": "Check the pile's heat and moisture"
+            },
+            "offsetDays": 7,
+            "type": "maintenance",
+            "category": "composting"
+          },
+          {
+            "title": {
+              "he": "בדיקת חום ולחות בערימה",
+              "en": "Check the pile's heat and moisture"
+            },
+            "offsetDays": 21,
+            "type": "maintenance",
+            "category": "composting"
+          },
+          {
+            "title": {
+              "he": "בדיקה: האם הקומפוסט מוכן?",
+              "en": "Check: is the compost ready?"
+            },
+            "offsetDays": 120,
+            "type": "maintenance",
+            "category": "composting"
+          }
+        ]
+      }
+    }
+  ]
+}

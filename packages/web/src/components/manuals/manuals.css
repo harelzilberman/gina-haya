@@ -492,3 +492,16 @@
 .mp-facts dt { color: rgba(239, 230, 207, 0.62); }
 .mp-facts dd { margin: 0; }
 .mp-crop-days { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── Compost pile: ratio slider, prep positions ── */
+.mp-slider { display: block; margin-top: 12px; font-size: 14px; }
+.mp-slider input { display: block; width: 100%; margin-top: 8px; accent-color: #e8a83a; }
+.mp-pile { display: block; width: 100%; max-width: 420px; margin: 0 auto 6px; }
+.mp-pile-shape { fill: rgba(122, 86, 48, 0.45); stroke: rgba(232, 168, 58, 0.35); stroke-width: 0.8; }
+.mp-pile-spot { cursor: pointer; outline: none; }
+.mp-pile-spot circle { fill: #2a1d0f; stroke: #f3b84a; stroke-width: 0.8; }
+.mp-pile-spot.is-spray circle { fill: #14313d; stroke: #8fd0ee; }
+.mp-pile-spot text { fill: #efe6cf; font-size: 5.5px; font-weight: 700; pointer-events: none; }
+.mp-pile-spot.is-on circle { fill: #e8a83a; }
+.mp-pile-spot.is-on text { fill: #24170a; }
+.mp-pile-spot:focus-visible circle { stroke-width: 2; }

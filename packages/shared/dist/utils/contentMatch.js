@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -74,6 +74,8 @@ function tagsInText(tokens) {
 exports.SOWING_MANUAL_SLUG = 'sowing-calendar';
 /** The manual that planting-out tasks lead to. */
 exports.TRANSPLANT_MANUAL_SLUG = 'transplanting';
+/** The manual that pile-building and compost-prep (502–507) tasks lead to. */
+exports.COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -112,6 +114,8 @@ const SCORE = {
     sowingGuide: 60,
     /** The transplanting guide, for a title with a planting-out word (see transplantIntent). */
     transplantGuide: 60,
+    /** The compost-pile guide, for a title about building a pile or its preps (see compostPileIntent). */
+    compostPileGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -248,6 +252,16 @@ function sowingIntent(task, terms, isPrepTask) {
         return false;
     return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'transplanting' || t === 'calendar');
 }
+// ── Compost-pile tasks ───────────────────────────────────────────────────────
+/** Building a pile, or one of the compost preps: these lead to the compost-pile guide. */
+const COMPOST_PILE_PHRASES = [
+    'ערימת קומפוסט', 'לבנות קומפוסט', 'בניית קומפוסט', 'לבנות ערימת קומפוסט', 'פרפרטי קומפוסט', 'פרפרטים לקומפוסט',
+    '502', '503', '504', '505', '506', '507', 'compost pile', 'compost heap', 'build compost', 'compost preps',
+].map(p => normalizeForMatch(p));
+function compostPileIntent(title) {
+    const tokens = normalizeForMatch(title);
+    return COMPOST_PILE_PHRASES.some(p => hasPhrase(tokens, p));
+}
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -256,7 +270,9 @@ function sowingIntent(task, terms, isPrepTask) {
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
  *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
  *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
- *      the transplanting guide instead, when the viewer can see it.
+ *      the transplanting guide instead, when the viewer can see it;
+ *   f) a pile-building phrase or a compost prep (502–507) in the title → the
+ *      compost-pile guide (compostPileIntent).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -269,9 +285,12 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const categoryTag = task.category ? contentTags_1.TASK_CATEGORY_TAG[task.category] ?? null : null;
     const isTransplantGuide = (item) => item.type === 'manual' && item.slug === exports.TRANSPLANT_MANUAL_SLUG;
     const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
+    const toCompostPile = compostPileIntent(task.title);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
+        if (toCompostPile && item.type === 'manual' && item.slug === exports.COMPOST_PILE_MANUAL_SLUG)
+            score += SCORE.compostPileGuide;
         if (sourceManual && item.type === 'manual' && item.slug === sourceManual)
             score += SCORE.sourceManual;
         if (prepTag && item.tags.includes(prepTag))

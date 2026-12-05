@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import type { ManualHoursResponse, ManualTreatmentPlanWidget } from '@gina-haya/shared';
+import type { LocalizedText, ManualHoursResponse, ManualTreatmentPlanWidget } from '@gina-haya/shared';
 import { buildTreatmentPlan, groupTreatmentPlan, slotHoursLine } from '@gina-haya/shared';
 import { manualsApi } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
@@ -26,7 +26,11 @@ function usePlanHours(slug: string, date: string, token: string | undefined, gar
 
 // ── Treatment plan: the list first, then one button books it all ────────────
 
-export function TreatmentPlanWidget({ widget, slug, lang }: { widget: ManualTreatmentPlanWidget; slug: string; lang: Lang }) {
+export function TreatmentPlanWidget({ widget, slug, lang, heading }: {
+  widget: ManualTreatmentPlanWidget; slug: string; lang: Lang;
+  /** Replaces the spraying-plan title (addToCalendar with several tasks). */
+  heading?: LocalizedText;
+}) {
   const he = lang === 'he';
   const token = useAuthStore(s => s.session?.access_token);
   const gardenId = useGardenSwitcherStore(s => s.activeGardenId);
@@ -35,7 +39,8 @@ export function TreatmentPlanWidget({ widget, slug, lang }: { widget: ManualTrea
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState<number | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
-  const hours = usePlanHours(slug, start, token, gardenId);
+  // No hours rule: nothing to ask the server for
+  const hours = usePlanHours(slug, start, widget.hours ? token : undefined, gardenId);
 
   const days = groupTreatmentPlan(buildTreatmentPlan(widget.tasks, start || today));
   const firstDayHours = hours.data?.date === start ? hours.data.hours : null;
@@ -55,7 +60,7 @@ export function TreatmentPlanWidget({ widget, slug, lang }: { widget: ManualTrea
 
   return (
     <div className="mp-widget">
-      <h4>{he ? 'תוכנית הריסוס' : 'The spraying plan'}</h4>
+      <h4>{heading?.[lang] ?? (he ? 'תוכנית הריסוס' : 'The spraying plan')}</h4>
       <div className="mp-calc-grid">
         <label htmlFor="mp-plan-start">{he ? 'מתחילים ב' : 'Start on'}</label>
         <input

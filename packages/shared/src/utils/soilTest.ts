@@ -1,10 +1,10 @@
-import type { LocalizedText, ManualSoilTestWidget, SoilTestRule } from '../types/manual';
+import type { LocalizedText, ManualQuestionnaire, SoilTestRule } from '../types/manual';
 
-// ── Soil test (bed-prep manual, step "soil-test") ───────────────────────────
+// ── Questions → advice (bed-prep's soil test, compost-pile's pile check) ────
 //
 // Answers → advice, from the rules in the manual JSON: a rule matches when
-// every question it lists has one of its listed answers. With no match the
-// widget's noIssues advice applies. The recommended compost layer is the
+// every question it lists has one of its listed answers (match: 'any' → one
+// is enough). With no match the widget's noIssues advice applies. The recommended compost layer is the
 // largest compostCm among the matched rules (else noIssues.compostCm), and
 // becomes the default of the compost calculator.
 
@@ -23,10 +23,11 @@ export interface SoilTestResult {
 
 export function soilTestRuleMatches(rule: SoilTestRule, answers: SoilTestAnswers): boolean {
   const conditions = Object.entries(rule.when);
-  return conditions.length > 0 && conditions.every(([q, options]) => answers[q] != null && options.includes(answers[q]));
+  const hit = ([q, options]: [string, string[]]) => answers[q] != null && options.includes(answers[q]);
+  return conditions.length > 0 && (rule.match === 'any' ? conditions.some(hit) : conditions.every(hit));
 }
 
-export function evaluateSoilTest(widget: ManualSoilTestWidget, answers: SoilTestAnswers): SoilTestResult {
+export function evaluateSoilTest(widget: ManualQuestionnaire, answers: SoilTestAnswers): SoilTestResult {
   const complete = widget.questions.every(q => q.options.some(o => o.id === answers[q.id]));
   if (!complete) return { complete, matched: [], advice: [], compostCm: null };
   const matched = widget.rules.filter(r => soilTestRuleMatches(r, answers));

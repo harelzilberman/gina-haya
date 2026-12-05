@@ -1,4 +1,4 @@
-import type { LocalizedText, ManualSoilTestWidget, SoilTestRule } from '../types/manual';
+import type { LocalizedText, ManualQuestionnaire, SoilTestRule } from '../types/manual';
 /** questionId → optionId */
 export type SoilTestAnswers = Record<string, string>;
 export interface SoilTestResult {
@@ -11,5 +11,5 @@ export interface SoilTestResult {
     compostCm: number | null;
 }
 export declare function soilTestRuleMatches(rule: SoilTestRule, answers: SoilTestAnswers): boolean;
-export declare function evaluateSoilTest(widget: ManualSoilTestWidget, answers: SoilTestAnswers): SoilTestResult;
+export declare function evaluateSoilTest(widget: ManualQuestionnaire, answers: SoilTestAnswers): SoilTestResult;
 //# sourceMappingURL=soilTest.d.ts.map

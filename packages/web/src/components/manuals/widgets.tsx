@@ -14,6 +14,7 @@ import type {
 } from '@gina-haya/shared';
 import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, type Crop, computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
+import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { PestRecipeWidget } from './pestWidgets';
 import { TreatmentPlanWidget } from './planWidgets';
@@ -44,19 +45,24 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
     case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} onDuck={onDuck} />;
     case 'calculator':
-      return widget.kind === 'compost-volume'
-        ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
-        : <CalculatorWidget widget={widget} lang={lang} />;
+      if (widget.kind === 'compost-volume') return <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />;
+      if (widget.kind === 'compost-ratio') return <CompostRatioWidget widget={widget} lang={lang} />;
+      return <CalculatorWidget widget={widget} lang={lang} />;
     case 'timingCheck':
       return activityNeedsCrop(widget.activity)
         ? <CropTimingCheck slug={slug} lang={lang} />
         : <TimingCheckWidget slug={slug} lang={lang} />;
     case 'addToCalendar':
-      return widget.cropActivity
-        ? <CropCalendarWidget widget={widget} slug={slug} lang={lang} />
-        : <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
+      if (widget.cropActivity) return <CropCalendarWidget widget={widget} slug={slug} lang={lang} />;
+      // Several tasks from one start date: the list first, no day check
+      if (widget.tasks) {
+        return <TreatmentPlanWidget widget={{ type: 'treatmentPlan', tasks: widget.tasks }} slug={slug} lang={lang} heading={{ he: 'ליומן', en: 'To the calendar' }} />;
+      }
+      return <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
     case 'cropPicker':    return <CropPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;
+    case 'compostDiagnose': return <CompostDiagnoseWidget widget={widget} slug={slug} lang={lang} />;
+    case 'prepPlacement': return <PrepPlacementWidget widget={widget} lang={lang} />;
     case 'manualLink':    return <ManualLinkView widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} />;
     case 'articleLink':   return <ArticleLinkView widget={widget} lang={lang} />;
     case 'pestRecipe':    return <PestRecipeWidget widget={widget} slug={slug} lang={lang} />;

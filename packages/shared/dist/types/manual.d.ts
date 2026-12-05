@@ -95,6 +95,55 @@ export interface ManualCompostCalculatorWidget {
     note?: LocalizedText;
 }
 /**
+ * Green and brown material for a compost pile (kept in the manual JSON). A ratio
+ * is the number of brown parts per 1 part green, by volume.
+ */
+export interface CompostRatioParams {
+    defaultLengthM: number;
+    defaultWidthM: number;
+    defaultHeightM: number;
+    /** A pile with a shorter side or a lower height than these does not heat up well. */
+    minLengthM: number;
+    minWidthM: number;
+    minHeightM: number;
+    minRatio: number;
+    maxRatio: number;
+    defaultRatio: number;
+    ratioStep: number;
+    litersPerM3: number;
+    wheelbarrowLiters: number;
+    /** Where the numbers come from (values to review). */
+    notes?: string;
+}
+export interface ManualCompostRatioCalculatorWidget {
+    type: 'calculator';
+    kind: 'compost-ratio';
+    params: CompostRatioParams;
+    note?: LocalizedText;
+    /** Shown when the pile is below the minimum size. */
+    smallPileNote: LocalizedText;
+}
+/** One prep's place in the top-view diagram of the pile. */
+export interface PrepPlacementItem {
+    /** "502" … "507" */
+    code: string;
+    name: LocalizedText;
+    /** Position in the diagram, percent of its width / height. */
+    x: number;
+    y: number;
+    /** 'hole': alone in its own hole; 'spray': stirred in water, a hole and the whole pile (507). */
+    method: 'hole' | 'spray';
+}
+/** A top view of the pile with each prep's position; tap one for its name. */
+export interface ManualPrepPlacementWidget {
+    type: 'prepPlacement';
+    items: PrepPlacementItem[];
+    /** The line under a tapped prep, by method. */
+    methodNotes: Record<PrepPlacementItem['method'], LocalizedText>;
+    /** Where the numbers come from (values to review). */
+    notes?: string;
+}
+/**
  * "When, where you are?" — next good windows for the manual's activity.
  * BD preps name `prepCode` (cooldown rules + hours apply); other work names
  * `activity` (e.g. SOIL_WORK: moon / day quality only, no cooldown, no hours).
@@ -266,12 +315,14 @@ export interface SoilTestQuestion {
 export interface SoilTestRule {
     id: string;
     when: Record<string, string[]>;
+    /** 'all' (default): every listed question must match; 'any': one is enough. */
+    match?: 'all' | 'any';
     advice: LocalizedText;
     /** Recommended compost layer (cm); the largest of the matching rules wins. */
     compostCm?: number;
 }
-export interface ManualSoilTestWidget {
-    type: 'soilTest';
+/** Single-choice questions → advice from rules (soil test, compost check). */
+export interface ManualQuestionnaire {
     questions: SoilTestQuestion[];
     rules: SoilTestRule[];
     /** Shown when no rule matches (all answers look healthy). */
@@ -279,6 +330,15 @@ export interface ManualSoilTestWidget {
         advice: LocalizedText;
         compostCm?: number;
     };
+}
+export interface ManualSoilTestWidget extends ManualQuestionnaire {
+    type: 'soilTest';
+}
+/** How is the compost pile doing: temperature, smell, moisture. */
+export interface ManualCompostDiagnoseWidget extends ManualQuestionnaire {
+    type: 'compostDiagnose';
+    /** Shown under the advice. */
+    note?: LocalizedText;
 }
 /** A button to another guided manual (hidden when the viewer can't see it). */
 export interface ManualLinkWidget {
@@ -292,7 +352,7 @@ export interface ManualArticleLinkWidget {
     slug: string;
     label: LocalizedText;
 }
-export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget | ManualPestRecipeWidget | ManualTreatmentPlanWidget | ManualCropPickerWidget;
+export type ManualWidget = ManualEquipmentWidget | ManualTimerWidget | ManualCalculatorWidget | ManualCompostCalculatorWidget | ManualCompostRatioCalculatorWidget | ManualPrepPlacementWidget | ManualCompostDiagnoseWidget | ManualTimingCheckWidget | ManualAddToCalendarWidget | ManualSoilTestWidget | ManualLinkWidget | ManualArticleLinkWidget | ManualPestRecipeWidget | ManualTreatmentPlanWidget | ManualCropPickerWidget;
 export interface ManualStep {
     id: string;
     title: LocalizedText;

@@ -25,6 +25,7 @@ export * from './utils/contentMatch';
 export * from './utils/taskHygiene';
 export * from './constants/manualActivities';
 export * from './utils/compostVolume';
+export * from './utils/compostRatio';
 export * from './utils/soilTest';
 export * from './utils/garlicRecipe';
 export * from './utils/treatmentPlan';
