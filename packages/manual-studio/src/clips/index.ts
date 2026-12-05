@@ -5,6 +5,9 @@ import {
 } from './bedprep';
 import { Bd501Gather, Bd501Timing, Bd501Dose, Bd501Mist, Bd501Done } from './bd501';
 import { SowingDays, SowingChoose, SowingSeeds, SowingDepth, SowingSow, SowingDone } from './sowing';
+import {
+  TransplantGather, TransplantTiming, TransplantPrepare, TransplantPlant, TransplantWater, TransplantDone,
+} from './transplant';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -39,4 +42,11 @@ export const CLIPS: Record<string, React.FC> = {
   'sowing-depth':  SowingDepth,
   'sowing-sow':    SowingSow,
   'sowing-done':   SowingDone,
+  // transplanting
+  'transplant-gather':  TransplantGather,
+  'transplant-timing':  TransplantTiming,
+  'transplant-prepare': TransplantPrepare,
+  'transplant-plant':   TransplantPlant,
+  'transplant-water':   TransplantWater,
+  'transplant-done':    TransplantDone,
 };

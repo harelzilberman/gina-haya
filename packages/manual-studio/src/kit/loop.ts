@@ -46,3 +46,21 @@ export function rand(seed: number) {
 }
 
 export const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/**
+ * Keyframed pose: frames are [time, ...values] with increasing, distinct times;
+ * values ease (smoothstep) from one frame to the next and hold outside the range.
+ * Returns the interpolated values. Handy for a tool or hand moving through a gesture.
+ */
+export function pose(t: number, frames: number[][]): number[] {
+  if (t <= frames[0][0]) return frames[0].slice(1);
+  for (let i = 1; i < frames.length; i++) {
+    if (t <= frames[i][0]) {
+      const a = frames[i - 1];
+      const b = frames[i];
+      const u = smoothstep(a[0], b[0], t);
+      return a.slice(1).map((v, j) => lerp(v, b[j + 1], u));
+    }
+  }
+  return frames[frames.length - 1].slice(1);
+}

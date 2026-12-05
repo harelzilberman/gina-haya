@@ -17,13 +17,15 @@ interface DropletsProps {
   color?: string;
   /** Called-out horizontal throw (positive = to the right). */
   throwX?: number;
+  /** Vertical spread of the landing points around groundY (px). */
+  jitter?: number;
 }
 
 const DROP = 'M 0 -1 C 0.45 -0.35 0.62 0.1 0.62 0.32 C 0.62 0.72 0.3 1 0 1 C -0.3 1 -0.62 0.72 -0.62 0.32 C -0.62 0.1 -0.45 -0.35 0 -1 Z';
 
 /** Big, fat drops arcing onto the soil, each ending in a splash ring + dark wet spot. */
 export const Droplets: React.FC<DropletsProps> = ({
-  from, spread, groundY, count = 14, cycles = 2, size = 22, color = C.water, throwX = 0,
+  from, spread, groundY, count = 14, cycles = 2, size = 22, color = C.water, throwX = 0, jitter = 50,
 }) => {
   const { p } = useLoop();
   return (
@@ -39,7 +41,7 @@ export const Droplets: React.FC<DropletsProps> = ({
         const t = fract(p * cycles + rand(i));
         const x0 = from.x + (rand(i + 11) - 0.5) * 40;
         const x1 = from.x + throwX + (rand(i + 21) - 0.5) * spread;
-        const y1 = groundY + (rand(i + 31) - 0.5) * 50;
+        const y1 = groundY + (rand(i + 31) - 0.5) * jitter;
         const s = size * (0.75 + rand(i + 41) * 0.6);
         const FALL = 0.72;
         if (t < FALL) {
