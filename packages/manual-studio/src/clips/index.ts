@@ -11,6 +11,9 @@ import {
 import {
   CompostGather, CompostPlace, CompostRatio, CompostLayers, CompostPreps, CompostCover, CompostCheck, CompostDone,
 } from './compost';
+import {
+  GreenmanureGather, GreenmanureChoose, GreenmanureSow, GreenmanureGrow, GreenmanureCut, GreenmanureDone,
+} from './greenmanure';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -61,4 +64,11 @@ export const CLIPS: Record<string, React.FC> = {
   'compost-cover':  CompostCover,
   'compost-check':  CompostCheck,
   'compost-done':   CompostDone,
+  // green-manure
+  'greenmanure-gather': GreenmanureGather,
+  'greenmanure-choose': GreenmanureChoose,
+  'greenmanure-sow':    GreenmanureSow,
+  'greenmanure-grow':   GreenmanureGrow,
+  'greenmanure-cut':    GreenmanureCut,
+  'greenmanure-done':   GreenmanureDone,
 };

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Scene } from '../kit/Scene';
-import { Motes } from '../kit/Nature';
+import { Meadow, Motes } from '../kit/Nature';
 import { Droplets } from '../kit/Droplets';
 import { SprayLance, WateringCan } from '../kit/Tools';
 import { Chupchu } from '../kit/Chupchu';
@@ -16,30 +16,6 @@ import { TAU, bump, fract, lerp, pose, rand, smoothstep, useLoop, wave } from '.
 const scaleAt = (x: number, y: number, s: number, el: React.ReactNode) => (
   <g transform={`translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})`}>{el}</g>
 );
-
-/** A grassy field over the Scene's ground band, so piles sit on grass. */
-const Meadow: React.FC<{ y?: number; id: string }> = ({ y = 796, id }) => {
-  const { p } = useLoop();
-  return (
-    <g>
-      <defs>
-        <linearGradient id={`${id}-mead`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#7f9a4c" />
-          <stop offset="1" stopColor="#4c6d2e" />
-        </linearGradient>
-      </defs>
-      {/* follows the Scene ground band's curve, a few px higher so none of it shows */}
-      <path d={`M -40 ${y - 4} C 260 ${y - 34} 760 ${y - 14} 1120 ${y - 32} L 1120 1120 L -40 1120 Z`} fill={`url(#${id}-mead)`} />
-      {Array.from({ length: 46 }, (_, i) => {
-        const gx = rand(i + 3000) * 1080;
-        const gy = y + 20 + rand(i + 3010) * 260;
-        const hgt = 14 + rand(i + 3020) * 18;
-        const sway = wave(p, 1, rand(i + 3030)) * 4;
-        return <path key={i} d={`M ${gx} ${gy} q ${sway} ${-hgt * 0.6} ${sway * 1.5 + 4} ${-hgt}`} stroke={i % 2 ? C.leafLight : C.moss} strokeWidth={3.5} strokeLinecap="round" fill="none" opacity={0.7} />;
-      })}
-    </g>
-  );
-};
 
 // ── compost-gather — a green heap, a brown heap and a small box of preps ─────
 export const CompostGather: React.FC = () => {
