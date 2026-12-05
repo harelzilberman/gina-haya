@@ -39,6 +39,10 @@ export declare const GREEN_MANURE_SLUG = "green-manure";
 export declare const COMPOST_TEA_SLUG = "compost-tea";
 /** Nettle / comfrey liquid-fertilizer tasks lead to this guide. */
 export declare const NETTLE_FERMENT_SLUG = "nettle-ferment";
+/** Horsetail tea (BD 508): tasks about it, or about a fungal disease, lead to this guide. */
+export declare const HORSETAIL_TEA_SLUG = "horsetail-tea";
+/** Powdery mildew stays with the garlic spray unless the task names horsetail / 508. */
+export declare const GARLIC_SPRAY_SLUG = "garlic-spray";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -91,7 +95,10 @@ export interface TaskForMatching {
  *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
  *      guide and then its article (when the viewer can see the guide);
  *   i) nettle or comfrey, or תשרית / a liquid fertilizer naming no other
- *      material, in the title → the nettle-ferment guide (nettleFermentIntent).
+ *      material, in the title → the nettle-ferment guide (nettleFermentIntent);
+ *   j) horsetail / 508, or a fungal disease in the title → the horsetail-tea
+ *      guide; powdery mildew without horsetail / 508 → the garlic spray first
+ *      (horsetailIntent).
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

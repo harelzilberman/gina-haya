@@ -10,6 +10,11 @@ export declare const CONTENT_TAGS: {
         readonly en: "BD 501";
         readonly keywords: readonly ["501", "פרפרט 501", "צורן", "סיליקה", "קרן סיליקה", "קוורץ", "bd501", "bd 501", "horn silica", "quartz"];
     };
+    readonly bd508: {
+        readonly he: "פרפרט 508";
+        readonly en: "BD 508";
+        readonly keywords: readonly ["508", "שבטבט", "טחב", "קימחון", "מחלות פטרייתיות", "מחלה פטרייתית", "bd508", "bd 508", "horsetail", "equisetum", "fungal disease", "fungal diseases"];
+    };
     readonly cpp: {
         readonly he: "CPP";
         readonly en: "CPP";

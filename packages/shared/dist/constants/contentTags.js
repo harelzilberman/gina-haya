@@ -18,6 +18,11 @@ exports.CONTENT_TAGS = {
         he: 'פרפרט 501', en: 'BD 501',
         keywords: ['501', 'פרפרט 501', 'צורן', 'סיליקה', 'קרן סיליקה', 'קוורץ', 'bd501', 'bd 501', 'horn silica', 'quartz'],
     },
+    bd508: {
+        he: 'פרפרט 508', en: 'BD 508',
+        keywords: ['508', 'שבטבט', 'טחב', 'קימחון', 'מחלות פטרייתיות', 'מחלה פטרייתית', 'bd508', 'bd 508', 'horsetail', 'equisetum',
+            'fungal disease', 'fungal diseases'],
+    },
     cpp: {
         he: 'CPP', en: 'CPP',
         keywords: ['cpp', 'פרפרט cpp', 'בור זבל', 'cow pat'],

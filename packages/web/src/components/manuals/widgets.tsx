@@ -22,6 +22,7 @@ import { CropPickerWidget } from './cropWidgets';
 import { SeasonPickerWidget, SeedRateWidget } from './seasonWidgets';
 import { useSeasonChoice } from './seasonChoice';
 import { CompostTeaWidget } from './teaWidgets';
+import { HorsetailTeaWidget, MorningHoursWidget } from './horsetailWidgets';
 import { FermentTrackerWidget, PlantFermentWidget, DilutionWidget } from './fermentWidgets';
 import { useSavedRun } from './savedRun';
 import { TimerReminderButton, AnyDayTaskWidget } from './reminderWidgets';
@@ -55,6 +56,7 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
       if (widget.kind === 'compost-volume') return <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'compost-ratio') return <CompostRatioWidget widget={widget} lang={lang} />;
       if (widget.kind === 'seed-rate') return <SeedRateWidget widget={widget} slug={slug} lang={lang} seasons={seasons} />;
+      if (widget.kind === 'horsetail-tea') return <HorsetailTeaWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'compost-tea') return <CompostTeaWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'plant-ferment') return <PlantFermentWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'dilution') return <DilutionWidget widget={widget} slug={slug} lang={lang} />;
@@ -62,6 +64,8 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
     case 'fermentTracker': return <FermentTrackerWidget widget={widget} slug={slug} lang={lang} />;
     case 'seasonPicker': return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'timingCheck':
+      // Hours only: no day rule, so no verdict and no windows
+      if (widget.morningHoursOf) return <MorningHoursWidget slug={slug} lang={lang} />;
       return activityNeedsCrop(widget.activity) && !widget.element
         ? <CropTimingCheck slug={slug} lang={lang} />
         : <TimingCheckWidget slug={slug} lang={lang} element={widget.element} />;

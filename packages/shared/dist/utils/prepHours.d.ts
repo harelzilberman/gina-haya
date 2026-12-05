@@ -94,6 +94,14 @@ export interface PrepDayHours {
  */
 export declare function prepDayHours(prep: PrepCode, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): PrepDayHours | null;
 /**
+ * The window of a morning-only prep on `date`, for work that borrows the hours
+ * without the prep's day rule (horsetail tea uses BD 501's). Null for a prep
+ * with another profile, and as in prepDayHours.
+ */
+export declare function morningOnlyWindow(prep: PrepCode, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): TimeRange | null;
+/** One line: "בוקר 05:35–08:05". */
+export declare function describeMorningWindow(r: TimeRange): LocalizedText;
+/**
  * One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)",
  * or for a morning-only prep "בוקר 05:35–08:05 (מומלץ)".
  */

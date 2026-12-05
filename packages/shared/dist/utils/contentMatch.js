@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.NETTLE_FERMENT_SLUG = exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.GARLIC_SPRAY_SLUG = exports.HORSETAIL_TEA_SLUG = exports.NETTLE_FERMENT_SLUG = exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -82,6 +82,10 @@ exports.GREEN_MANURE_SLUG = 'green-manure';
 exports.COMPOST_TEA_SLUG = 'compost-tea';
 /** Nettle / comfrey liquid-fertilizer tasks lead to this guide. */
 exports.NETTLE_FERMENT_SLUG = 'nettle-ferment';
+/** Horsetail tea (BD 508): tasks about it, or about a fungal disease, lead to this guide. */
+exports.HORSETAIL_TEA_SLUG = 'horsetail-tea';
+/** Powdery mildew stays with the garlic spray unless the task names horsetail / 508. */
+exports.GARLIC_SPRAY_SLUG = 'garlic-spray';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -129,6 +133,12 @@ const SCORE = {
     compostTeaGuide: 60,
     /** The nettle-ferment guide, for a title naming its brew (see nettleFermentIntent). */
     nettleFermentGuide: 60,
+    /** The horsetail-tea guide, for a title naming it or a fungal disease (see horsetailIntent). */
+    horsetailGuide: 60,
+    /** The garlic spray (guide and article), for powdery mildew with no horsetail / 508. */
+    garlicMildew: 60,
+    /** The horsetail guide loses a tie on a task that is not about it (a general pest task). */
+    horsetailTieBreak: -1,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -301,7 +311,7 @@ const NETTLE_WORDS = ['סרפד', 'סרפדים', 'קומפרי', 'nettle', 'net
 const BREW_PHRASES = ['תשרית', 'דשן נוזלי', 'liquid fertilizer'].map(p => (0, textWords_1.cleanWords)(p));
 const OTHER_BREW_WORDS = [
     'קומפוסט', 'ורמיקומפוסט', 'תולעים', 'אצות', 'שתן', 'שום', 'זנב', 'נים', 'cpp',
-    'compost', 'vermicompost', 'seaweed', 'urine', 'garlic', 'horsetail', 'neem',
+    'compost', 'vermicompost', 'seaweed', 'urine', 'garlic', 'horsetail', 'neem', 'שבטבט', '508', 'equisetum',
 ].flatMap(w => (0, textWords_1.cleanWords)(w));
 /** Nettle is also a compost prep (504): those tasks are not about the fertilizer. */
 const PREP_WORDS = ['פרפרט', 'פרפרטים', 'פרפרטי', '504', 'prep', 'preps', 'preparation'].flatMap(w => (0, textWords_1.cleanWords)(w));
@@ -313,6 +323,50 @@ function nettleFermentIntent(title) {
         return true;
     return BREW_PHRASES.some(p => findTerm(words, p) >= 0) && !hasWord(words, OTHER_BREW_WORDS);
 }
+// ── Horsetail tea (BD 508) and fungal diseases ───────────────────────────────
+/** The plant and the prep themselves. */
+const HORSETAIL_NAMES = ['שבטבט', '508', 'bd508', 'horsetail', 'equisetum'].flatMap(w => (0, textWords_1.cleanWords)(w));
+const FUNGUS_PHRASES = [
+    'טחב', 'מחלה פטרייתית', 'מחלות פטרייתיות', 'מחלה פטריתית', 'מחלות פטריתיות',
+    'fungal disease', 'fungal diseases', 'downy mildew',
+].map(p => (0, textWords_1.cleanWords)(p));
+const MILDEW_PHRASES = ['קימחון', 'powdery mildew'].map(p => (0, textWords_1.cleanWords)(p));
+const GARLIC_SPRAY_PHRASES = ['תרסיס שום', 'ריסוס שום', 'garlic spray'].map(p => (0, textWords_1.cleanWords)(p));
+/** Like findTerm, but every word of the phrase may carry a Hebrew prefix (המחלה הפטרייתית). */
+function hasPrefixedPhrase(words, phrases) {
+    return phrases.some(phrase => words.some((_, i) => phrase.every((p, j) => i + j < words.length && wordForms(words[i + j]).includes(p))));
+}
+/**
+ * Where a task or query about horsetail / fungus leads: 'horsetail' when it
+ * names horsetail or 508, or (in the title) a fungal disease that is neither
+ * powdery mildew nor part of a garlic-spray task; 'garlic' for powdery mildew
+ * without horsetail / 508; null otherwise.
+ */
+function horsetailIntent(title, notes = '') {
+    const titleWords = (0, textWords_1.cleanWords)(title);
+    // a manual link in the notes is not a mention
+    const words = [...titleWords, ...(0, textWords_1.cleanWords)(notes.replace(/\/manuals\/[\w-]+/g, ' '))];
+    if (hasWord(words, HORSETAIL_NAMES))
+        return 'horsetail';
+    if (hasPrefixedPhrase(words, MILDEW_PHRASES))
+        return 'garlic';
+    if (hasPrefixedPhrase(titleWords, GARLIC_SPRAY_PHRASES))
+        return null;
+    return hasPrefixedPhrase(titleWords, FUNGUS_PHRASES) ? 'horsetail' : null;
+}
+/** The boost (or tie-break) horsetailIntent gives one item; nothing when the viewer can't see the guide. */
+function horsetailScore(item, intent, visible) {
+    if (!visible)
+        return 0;
+    if (intent === 'garlic' && item.slug === exports.GARLIC_SPRAY_SLUG)
+        return SCORE.garlicMildew;
+    if (item.type !== 'manual' || item.slug !== exports.HORSETAIL_TEA_SLUG)
+        return 0;
+    if (intent === 'horsetail')
+        return SCORE.horsetailGuide;
+    return SCORE.horsetailTieBreak;
+}
+const hasHorsetailGuide = (items) => items.some(i => i.type === 'manual' && i.slug === exports.HORSETAIL_TEA_SLUG);
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -330,7 +384,10 @@ function nettleFermentIntent(title) {
  *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
  *      guide and then its article (when the viewer can see the guide);
  *   i) nettle or comfrey, or תשרית / a liquid fertilizer naming no other
- *      material, in the title → the nettle-ferment guide (nettleFermentIntent).
+ *      material, in the title → the nettle-ferment guide (nettleFermentIntent);
+ *   j) horsetail / 508, or a fungal disease in the title → the horsetail-tea
+ *      guide; powdery mildew without horsetail / 508 → the garlic spray first
+ *      (horsetailIntent).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -347,6 +404,8 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const toGreenManure = manuals.some(m => m.slug === exports.GREEN_MANURE_SLUG) && greenManureIntent(task.title);
     const toCompostTea = manuals.some(m => m.slug === exports.COMPOST_TEA_SLUG) && compostTeaIntent(task.title);
     const toNettleFerment = nettleFermentIntent(task.title);
+    const fungus = horsetailIntent(task.title, task.notes ?? '');
+    const horsetailVisible = hasHorsetailGuide(manuals);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
@@ -369,6 +428,7 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
             score += SCORE.sowingGuide;
         if (toTransplant && isTransplantGuide(item))
             score += SCORE.transplantGuide;
+        score += horsetailScore(item, fungus, horsetailVisible);
         return { ix, score };
     });
     return rank(scored, max, MIN_RELATED_SCORE);
@@ -379,9 +439,14 @@ function searchContent(query, items, max = 12) {
     if (tokens.length === 0)
         return [];
     const textTags = tagsInText(normalizeForMatch(query));
+    // Search keeps the same order for powdery mildew: the garlic spray before horsetail tea
+    const fungus = horsetailIntent(query);
+    const horsetailVisible = hasHorsetailGuide(items);
     const scored = items.map(item => {
         const ix = indexItem(item);
-        return { ix, score: textScore(ix, tokens, textTags, true) };
+        const text = textScore(ix, tokens, textTags, true);
+        // the intent only re-orders items the words already found
+        return { ix, score: text > 0 ? text + horsetailScore(item, fungus, horsetailVisible) : 0 };
     });
     return rank(scored, max, MIN_SEARCH_SCORE);
 }

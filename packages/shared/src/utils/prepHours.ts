@@ -226,6 +226,29 @@ export function prepDayHours(
 }
 
 /**
+ * The window of a morning-only prep on `date`, for work that borrows the hours
+ * without the prep's day rule (horsetail tea uses BD 501's). Null for a prep
+ * with another profile, and as in prepDayHours.
+ */
+export function morningOnlyWindow(
+  prep: PrepCode,
+  date: string,
+  latitude: number,
+  longitude: number,
+  timeZone: string | null | undefined,
+): TimeRange | null {
+  if (PREP_HOURS_RULES[prep]?.profile !== 'morning') return null;
+  const hours = prepDayHours(prep, date, latitude, longitude, timeZone);
+  return hours ? { start: hours.morning.start, end: hours.morning.end } : null;
+}
+
+/** One line: "בוקר 05:35–08:05". */
+export function describeMorningWindow(r: TimeRange): LocalizedText {
+  const span = `${r.start}–${r.end}`;
+  return { he: `בוקר ${span}`, en: `Morning ${span}` };
+}
+
+/**
  * One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)",
  * or for a morning-only prep "בוקר 05:35–08:05 (מומלץ)".
  */

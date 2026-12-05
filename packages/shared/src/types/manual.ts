@@ -62,6 +62,25 @@ export interface ManualTimerReminder {
   notes?: LocalizedText;
 }
 
+/** Constants for the horsetail-tea calculator (kept in the manual JSON). */
+export interface HorsetailTeaParams {
+  defaultWaterLiters: number;
+  /** Grams of dried horsetail for 1 liter of water. */
+  gramsPerLiter: number;
+  /** Grams are rounded up to this step. */
+  roundGramsTo: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
+}
+
+/** Liters of water → grams of dried horsetail. */
+export interface ManualHorsetailTeaCalculatorWidget {
+  type: 'calculator';
+  kind: 'horsetail-tea';
+  params: HorsetailTeaParams;
+  note?: LocalizedText;
+}
+
 /** Constants for the compost-tea calculator (kept in the manual JSON). */
 export interface CompostTeaParams {
   defaultWaterLiters: number;
@@ -338,6 +357,11 @@ export interface ManualTimingCheckWidget {
   hours?: ManualWorkHours;
   /** SOWING with a fixed day type (green manure: leaf): no crop to choose. */
   element?: DayType;
+  /**
+   * Hours only, with no day rule (horsetail tea): the morning window of this
+   * morning-only prep (utils/prepHours.ts). Used without prepCode / activity.
+   */
+  morningHoursOf?: PrepCode;
 }
 
 /** Afternoon hours for garden work, kept in the manual JSON. */
@@ -566,6 +590,7 @@ export type ManualWidget =
   | ManualCompostRatioCalculatorWidget
   | ManualSeedRateCalculatorWidget
   | ManualCompostTeaCalculatorWidget
+  | ManualHorsetailTeaCalculatorWidget
   | ManualPlantFermentCalculatorWidget
   | ManualDilutionCalculatorWidget
   | ManualFermentTrackerWidget
@@ -784,6 +809,15 @@ export interface ManualHoursResponse {
   /** null: no garden location, or no sunrise / sunset that day. */
   hours: DayHours | null;
   maxTempC: number | null;
+}
+
+/** GET /api/manuals/:slug/morning — morning hours for a manual with no day rule. */
+export interface ManualMorningResponse {
+  gardenId: string;
+  timezone: string;
+  locationName: string | null;
+  /** Today and tomorrow; window null: no location, or no sunrise that day. */
+  days: Array<{ date: string; window: TimeRange | null }>;
 }
 
 /** GET /api/manuals/:slug/day?date= */

@@ -25,6 +25,8 @@ import {
   isValidReminderEnd,
   timerReminderRow,
   fermentCheckRow,
+  morningOnlyWindow,
+  type ManualMorningResponse,
   isValidFermentStart,
   type Crop,
   type DayType,
@@ -317,6 +319,35 @@ manualsRouter.get('/:slug/hours', verifyToken, async (req, res) => {
     res.json(body);
   } catch (err: any) {
     console.error('[GET /api/manuals/:slug/hours]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
+// GET /api/manuals/:slug/morning?gardenId= — today's and tomorrow's morning window
+// for a timingCheck with hours and no day rule (horsetail-tea: morningHoursOf).
+manualsRouter.get('/:slug/morning', verifyToken, async (req, res) => {
+  const manual = getManualFor(req.params.slug, req.user!.email);
+  if (!manual) return res.status(404).json({ error: 'manual_not_found' });
+  const prep = manualWidgetsOfType(manual, 'timingCheck').find(w => w.morningHoursOf)?.morningHoursOf;
+  if (!prep) return res.status(400).json({ error: 'manual_has_no_hours' });
+  try {
+    const g = await loadGarden(req, req.query.gardenId);
+    if ('error' in g) return res.status(g.status).json({ error: g.error });
+    const zone = getGardenZone(g.garden);
+    const today = localTodayISO(zone.timezone);
+    const coords = gardenSunCoords(g.garden, zone.timezone);
+    const body: ManualMorningResponse = {
+      gardenId: g.garden.id,
+      timezone: zone.timezone,
+      locationName: g.garden.location_name ?? null,
+      days: [today, addDaysISO(today, 1)].map(date => ({
+        date,
+        window: coords ? morningOnlyWindow(prep, date, coords.lat, coords.lon, zone.timezone) : null,
+      })),
+    };
+    res.json(body);
+  } catch (err: any) {
+    console.error('[GET /api/manuals/:slug/morning]', err?.message);
     res.status(500).json({ error: 'internal_error' });
   }
 });

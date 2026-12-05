@@ -8,6 +8,7 @@ import type {
   ManualScheduleSaved,
   ManualDayResponse,
   ManualHoursResponse,
+  ManualMorningResponse,
 } from '@gina-haya/shared';
 
 export const manualsApi = {
@@ -37,6 +38,13 @@ export const manualsApi = {
   hours: (slug: string, date: string, token: string, gardenId?: string | null) =>
     api.get<ManualHoursResponse>(
       `/api/manuals/${encodeURIComponent(slug)}/hours?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
+      token,
+    ),
+
+  /** Today's and tomorrow's morning window (a timingCheck with no day rule). */
+  morning: (slug: string, token: string, gardenId?: string | null) =>
+    api.get<ManualMorningResponse>(
+      `/api/manuals/${encodeURIComponent(slug)}/morning${gardenId ? `?gardenId=${encodeURIComponent(gardenId)}` : ''}`,
       token,
     ),
 

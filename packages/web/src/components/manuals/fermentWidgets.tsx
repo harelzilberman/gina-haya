@@ -178,13 +178,15 @@ export function DilutionWidget({ widget, slug, lang }: { widget: ManualDilutionC
   return (
     <div className="mp-widget">
       <h4>{he ? 'איך מהלים?' : 'How to dilute?'}</h4>
-      <div className="mp-row" style={{ justifyContent: 'flex-start', marginBottom: 10 }} role="group">
-        {p.options.map(o => (
-          <button key={o.id} type="button" className={`mp-chip ${option.id === o.id ? 'is-on' : ''}`} aria-pressed={option.id === o.id} onClick={() => setOptionId(o.id)}>
-            {o.label[lang]} <bdi dir="ltr">{o.concentrateParts}:{o.waterParts}</bdi>
-          </button>
-        ))}
-      </div>
+      {p.options.length > 1 && (
+        <div className="mp-row" style={{ justifyContent: 'flex-start', marginBottom: 10 }} role="group">
+          {p.options.map(o => (
+            <button key={o.id} type="button" className={`mp-chip ${option.id === o.id ? 'is-on' : ''}`} aria-pressed={option.id === o.id} onClick={() => setOptionId(o.id)}>
+              {o.label[lang]} <bdi dir="ltr">{o.concentrateParts}:{o.waterParts}</bdi>
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mp-calc-row">
         <label htmlFor="mp-dilution-volume">{he ? 'כמות מוכנה (ליטר)' : 'Finished amount (L)'}</label>
         <input

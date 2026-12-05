@@ -9,6 +9,8 @@ exports.afternoonWindow = afternoonWindow;
 exports.describeAfternoonWindow = describeAfternoonWindow;
 exports.describeDayHours = describeDayHours;
 exports.prepDayHours = prepDayHours;
+exports.morningOnlyWindow = morningOnlyWindow;
+exports.describeMorningWindow = describeMorningWindow;
 exports.describePrepDayHours = describePrepDayHours;
 exports.describePrepStirHint = describePrepStirHint;
 exports.describePrepTaskNote = describePrepTaskNote;
@@ -124,6 +126,22 @@ function prepDayHours(prep, date, latitude, longitude, timeZone) {
         },
         morning: { start: day.sunrise, end: morningEnd },
     };
+}
+/**
+ * The window of a morning-only prep on `date`, for work that borrows the hours
+ * without the prep's day rule (horsetail tea uses BD 501's). Null for a prep
+ * with another profile, and as in prepDayHours.
+ */
+function morningOnlyWindow(prep, date, latitude, longitude, timeZone) {
+    if (exports.PREP_HOURS_RULES[prep]?.profile !== 'morning')
+        return null;
+    const hours = prepDayHours(prep, date, latitude, longitude, timeZone);
+    return hours ? { start: hours.morning.start, end: hours.morning.end } : null;
+}
+/** One line: "בוקר 05:35–08:05". */
+function describeMorningWindow(r) {
+    const span = `${r.start}–${r.end}`;
+    return { he: `בוקר ${span}`, en: `Morning ${span}` };
 }
 /**
  * One line: "אחר הצהריים 14:20–16:50 (מומלץ) · בוקר 06:20–08:20 (אפשרי גם)",

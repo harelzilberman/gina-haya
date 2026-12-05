@@ -27,6 +27,7 @@ export * from './constants/manualActivities';
 export * from './utils/compostVolume';
 export * from './utils/compostRatio';
 export * from './utils/compostTea';
+export * from './utils/horsetailTea';
 export * from './utils/manualTimer';
 export * from './utils/savedStart';
 export * from './utils/dilution';

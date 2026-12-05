@@ -43,6 +43,7 @@ __exportStar(require("./constants/manualActivities"), exports);
 __exportStar(require("./utils/compostVolume"), exports);
 __exportStar(require("./utils/compostRatio"), exports);
 __exportStar(require("./utils/compostTea"), exports);
+__exportStar(require("./utils/horsetailTea"), exports);
 __exportStar(require("./utils/manualTimer"), exports);
 __exportStar(require("./utils/savedStart"), exports);
 __exportStar(require("./utils/dilution"), exports);
