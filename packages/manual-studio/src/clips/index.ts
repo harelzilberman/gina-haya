@@ -17,6 +17,7 @@ import {
 import { TeaGather, TeaSetup, TeaBrew, TeaApply, TeaDone } from './tea';
 import { NettleGather, NettleCut, NettleFerment, NettleUse, NettleDone } from './nettle';
 import { HorsetailGather, HorsetailBoil, HorsetailCool, HorsetailApply, HorsetailDone } from './horsetail';
+import { CppGather, CppTiming, CppDose, CppApply, CppDone } from './cppapply';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -92,4 +93,10 @@ export const CLIPS: Record<string, React.FC> = {
   'horsetail-cool':   HorsetailCool,
   'horsetail-apply':  HorsetailApply,
   'horsetail-done':   HorsetailDone,
+  // cpp-apply (the stirring step reuses bd500-stir)
+  'cpp-gather': CppGather,
+  'cpp-timing': CppTiming,
+  'cpp-dose':   CppDose,
+  'cpp-apply':  CppApply,
+  'cpp-done':   CppDone,
 };
