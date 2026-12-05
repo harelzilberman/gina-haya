@@ -16,6 +16,7 @@ import {
 } from './greenmanure';
 import { TeaGather, TeaSetup, TeaBrew, TeaApply, TeaDone } from './tea';
 import { NettleGather, NettleCut, NettleFerment, NettleUse, NettleDone } from './nettle';
+import { HorsetailGather, HorsetailBoil, HorsetailCool, HorsetailApply, HorsetailDone } from './horsetail';
 
 /**
  * Clip registry: composition id (= "clip" in the manual JSON) → component.
@@ -85,4 +86,10 @@ export const CLIPS: Record<string, React.FC> = {
   'nettle-ferment': NettleFerment,
   'nettle-use':     NettleUse,
   'nettle-done':    NettleDone,
+  // horsetail-tea
+  'horsetail-gather': HorsetailGather,
+  'horsetail-boil':   HorsetailBoil,
+  'horsetail-cool':   HorsetailCool,
+  'horsetail-apply':  HorsetailApply,
+  'horsetail-done':   HorsetailDone,
 };
