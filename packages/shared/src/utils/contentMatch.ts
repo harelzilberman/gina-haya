@@ -101,6 +101,8 @@ export interface ContentItem {
   url: string;
   /** Manual poster / article hero image, or null. */
   image: string | null;
+  /** Extra match words chosen by the editor (articles.json "keywords"); not shown. */
+  keywords?: string[];
 }
 
 export interface ScoredContentItem extends ContentItem {
@@ -116,6 +118,8 @@ export interface ArticleSource {
   metaDescriptionEn?: string | null;
   images?: { hero?: string | null } | null;
   tags?: string[];
+  /** Extra words a task or search should find this article by (he + en). */
+  keywords?: string[];
 }
 
 export function articleToContentItem(a: ArticleSource): ContentItem {
@@ -127,6 +131,7 @@ export function articleToContentItem(a: ArticleSource): ContentItem {
     tags: (a.tags ?? []).filter(isContentTag),
     url: `/articles/${a.id}`,
     image: a.images?.hero ?? null,
+    ...(a.keywords?.length ? { keywords: a.keywords } : {}),
   };
 }
 
@@ -157,6 +162,8 @@ const SCORE = {
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
+  /** A word from the item's own keywords (on top of a title / summary hit). */
+  itemKeyword: 4,
   summaryToken: 1,
   /** Prefix match while typing (search only). */
   titlePrefix: 2,
@@ -174,6 +181,7 @@ interface ItemIndex {
   title: Set<string>;
   titleList: string[];
   summary: Set<string>;
+  keywords: Set<string>;
 }
 
 function indexItem(item: ContentItem): ItemIndex {
@@ -183,6 +191,7 @@ function indexItem(item: ContentItem): ItemIndex {
     title: new Set(titleList),
     titleList,
     summary: new Set([...contentTokens(item.summary.he), ...contentTokens(item.summary.en)]),
+    keywords: new Set((item.keywords ?? []).flatMap(k => contentTokens(k))),
   };
 }
 
@@ -196,6 +205,7 @@ function textScore(ix: ItemIndex, tokens: string[], textTags: ContentTag[], pref
     if (ix.title.has(t)) score += SCORE.titleToken;
     else if (prefixLast && i === tokens.length - 1 && t.length >= 2 && ix.titleList.some(w => w.startsWith(t))) score += SCORE.titlePrefix;
     if (ix.summary.has(t)) score += SCORE.summaryToken;
+    if (ix.keywords.has(t)) score += SCORE.itemKeyword;
   });
   return score;
 }

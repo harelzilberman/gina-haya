@@ -21,6 +21,8 @@ export interface ContentItem {
     url: string;
     /** Manual poster / article hero image, or null. */
     image: string | null;
+    /** Extra match words chosen by the editor (articles.json "keywords"); not shown. */
+    keywords?: string[];
 }
 export interface ScoredContentItem extends ContentItem {
     score: number;
@@ -36,6 +38,8 @@ export interface ArticleSource {
         hero?: string | null;
     } | null;
     tags?: string[];
+    /** Extra words a task or search should find this article by (he + en). */
+    keywords?: string[];
 }
 export declare function articleToContentItem(a: ArticleSource): ContentItem;
 export declare function manualToContentItem(m: {

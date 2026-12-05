@@ -22,7 +22,8 @@ function getLang(raw: unknown): 'he' | 'en' {
 }
 
 function toResponse(items: ScoredContentItem[]) {
-  return items.map(({ score: _score, ...item }) => item);
+  // keywords are match hints only, not part of the response
+  return items.map(({ score: _score, keywords: _keywords, ...item }) => item);
 }
 
 // GET /api/content/related?taskId=&lang= — up to 3 manuals / articles for one of the caller's tasks

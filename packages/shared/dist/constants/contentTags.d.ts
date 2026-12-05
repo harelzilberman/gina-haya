@@ -23,7 +23,7 @@ export declare const CONTENT_TAGS: {
     readonly pests: {
         readonly he: "מזיקים";
         readonly en: "Pests";
-        readonly keywords: readonly ["מזיקים", "מזיק", "הדברה", "כנימות", "כנימה", "חרקים", "שבלולים", "חילזונות", "זבוב לבן", "נים", "pests", "pest", "aphids", "pest control"];
+        readonly keywords: readonly ["מזיקים", "מזיק", "הדברה", "כנימות", "כנימה", "חרקים", "שבלולים", "חילזונות", "זבוב לבן", "נים", "תרסיס שום", "פייחת", "טל דבש", "אקריות", "תריפסים", "כנימות עש", "pests", "pest", "aphids", "pest control", "garlic spray", "sooty mold", "honeydew"];
     };
     readonly fertilizer: {
         readonly he: "דישון";

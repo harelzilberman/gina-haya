@@ -126,6 +126,28 @@ const manuals = [
   assert.equal(bd[0].type, 'manual');
 }
 
+// Garlic / aphid / sooty-mold tasks → the garlic-spray article first
+{
+  const garlic = articles.find(a => a.slug === 'garlic-spray');
+  assert.ok(garlic, 'garlic-spray is a visible article');
+  assert.deepEqual(garlic!.tags, ['pests']);
+  assert.ok(garlic!.keywords?.includes('פייחת'), 'article keywords reach the content item');
+  for (const word of ['פייחת', 'טל דבש', 'תרסיס שום']) {
+    assert.ok(tagsInText(normalizeForMatch(word)).includes('pests'), `${word} → pests tag`);
+  }
+  for (const title of ['שום', 'תרסיס שום', 'להכין תרסיס שום לוורדים', 'כנימות על הלימון', 'פייחת על העץ', 'לנקות טל דבש מהעלים', 'Garlic spray for aphids']) {
+    const r = relatedContentForTask({ title, type: 'custom', category: 'general' }, articles, manuals);
+    assert.equal(r[0]?.slug, 'garlic-spray', `${title} → garlic-spray first, got ${r.map(x => `${x.slug}:${x.score}`).join(', ')}`);
+  }
+  // Other pest tasks keep their own articles
+  const traps = relatedContentForTask({ title: 'לתלות מלכודות צהובות', type: 'custom' }, articles, manuals);
+  assert.equal(traps[0].slug, 'yellow-traps');
+  const neem = relatedContentForTask({ title: 'ריסוס שמן נים', type: 'custom' }, articles, manuals);
+  assert.equal(neem[0].slug, 'neem-oil');
+  // Search finds it by a keyword that is not in its title
+  assert.equal(searchContent('פייחת', [...manuals, ...articles])[0]?.slug, 'garlic-spray');
+}
+
 // ── searchContent ───────────────────────────────────────────────────────────
 {
   const r = searchContent('קומפוסט', [...manuals, ...articles]);

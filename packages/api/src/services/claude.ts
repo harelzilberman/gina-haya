@@ -84,6 +84,7 @@ const ARTICLE_INDEX = `
 - beneficial-beetles → חיפושיות טובות / Beneficial Beetles
 - yellow-traps → מלכודות צהובות / Yellow Sticky Traps
 - companion-plants → צמחי מלווים להדברה / Companion Plants
+- garlic-spray → תרסיס שום טבעי / Natural Garlic Spray
 
 ## קומפוסט / Compost
 - compost-pile → ערימת קומפוסט / Compost Pile

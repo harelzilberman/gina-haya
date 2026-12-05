@@ -88,6 +88,7 @@ function articleToContentItem(a) {
         tags: (a.tags ?? []).filter(contentTags_1.isContentTag),
         url: `/articles/${a.id}`,
         image: a.images?.hero ?? null,
+        ...(a.keywords?.length ? { keywords: a.keywords } : {}),
     };
 }
 function manualToContentItem(m, posterUrl) {
@@ -112,6 +113,8 @@ const SCORE = {
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
+    /** A word from the item's own keywords (on top of a title / summary hit). */
+    itemKeyword: 4,
     summaryToken: 1,
     /** Prefix match while typing (search only). */
     titlePrefix: 2,
@@ -129,6 +132,7 @@ function indexItem(item) {
         title: new Set(titleList),
         titleList,
         summary: new Set([...contentTokens(item.summary.he), ...contentTokens(item.summary.en)]),
+        keywords: new Set((item.keywords ?? []).flatMap(k => contentTokens(k))),
     };
 }
 function textScore(ix, tokens, textTags, prefixLast) {
@@ -147,6 +151,8 @@ function textScore(ix, tokens, textTags, prefixLast) {
             score += SCORE.titlePrefix;
         if (ix.summary.has(t))
             score += SCORE.summaryToken;
+        if (ix.keywords.has(t))
+            score += SCORE.itemKeyword;
     });
     return score;
 }

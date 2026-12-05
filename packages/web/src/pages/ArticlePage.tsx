@@ -4,6 +4,32 @@ import ReactMarkdown from 'react-markdown';
 import { useTranslation } from 'react-i18next';
 import { ARTICLES } from '../data/articlesIndex';
 import { EN_HEADING } from '../styles/fonts';
+import { visibleManuals } from '../components/manuals/useVisibleManual';
+import { useAuthStore } from '../stores/authStore';
+
+/**
+ * Article HTML marks a link to a guided manual with data-manual="<slug>" and
+ * the hidden attribute. Show it only when the viewer may open that manual
+ * (in the manuals index; drafts admin-only), then re-fit the iframe height.
+ */
+function revealManualLinks(iframe: HTMLIFrameElement, token: string | undefined) {
+  const doc = iframe.contentDocument;
+  if (!doc) return;
+  const marked = Array.from(doc.querySelectorAll<HTMLElement>('[data-manual]'));
+  if (marked.length === 0) return;
+  visibleManuals(token)
+    .then(list => {
+      const slugs = new Set(list.map(m => m.slug));
+      let shown = false;
+      for (const el of marked) {
+        if (slugs.has(el.dataset.manual ?? '')) { el.hidden = false; shown = true; }
+      }
+      if (shown && iframe.contentWindow) {
+        iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
+      }
+    })
+    .catch(() => { /* stay hidden */ });
+}
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
 const PAGE_BG  = '#050c05';
@@ -367,6 +393,7 @@ export function ArticlePage() {
   const { slug }  = useParams<{ slug: string }>();
   const navigate  = useNavigate();
   const { i18n }  = useTranslation();
+  const token     = useAuthStore(s => s.session?.access_token);
   const lang: 'he' | 'en' = i18n.language === 'en' ? 'en' : 'he';
   const isRTL = lang === 'he';
 
@@ -561,6 +588,7 @@ export function ArticlePage() {
               iframe.style.height = iframe.contentWindow.document.body.scrollHeight + 'px';
               iframe.contentWindow.scrollTo(0, 0);
               iframe.contentWindow.addEventListener('scroll', handleIframeScroll);
+              revealManualLinks(iframe, token);
             }
           }}
           title={entry?.titleHe ?? ''}
