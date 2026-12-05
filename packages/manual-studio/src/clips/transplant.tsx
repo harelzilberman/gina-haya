@@ -24,8 +24,8 @@ export const TransplantGather: React.FC = () => {
   const { p } = useLoop();
   const pop = (i: number) => 1 + 0.07 * bump(p, (i + 0.5) / 3, 0.1);
   return (
-    <Scene mood="afternoon" light={{ x: 860, y: 200 }}>
-      <Motes count={14} area={[80, 120, 920, 420]} />
+    <Scene mood="afternoon" light={{ x: 860, y: 200 }} overlay={<Chupchu x={250} y={270} size={250} />}>
+      <Motes count={14} area={[420, 120, 600, 420]} />
       {/* a wooden plank to lay things on */}
       <g filter="url(#shadow)">
         <path d="M 60 830 L 1010 800 L 1030 890 L 40 925 Z" fill={C.woodLight} />

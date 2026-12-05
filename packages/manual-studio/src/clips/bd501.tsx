@@ -45,8 +45,8 @@ export const Bd501Gather: React.FC = () => {
   const { p } = useLoop();
   const pop = (i: number) => 1 + 0.07 * bump(p, (i + 0.5) / 3, 0.09);
   return (
-    <Scene mood="dawn" light={{ x: 690, y: 540 }} sky={<Sun id="gs" cx={690} cy={612} r={70} warm={1} />}>
-      <Motes count={12} area={[80, 120, 920, 440]} color="#fff6d8" />
+    <Scene mood="dawn" light={{ x: 690, y: 540 }} sky={<Sun id="gs" cx={690} cy={612} r={70} warm={1} />} overlay={<Chupchu x={250} y={270} size={250} />}>
+      <Motes count={12} area={[420, 120, 600, 440]} color="#fff6d8" />
       {/* a wooden plank to lay things on */}
       <g filter="url(#shadow)">
         <path d="M 90 820 L 990 790 L 1010 880 L 70 915 Z" fill={C.woodLight} />

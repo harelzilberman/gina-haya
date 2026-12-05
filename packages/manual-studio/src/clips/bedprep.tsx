@@ -19,8 +19,8 @@ export const BedprepGather: React.FC = () => {
     <g transform={`translate(${x} ${y}) scale(${s}) translate(${-x} ${-y})`}>{el}</g>
   );
   return (
-    <Scene mood="afternoon" light={{ x: 860, y: 200 }}>
-      <Motes count={14} area={[80, 120, 920, 480]} />
+    <Scene mood="afternoon" light={{ x: 860, y: 200 }} overlay={<Chupchu x={250} y={270} size={250} />}>
+      <Motes count={14} area={[420, 120, 600, 480]} />
       <SoilBed id="gb" x={560} y={760} w={520} h={340} />
       {at(210, 830, pop(0, 4), <CompostPile id="gp" x={210} y={840} w={380} h={220} />)}
       {at(800, 820, pop(1, 4), <DiggingFork x={800} y={800} rotate={6} scale={0.9} />)}

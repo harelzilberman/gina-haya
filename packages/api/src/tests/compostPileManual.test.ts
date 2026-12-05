@@ -57,7 +57,7 @@ async function main() {
 
   const resolved = resolveManual(manual);
   assert.ok(resolved.ambience!.musicUrls.length > 0);
-  assert.ok(resolved.steps.every(s => s.sound!.layerUrls.length > 0 && s.clipUrl.endsWith(`clips/${s.clip}.mp4`)));
+  assert.ok(resolved.steps.every(s => s.sound!.layerUrls.length > 0 && s.clipUrl.split('?')[0].endsWith(`clips/${s.clip}.mp4`)));
   assert.ok(resolved.steps.at(-1)!.sound!.oneShotUrl);
 
   const today = localTodayISO('Asia/Jerusalem');

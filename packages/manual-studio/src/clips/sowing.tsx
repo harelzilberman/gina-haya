@@ -16,7 +16,7 @@ import { TAU, bump, clamp01, fract, lerp, rand, smoothstep, useLoop, wave } from
 export const SowingDays: React.FC = () => {
   const { p } = useLoop();
   const cx = 540;
-  const cy = 400;
+  const cy = 450;
   const rx = 345;
   const ry = 112;
   const tilt = (-7 * Math.PI) / 180;
@@ -61,7 +61,7 @@ export const SowingDays: React.FC = () => {
     />
   );
   return (
-    <Scene mood="dusk" light={{ x: cx, y: cy }}>
+    <Scene mood="dusk" light={{ x: cx, y: cy }} overlay={<Chupchu x={240} y={235} size={220} />}>
       {/* stars */}
       {Array.from({ length: 34 }, (_, i) => {
         const tw = 0.5 + 0.5 * wave(p, 2, rand(i + 2400));

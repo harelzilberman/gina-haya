@@ -61,9 +61,9 @@ export const GreenmanureGather: React.FC = () => {
   const { p } = useLoop();
   const bowl = { x: 540, y: 932, w: 320 };
   return (
-    <Scene mood="afternoon" light={{ x: 860, y: 200 }}>
+    <Scene mood="afternoon" light={{ x: 860, y: 200 }} overlay={<Chupchu x={250} y={270} size={250} />}>
       <Meadow id="gg" />
-      <Motes count={14} area={[80, 100, 920, 420]} />
+      <Motes count={14} area={[420, 100, 600, 420]} />
       {SACK_KINDS.map((kind, i) => {
         // the poster (frame 0) lights the first sack
         const glow = bump(p, i / 4, 0.14);

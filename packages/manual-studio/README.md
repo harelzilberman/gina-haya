@@ -44,7 +44,8 @@ The scripts also read `packages/api/.env` for `SUPABASE_URL` /
 4. **Voice** — local Chatterbox pipeline, see "Voice (local)" below. Lines without a
    chosen take simply have no voice; the player works without it.
 5. **Upload** — `pnpm --filter @gina-haya/manual-studio upload [id ...]` → bucket
-   `manuals/clips/` (the bucket is created, public, if missing).
+   `manuals/clips/` (the bucket is created, public, if missing). Commit
+   `packages/shared/data/manuals/clips.json` (clients add `?v=<hash>`).
 6. **Publish** — commit the JSON (with the voice paths), check it on `/manuals/<slug>`
    as the admin, then set `needsReview: false` and deploy the API.
 

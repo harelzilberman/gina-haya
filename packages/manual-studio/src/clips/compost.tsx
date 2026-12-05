@@ -24,9 +24,9 @@ export const CompostGather: React.FC = () => {
   const green = { x: 290, y: 880, w: 430, h: 260 };
   const brown = { x: 800, y: 870, w: 450, h: 280 };
   return (
-    <Scene mood="afternoon" light={{ x: 860, y: 200 }}>
+    <Scene mood="afternoon" light={{ x: 860, y: 200 }} overlay={<Chupchu x={250} y={235} size={220} />}>
       <Meadow id="cg" />
-      <Motes count={14} area={[80, 120, 920, 420]} />
+      <Motes count={14} area={[420, 120, 600, 420]} />
       {scaleAt(green.x, green.y, pop(0), <MaterialHeap id="cgg" {...green} kind="green" seed={1} />)}
       {scaleAt(brown.x, brown.y, pop(1), <MaterialHeap id="cgb" {...brown} kind="brown" seed={2} />)}
       {/* a few more clippings and dry leaves drifting down onto their heaps */}
@@ -37,7 +37,7 @@ export const CompostGather: React.FC = () => {
         const land = domeTop(heap.x, heap.y, heap.w, heap.h, 0.3 + 0.4 * rand(i + 3100));
         const fall = smoothstep(0, 0.8, t);
         const x = land.x + wave(t, 1, rand(i + 3110)) * 30 * (1 - fall);
-        const y = lerp(260 + rand(i + 3120) * 60, land.y + 4, fall);
+        const y = lerp(410 + rand(i + 3120) * 60, land.y + 4, fall);
         const o = Math.min(1, t * 6) * (1 - smoothstep(0.85, 1, t));
         return (
           <g key={i} opacity={o}>

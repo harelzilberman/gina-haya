@@ -34,13 +34,26 @@ import { db } from '../db/client';
 
 const MANUALS_DIR = path.resolve(__dirname, '../../../shared/data/manuals');
 
-let cache: { index: ManualIndexEntry[]; bySlug: Map<string, Manual>; sounds: SoundManifest } | null = null;
+/** Clip file name ("<clipId>.mp4" / ".jpg") → content hash. */
+type ClipManifest = Record<string, string>;
+
+let cache: { index: ManualIndexEntry[]; bySlug: Map<string, Manual>; sounds: SoundManifest; clips: ClipManifest } | null = null;
 
 /** data/manuals/sounds.json (written by manual-studio's sound:build); {} when absent. */
 function loadSoundManifest(): SoundManifest {
   try {
     const raw = JSON.parse(fs.readFileSync(path.join(MANUALS_DIR, 'sounds.json'), 'utf8')) as unknown;
     return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as SoundManifest : {};
+  } catch {
+    return {};
+  }
+}
+
+/** data/manuals/clips.json (written by manual-studio's upload); {} when absent. */
+function loadClipManifest(): ClipManifest {
+  try {
+    const raw = JSON.parse(fs.readFileSync(path.join(MANUALS_DIR, 'clips.json'), 'utf8')) as unknown;
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as ClipManifest : {};
   } catch {
     return {};
   }
@@ -66,6 +79,7 @@ function load() {
     index: [...index].sort((a, b) => a.order - b.order).filter(e => bySlug.has(e.slug)),
     bySlug,
     sounds: loadSoundManifest(),
+    clips: loadClipManifest(),
   };
   return cache;
 }
@@ -149,7 +163,8 @@ export function calendarTarget(manual: Manual): CalendarTarget {
 }
 
 // ── Storage URLs ─────────────────────────────────────────────────────────────
-// Public bucket "manuals": clips/<clipId>.mp4 + clips/<clipId>.jpg (poster),
+// Public bucket "manuals": clips/<clipId>.mp4 + clips/<clipId>.jpg (poster;
+// hashes of re-uploaded clips in data/manuals/clips.json),
 // sound/<name>.mp3 (+ -2, -3 … versions; listed in data/manuals/sounds.json),
 // voice/<lang>/<slug>/<stepId>-<hash>.mp3 (paths stored in the manual JSON).
 
@@ -164,8 +179,15 @@ export function manualAssetUrl(storagePath: string): string {
   return `${storageBase()}/${storagePath.replace(/^\//, '')}`;
 }
 
-export const clipUrl   = (clipId: string) => manualAssetUrl(`clips/${clipId}.mp4`);
-export const posterUrl = (clipId: string) => manualAssetUrl(`clips/${clipId}.jpg`);
+/** clips/<name>, cache-busted with ?v=<hash> when the manifest knows the file. */
+function clipAssetUrl(name: string): string {
+  const url = manualAssetUrl(`clips/${name}`);
+  const hash = load().clips[name];
+  return hash ? `${url}?v=${encodeURIComponent(hash)}` : url;
+}
+
+export const clipUrl   = (clipId: string) => clipAssetUrl(`${clipId}.mp4`);
+export const posterUrl = (clipId: string) => clipAssetUrl(`${clipId}.jpg`);
 
 export function listManualsFor(viewerEmail: string | null | undefined): ManualListItem[] {
   const { index, bySlug } = load();
