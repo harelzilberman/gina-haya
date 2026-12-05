@@ -42,6 +42,8 @@ __exportStar(require("./utils/taskHygiene"), exports);
 __exportStar(require("./constants/manualActivities"), exports);
 __exportStar(require("./utils/compostVolume"), exports);
 __exportStar(require("./utils/compostRatio"), exports);
+__exportStar(require("./utils/compostTea"), exports);
+__exportStar(require("./utils/manualTimer"), exports);
 __exportStar(require("./utils/seasonMix"), exports);
 __exportStar(require("./utils/soilTest"), exports);
 __exportStar(require("./utils/garlicRecipe"), exports);

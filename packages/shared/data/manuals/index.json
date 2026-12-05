@@ -95,5 +95,18 @@
     "stepCount": 6,
     "estimatedMinutes": 60,
     "order": 8
+  },
+  {
+    "slug": "compost-tea",
+    "tags": ["compost", "fertilizer", "soil", "pests"],
+    "title": {
+      "he": "הכנת תה קומפוסט מאוורר",
+      "en": "Brewing aerated compost tea"
+    },
+    "category": "fertilizer",
+    "stepCount": 5,
+    "estimatedMinutes": 30,
+    "extraTime": { "he": "+24–36 שעות בישול", "en": "+24–36 hours brewing" },
+    "order": 9
   }
 ]

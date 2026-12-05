@@ -20,6 +20,10 @@ import {
   resolveSeasonTasks,
   findSeasonOption,
   tasksNeedSeason,
+  manualWidgetsOfType,
+  hasReminder,
+  isValidReminderEnd,
+  timerReminderRow,
   type Crop,
   type DayType,
   type ManualHoursResponse,
@@ -311,6 +315,49 @@ manualsRouter.get('/:slug/hours', verifyToken, async (req, res) => {
     res.json(body);
   } catch (err: any) {
     console.error('[GET /api/manuals/:slug/hours]', err?.message);
+    res.status(500).json({ error: 'internal_error' });
+  }
+});
+
+// POST /api/manuals/:slug/reminder { gardenId?, endsAt, lang? }
+// One task on the day a running timer ends (compost-tea: the tea is ready), with
+// the time of day in its notes. endsAt is an ISO instant within the timer's length
+// from now. No day check: the tea is ready when it is ready.
+manualsRouter.post('/:slug/reminder', verifyToken, async (req, res) => {
+  const manual = getManualFor(req.params.slug, req.user!.email);
+  if (!manual) return res.status(404).json({ error: 'manual_not_found' });
+  const timer = manualWidgetsOfType(manual, 'timer').find(hasReminder);
+  if (!timer) return res.status(400).json({ error: 'manual_has_no_reminder' });
+  const lang: 'he' | 'en' = req.body?.lang === 'en' ? 'en' : 'he';
+  const endsAt = typeof req.body?.endsAt === 'string' ? Date.parse(req.body.endsAt) : NaN;
+  if (!isValidReminderEnd(endsAt, Date.now(), timer.durationSec)) {
+    return res.status(400).json({ error: 'invalid_ends_at' });
+  }
+
+  try {
+    const g = await loadGarden(req, req.body?.gardenId);
+    if ('error' in g) return res.status(g.status).json({ error: g.error });
+    const zone = getGardenZone(g.garden);
+    const row = timerReminderRow(timer.reminder, new Date(endsAt), zone.timezone, lang, `/manuals/${manual.slug}`);
+    const { data: task, error } = await db
+      .from('garden_tasks')
+      .insert({
+        user_id:       req.user!.id,
+        status:        'pending',
+        priority:      'medium',
+        source_action: manualTaskSource(manual.slug),
+        ...row,
+      })
+      .select()
+      .single();
+    if (error) {
+      console.error('[POST /api/manuals/:slug/reminder] insert failed:', error.message, error.code);
+      return res.status(500).json({ error: 'internal_error' });
+    }
+    const body: ManualScheduleSaved = { saved: true, task, warning: null };
+    res.status(201).json(body);
+  } catch (err: any) {
+    console.error('[POST /api/manuals/:slug/reminder]', err?.message);
     res.status(500).json({ error: 'internal_error' });
   }
 });

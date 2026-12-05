@@ -1,0 +1,142 @@
+{
+  "slug": "compost-tea",
+  "tags": ["compost", "fertilizer", "soil", "pests"],
+  "version": 1,
+  "needsReview": true,
+  "category": "fertilizer",
+  "title": {"he": "הכנת תה קומפוסט מאוורר", "en": "Brewing aerated compost tea"},
+  "summary": {
+    "he": "מבשלים קומפוסט טוב במים עם בועות אוויר יום-יומיים, ומשקים או מרססים מיד כשהתה מוכן.",
+    "en": "Brew good compost in water with air bubbles for a day or two, then water or spray as soon as the tea is ready."
+  },
+  "estimatedMinutes": 30,
+  "ambience": {"music": "music-bed"},
+  "review": {
+    "notes": "VALUES TO REVIEW: compost 1:10 by volume; 1 tablespoon of molasses per 10 L (optional); default 15 L of water in a 20 L bucket; tap water left open 24 hours; brewing 18–25 °C for 24–36 hours (timer: 24 h); use within 4 hours; soil: undiluted; leaves: 1 part tea to 3 parts water, strained; next brew after 14 days. The app's compost-tea article differs: 2–3 cups of compost and 1–2 tablespoons of molasses or honey per 10 L, soil diluted 1:5 (1:10 for seedlings). The text says nothing about food safety on edible leaves. Letting tap water stand removes chlorine but not chloramine.",
+    "sources": [
+      "The app's compost-tea article (agrees on brewing 24–36 hours, use within 4 hours, and fits the 14-day repeat). No published source has been checked for these quantities."
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {"he": "מה צריך", "en": "What you need"},
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נבשל תה לאדמה: מים, קומפוסט טוב והרבה אוויר.",
+        "en": "Hello-hello! Today we'll brew tea for the soil: water, good compost and lots of air."
+      },
+      "sound": {"layer": "birds-morning"},
+      "clip": "tea-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {"icon": "🪣", "text": {"he": "דלי של 20 ליטר", "en": "A 20-liter bucket"}},
+          {"icon": "🌧️", "text": {"he": "מים בלי כלור: מי גשם, או מי ברז שעמדו פתוחים 24 שעות", "en": "Water without chlorine: rainwater, or tap water left open for 24 hours"}},
+          {"icon": "🪱", "text": {"he": "קומפוסט בשל או ורמיקומפוסט", "en": "Mature compost or vermicompost"}},
+          {"icon": "🧦", "text": {"he": "שקית רשת או גרב ניילון ישנה", "en": "A mesh bag or an old nylon stocking"}},
+          {"icon": "🫧", "text": {"he": "משאבת אוויר לאקווריום עם אבן אוויר", "en": "An aquarium air pump with an air stone"}},
+          {"icon": "🍯", "text": {"he": "מולסה לא מגופרתת (לא חובה)", "en": "Unsulphured molasses (optional)"}},
+          {"icon": "🧺", "text": {"he": "מסננת", "en": "A strainer"}}
+        ]
+      }
+    },
+    {
+      "id": "setup",
+      "title": {"he": "מכינים את המבשלה", "en": "Set up the brewer"},
+      "chupchuLine": {
+        "he": "שמים את הקומפוסט בשקית, תולים אותה בדלי, ומפעילים את הבועות.",
+        "en": "Put the compost in the bag, hang it in the bucket, and switch on the bubbles."
+      },
+      "body": {
+        "he": "מלאו את הדלי במים, שימו בו את אבן האוויר והפעילו את המשאבה. מלאו את השקית בקומפוסט, קשרו ותלו אותה בתוך המים. הוסיפו כף מולסה לכל 10 ליטר מים, כמזון לחיידקים.",
+        "en": "Fill the bucket with water, put the air stone in it and switch on the pump. Fill the bag with compost, tie it and hang it in the water. Add a tablespoon of molasses for every 10 liters of water, as food for the microbes."
+      },
+      "sound": {"layer": "water-pour"},
+      "clip": "tea-setup",
+      "widget": {
+        "type": "calculator",
+        "kind": "compost-tea",
+        "params": {
+          "defaultWaterLiters": 15,
+          "waterLitersPerLiterCompost": 10,
+          "waterLitersPerTbspMolasses": 10,
+          "roundCompostTo": 0.1,
+          "roundTbspTo": 0.5,
+          "notes": "VALUES TO REVIEW: compost 1:10 by volume, 1 tbsp molasses per 10 L, default 15 L (leaves room in a 20 L bucket). Compost rounds up to 0.1 L; molasses rounds down to ½ tbsp."
+        }
+      }
+    },
+    {
+      "id": "brew",
+      "title": {"he": "מבשלים יום-יומיים", "en": "Brew for a day or two"},
+      "chupchuLine": {
+        "he": "עכשיו מחכים-מחכים. הבועות מעירות את החיים שבקומפוסט.",
+        "en": "Now we wait-wait. The bubbles wake up the life in the compost."
+      },
+      "body": {
+        "he": "השאירו את המשאבה פועלת כל הזמן, בצל, בטמפרטורה של 18–25 מעלות, למשך 24 עד 36 שעות. התה מוכן כשיש קצף קל על פני המים וריח נעים של אדמה.",
+        "en": "Keep the pump running the whole time, in the shade, at 18–25°C, for 24 to 36 hours. The tea is ready when there is a light foam on the water and a pleasant smell of earth."
+      },
+      "warning": {
+        "he": "ריח רקוב או חמוץ אומר שמשהו השתבש. אל תשתמשו בתה: שפכו אותו לערימת הקומפוסט והתחילו מחדש.",
+        "en": "A rotten or sour smell means something went wrong. Don't use the tea: pour it on the compost pile and start again."
+      },
+      "sound": {"layer": "bubbling-aerator"},
+      "clip": "tea-brew",
+      "widget": {
+        "type": "timer",
+        "durationSec": 86400,
+        "persistent": true,
+        "label": {"he": "זמן בישול", "en": "Brewing time"},
+        "doneText": {
+          "he": "עברו 24 שעות! אם יש קצף קל וריח נעים של אדמה, התה מוכן. אם עוד לא, אפשר להמשיך לבשל עד 36 שעות.",
+          "en": "24 hours are up! If there is a light foam and a pleasant smell of earth, the tea is ready. If not yet, you can keep brewing up to 36 hours."
+        },
+        "reminder": {
+          "button": {"he": "הוסיפו תזכורת ליומן לזמן שבו התה מוכן", "en": "Add a calendar reminder for when it's ready"},
+          "title": {"he": "תה הקומפוסט מוכן", "en": "The compost tea is ready"},
+          "type": "maintenance",
+          "category": "fertilizing",
+          "notes": {
+            "he": "בדקו שיש קצף קל וריח נעים של אדמה, והשתמשו בתה תוך ארבע שעות מסוף הבישול.",
+            "en": "Check for a light foam and a pleasant smell of earth, and use the tea within four hours of the end of brewing."
+          }
+        }
+      }
+    },
+    {
+      "id": "apply",
+      "title": {"he": "משתמשים מיד", "en": "Use it right away"},
+      "chupchuLine": {
+        "he": "התה חי! משתמשים בו תוך ארבע שעות מסוף הבישול.",
+        "en": "The tea is alive! Use it within four hours of the end of brewing."
+      },
+      "body": {
+        "he": "הוציאו את השקית ושפכו את תוכנה לקומפוסט. ליישום על האדמה, השקו בלי מיהול סביב הצמחים. לריסוס על עלים, מהלו חלק אחד של תה בשלושה חלקים של מים וסננו היטב. יישמו בבוקר או לקראת ערב, לא בשמש חזקה.",
+        "en": "Take the bag out and empty it into the compost. For the soil, water it in undiluted around the plants. For spraying leaves, dilute one part tea with three parts water and strain well. Apply in the morning or toward evening, not in strong sun."
+      },
+      "warning": {
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
+      },
+      "sound": {"layer": "water-pour"},
+      "clip": "tea-apply"
+    },
+    {
+      "id": "done",
+      "title": {"he": "סיימנו", "en": "All done"},
+      "chupchuLine": {"he": "האדמה שתתה תה טוב-טוב. צ'יפ ✦", "en": "The soil had a good-good cup of tea. Chip ✦"},
+      "sound": {"layer": "bees-garden", "oneShot": "chime"},
+      "clip": "tea-done",
+      "widget": {
+        "type": "addToCalendar",
+        "task": {
+          "title": {"he": "הכנת תה קומפוסט", "en": "Brew compost tea"},
+          "offsetDays": 14,
+          "type": "maintenance",
+          "category": "fertilizing"
+        }
+      }
+    }
+  ]
+}

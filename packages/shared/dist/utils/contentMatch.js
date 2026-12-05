@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
+exports.COMPOST_TEA_SLUG = exports.GREEN_MANURE_SLUG = exports.COMPOST_PILE_MANUAL_SLUG = exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -78,6 +78,8 @@ exports.TRANSPLANT_MANUAL_SLUG = 'transplanting';
 exports.COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 /** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
 exports.GREEN_MANURE_SLUG = 'green-manure';
+/** Compost-tea tasks: this guide first, the article of the same slug after it. */
+exports.COMPOST_TEA_SLUG = 'compost-tea';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -120,6 +122,8 @@ const SCORE = {
     compostPileGuide: 60,
     /** The green-manure guide and its article, for a title naming green manure (see greenManureIntent). */
     greenManureGuide: 60,
+    /** The compost-tea guide and its article, for a title naming compost tea (see compostTeaIntent). */
+    compostTeaGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -275,6 +279,16 @@ function greenManureIntent(title) {
     const tokens = normalizeForMatch(title);
     return GREEN_MANURE_PHRASES.some(p => hasPhrase(tokens, p)) || hasWord((0, textWords_1.cleanWords)(title), VETCH_WORDS);
 }
+// ── Compost-tea tasks ────────────────────────────────────────────────────────
+const COMPOST_TEA_PHRASES = [
+    'תה קומפוסט', 'תשרית קומפוסט', 'compost tea',
+    // "תה" is too short to lose its prefix in normalizeForMatch, so spell these out
+    'בתה קומפוסט', 'לתה קומפוסט', 'ותה קומפוסט', 'מתה קומפוסט',
+].map(p => normalizeForMatch(p));
+function compostTeaIntent(title) {
+    const tokens = normalizeForMatch(title);
+    return COMPOST_TEA_PHRASES.some(p => hasPhrase(tokens, p));
+}
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
@@ -288,7 +302,9 @@ function greenManureIntent(title) {
  *      compost-pile guide (compostPileIntent);
  *   g) green manure, a cover crop or vetch in the title → the green-manure guide
  *      and then its article, instead of the sowing guide (when the viewer can
- *      see the guide).
+ *      see the guide);
+ *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
+ *      guide and then its article (when the viewer can see the guide).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -303,6 +319,7 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
     const toCompostPile = compostPileIntent(task.title);
     const toGreenManure = manuals.some(m => m.slug === exports.GREEN_MANURE_SLUG) && greenManureIntent(task.title);
+    const toCompostTea = manuals.some(m => m.slug === exports.COMPOST_TEA_SLUG) && compostTeaIntent(task.title);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
@@ -317,6 +334,8 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
         // the guide and its article share the slug, so both get the boost
         if (toGreenManure && item.slug === exports.GREEN_MANURE_SLUG)
             score += SCORE.greenManureGuide;
+        if (toCompostTea && item.slug === exports.COMPOST_TEA_SLUG)
+            score += SCORE.compostTeaGuide;
         if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask))
             score += SCORE.sowingGuide;
         if (toTransplant && isTransplantGuide(item))

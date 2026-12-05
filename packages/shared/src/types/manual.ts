@@ -45,6 +45,44 @@ export interface ManualTimerWidget {
    * survives leaving the step or closing the page (e.g. a 2-hour steep).
    */
   persistent?: boolean;
+  /** An optional button while the timer runs: one calendar task on the day it ends. */
+  reminder?: ManualTimerReminder;
+}
+
+/** The calendar task for the moment a timer ends (the compost tea is ready). */
+export interface ManualTimerReminder {
+  /** The button's text. */
+  button: LocalizedText;
+  title: LocalizedText;
+  /** garden_tasks.type */
+  type: 'maintenance' | 'custom';
+  /** garden_tasks.category */
+  category: string;
+  /** Added to the task's notes under the ready time, above the manual link. */
+  notes?: LocalizedText;
+}
+
+/** Constants for the compost-tea calculator (kept in the manual JSON). */
+export interface CompostTeaParams {
+  defaultWaterLiters: number;
+  /** Liters of water for 1 liter of compost (10 = 1:10 by volume). */
+  waterLitersPerLiterCompost: number;
+  /** Liters of water for 1 tablespoon of molasses. */
+  waterLitersPerTbspMolasses: number;
+  /** Compost is rounded up to this step (liters). */
+  roundCompostTo: number;
+  /** Molasses is rounded down to this step (tablespoons). */
+  roundTbspTo: number;
+  /** Where the numbers come from (values to review). */
+  notes?: string;
+}
+
+/** Water → compost for the mesh bag + molasses. */
+export interface ManualCompostTeaCalculatorWidget {
+  type: 'calculator';
+  kind: 'compost-tea';
+  params: CompostTeaParams;
+  note?: LocalizedText;
 }
 
 /** Constants for the BD 500 dose calculator — kept in the manual JSON so they can be corrected without a code change. */
@@ -434,6 +472,7 @@ export type ManualWidget =
   | ManualCompostCalculatorWidget
   | ManualCompostRatioCalculatorWidget
   | ManualSeedRateCalculatorWidget
+  | ManualCompostTeaCalculatorWidget
   | ManualSeasonPickerWidget
   | ManualPrepPlacementWidget
   | ManualCompostDiagnoseWidget

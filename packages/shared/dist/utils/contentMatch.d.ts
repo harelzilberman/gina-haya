@@ -35,6 +35,8 @@ export declare const TRANSPLANT_MANUAL_SLUG = "transplanting";
 export declare const COMPOST_PILE_MANUAL_SLUG = "compost-pile";
 /** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
 export declare const GREEN_MANURE_SLUG = "green-manure";
+/** Compost-tea tasks: this guide first, the article of the same slug after it. */
+export declare const COMPOST_TEA_SLUG = "compost-tea";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -82,7 +84,9 @@ export interface TaskForMatching {
  *      compost-pile guide (compostPileIntent);
  *   g) green manure, a cover crop or vetch in the title → the green-manure guide
  *      and then its article, instead of the sowing guide (when the viewer can
- *      see the guide).
+ *      see the guide);
+ *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
+ *      guide and then its article (when the viewer can see the guide).
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

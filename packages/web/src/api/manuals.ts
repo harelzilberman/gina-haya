@@ -5,6 +5,7 @@ import type {
   ManualTimingResponse,
   ManualScheduleConflict,
   ManualScheduleResult,
+  ManualScheduleSaved,
   ManualDayResponse,
   ManualHoursResponse,
 } from '@gina-haya/shared';
@@ -38,6 +39,10 @@ export const manualsApi = {
       `/api/manuals/${encodeURIComponent(slug)}/hours?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
       token,
     ),
+
+  /** One task on the day a running timer ends (endsAt: ISO instant). */
+  reminder: (slug: string, body: { gardenId?: string | null; endsAt: string; lang: 'he' | 'en' }, token: string) =>
+    api.post<ManualScheduleSaved>(`/api/manuals/${encodeURIComponent(slug)}/reminder`, body, token),
 
   /** 201 saved / 200 { saved: false } on a not-good day / 409 on a cooldown conflict. force skips only the day check. */
   schedule: (

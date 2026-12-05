@@ -110,6 +110,9 @@ export const COMPOST_PILE_MANUAL_SLUG = 'compost-pile';
 /** Green manure / cover crop tasks: this guide first, the article of the same slug after it. */
 export const GREEN_MANURE_SLUG = 'green-manure';
 
+/** Compost-tea tasks: this guide first, the article of the same slug after it. */
+export const COMPOST_TEA_SLUG = 'compost-tea';
+
 export interface ScoredContentItem extends ContentItem {
   score: number;
 }
@@ -175,6 +178,8 @@ const SCORE = {
   compostPileGuide: 60,
   /** The green-manure guide and its article, for a title naming green manure (see greenManureIntent). */
   greenManureGuide: 60,
+  /** The compost-tea guide and its article, for a title naming compost tea (see compostTeaIntent). */
+  compostTeaGuide: 60,
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
@@ -342,6 +347,19 @@ function greenManureIntent(title: string): boolean {
   return GREEN_MANURE_PHRASES.some(p => hasPhrase(tokens, p)) || hasWord(cleanWords(title), VETCH_WORDS);
 }
 
+// ── Compost-tea tasks ────────────────────────────────────────────────────────
+
+const COMPOST_TEA_PHRASES = [
+  'תה קומפוסט', 'תשרית קומפוסט', 'compost tea',
+  // "תה" is too short to lose its prefix in normalizeForMatch, so spell these out
+  'בתה קומפוסט', 'לתה קומפוסט', 'ותה קומפוסט', 'מתה קומפוסט',
+].map(p => normalizeForMatch(p));
+
+function compostTeaIntent(title: string): boolean {
+  const tokens = normalizeForMatch(title);
+  return COMPOST_TEA_PHRASES.some(p => hasPhrase(tokens, p));
+}
+
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
   title: string;
@@ -364,7 +382,9 @@ export interface TaskForMatching {
  *      compost-pile guide (compostPileIntent);
  *   g) green manure, a cover crop or vetch in the title → the green-manure guide
  *      and then its article, instead of the sowing guide (when the viewer can
- *      see the guide).
+ *      see the guide);
+ *   h) compost tea (תה קומפוסט, תשרית קומפוסט) in the title → the compost-tea
+ *      guide and then its article (when the viewer can see the guide).
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -390,6 +410,8 @@ export function relatedContentForTask(
 
   const toGreenManure = manuals.some(m => m.slug === GREEN_MANURE_SLUG) && greenManureIntent(task.title);
 
+  const toCompostTea = manuals.some(m => m.slug === COMPOST_TEA_SLUG) && compostTeaIntent(task.title);
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
@@ -399,6 +421,7 @@ export function relatedContentForTask(
     if (categoryTag && item.tags.includes(categoryTag)) score += SCORE.categoryTag;
     // the guide and its article share the slug, so both get the boost
     if (toGreenManure && item.slug === GREEN_MANURE_SLUG) score += SCORE.greenManureGuide;
+    if (toCompostTea && item.slug === COMPOST_TEA_SLUG) score += SCORE.compostTeaGuide;
     if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
     if (toTransplant && isTransplantGuide(item)) score += SCORE.transplantGuide;
     return { ix, score };

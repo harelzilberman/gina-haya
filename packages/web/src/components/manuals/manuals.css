@@ -226,6 +226,7 @@
   color: #f6d48a;
   line-height: 1.1;
 }
+.mp-timer-clock.is-long { font-size: 38px; }
 .mp-timer-dir {
   display: inline-flex;
   align-items: center;

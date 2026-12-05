@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computeBd500Dose, computeBd501Dose, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
@@ -21,6 +21,8 @@ import { TreatmentPlanWidget } from './planWidgets';
 import { CropPickerWidget } from './cropWidgets';
 import { SeasonPickerWidget, SeedRateWidget } from './seasonWidgets';
 import { useSeasonChoice } from './seasonChoice';
+import { CompostTeaWidget } from './teaWidgets';
+import { TimerReminderButton, AnyDayTaskWidget } from './reminderWidgets';
 import { useCropChoice } from './cropChoice';
 import { useManualTiming } from './useManualTiming';
 import { ChupchuSays, SignInPrompt, TimingError } from './manualUi';
@@ -52,6 +54,7 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
       if (widget.kind === 'compost-volume') return <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />;
       if (widget.kind === 'compost-ratio') return <CompostRatioWidget widget={widget} lang={lang} />;
       if (widget.kind === 'seed-rate') return <SeedRateWidget widget={widget} slug={slug} lang={lang} seasons={seasons} />;
+      if (widget.kind === 'compost-tea') return <CompostTeaWidget widget={widget} slug={slug} lang={lang} />;
       return <CalculatorWidget widget={widget} lang={lang} />;
     case 'seasonPicker':  return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'timingCheck':
@@ -65,6 +68,8 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
       if (widget.tasks) {
         return <TreatmentPlanWidget widget={{ type: 'treatmentPlan', tasks: widget.tasks }} slug={slug} lang={lang} heading={{ he: 'ליומן', en: 'To the calendar' }} />;
       }
+      // A task with no day check and no prep: just the date, offsetDays ahead
+      if (widget.task && !widget.task.activityCode && !widget.prepCode) return <AnyDayTaskWidget task={widget.task} slug={slug} lang={lang} />;
       return <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
     case 'cropPicker':    return <CropPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;
@@ -166,17 +171,6 @@ function usePrefersReducedMotion(): boolean {
     return () => mq.removeEventListener?.('change', on);
   }, []);
   return reduced;
-}
-
-/** "59:59"; above an hour "1:59:59" (a 60:00 stir still starts at "60:00"). */
-function fmtClock(sec: number): string {
-  const s = Math.max(0, Math.ceil(sec));
-  const ss = String(s % 60).padStart(2, '0');
-  if (s > 3600) {
-    const h = Math.floor(s / 3600);
-    return `${h}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${ss}`;
-  }
-  return `${String(Math.floor(s / 60)).padStart(2, '0')}:${ss}`;
 }
 
 const RING_SIZE = 240;
@@ -287,6 +281,8 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
   const spent = Math.min(total, elapsed + (running ? (now - startedAt) / 1000 : 0));
   const remaining = total - spent;
   const every = widget.alternateEverySec ?? 0;
+  // A day-long brew: nobody watches it, so the screen may sleep
+  const long = isLongTimer(total);
   const phase = every > 0 ? Math.floor(spent / every) : 0;
   const clockwise = phase % 2 === 0;
 
@@ -312,14 +308,14 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
 
   // Wake lock follows the running state (re-acquired when the tab comes back)
   useEffect(() => {
-    if (!running) { releaseWakeLock(); return; }
+    if (!running || long) { releaseWakeLock(); return; }
     void requestWakeLock();
     const onVis = () => {
       if (document.visibilityState === 'visible') { wakeLock.current = null; void requestWakeLock(); }
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
-  }, [running, requestWakeLock, releaseWakeLock]);
+  }, [running, long, requestWakeLock, releaseWakeLock]);
 
   useEffect(() => () => releaseWakeLock(), [releaseWakeLock]);
 
@@ -372,9 +368,12 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
     <div className="mp-widget mp-timer">
       <h4>{widget.label?.[lang] ?? (lang === 'he' ? 'טיימר ערבוב' : 'Stirring timer')}</h4>
       <DirectionRing clockwise={clockwise} running={running} progress={spent / total} reducedMotion={reducedMotion} flow={every > 0}>
-        <div className="mp-timer-clock" aria-live="off">{fmtClock(remaining)}</div>
-        {every > 0 && running && <div className="mp-muted">{lang === 'he' ? 'החלפת כיוון בעוד' : 'Switch in'} {fmtClock(nextFlip)}</div>}
+        <div className={`mp-timer-clock ${long ? 'is-long' : ''}`} aria-live="off">{formatTimerClock(remaining)}</div>
+        {every > 0 && running && <div className="mp-muted">{lang === 'he' ? 'החלפת כיוון בעוד' : 'Switch in'} {formatTimerClock(nextFlip)}</div>}
       </DirectionRing>
+      {long && !finished && (
+        <p className="mp-muted">{lang === 'he' ? 'זמן שנשאר' : 'Time left'}: {describeDuration(remaining)[lang]}</p>
+      )}
       {every > 0 && !finished && (
         <div key={flipKey} className={`mp-timer-dir ${flipKey > 0 ? 'is-flip' : ''}`} aria-live="polite">
           <svg width="20" height="20" viewBox="0 0 24 24" style={{ transform: clockwise ? 'none' : 'scaleX(-1)' }} aria-hidden>
@@ -402,6 +401,9 @@ function TimerWidget({ widget, slug, stepIndex, lang, muted, onDuck }: {
           <button className="mp-btn is-ghost" onClick={reset}>{lang === 'he' ? 'איפוס' : 'Reset'}</button>
         )}
       </div>
+      {widget.reminder && startedAt !== null && (
+        <TimerReminderButton slug={slug} lang={lang} reminder={widget.reminder} endsAt={startedAt + (total - elapsed) * 1000} />
+      )}
     </div>
   );
 }
