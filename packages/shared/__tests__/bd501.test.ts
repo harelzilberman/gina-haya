@@ -67,7 +67,7 @@ const manual = manualJson as unknown as Manual;
   // The sprayer warning: garlic-spray's general wording plus the prep sentence
   const general = (garlic as unknown as Manual).steps.find(s => s.id === 'spray')!.warning!;
   const warning = manual.steps.find(s => s.id === 'apply')!.warning!;
-  assert.equal(warning.he, `${general.he} גם שאריות קטנות פוגעות בפרפרט.`);
+  assert.equal(warning.he, `${general.he} שאריות כאלה פוגעות גם בפרפרט.`);
   assert.ok(warning.en.startsWith(general.en));
 }
 

@@ -9,7 +9,7 @@ exports.afternoonWindow = afternoonWindow;
 exports.describeAfternoonWindow = describeAfternoonWindow;
 exports.describeDayHours = describeDayHours;
 exports.prepDayHours = prepDayHours;
-exports.morningOnlyWindow = morningOnlyWindow;
+exports.sunriseWindow = sunriseWindow;
 exports.describeMorningWindow = describeMorningWindow;
 exports.describePrepDayHours = describePrepDayHours;
 exports.describePrepStirHint = describePrepStirHint;
@@ -135,16 +135,10 @@ function prepDayHours(prep, date, latitude, longitude, timeZone) {
         morning: { start: day.sunrise, end: morningEnd },
     };
 }
-/**
- * The window of a morning-only prep on `date`, for work that borrows the hours
- * without the prep's day rule (horsetail tea uses BD 501's). Null for a prep
- * with another profile, and as in prepDayHours.
- */
-function morningOnlyWindow(prep, date, latitude, longitude, timeZone) {
-    if (exports.PREP_HOURS_RULES[prep]?.profile !== 'morning')
-        return null;
-    const hours = prepDayHours(prep, date, latitude, longitude, timeZone);
-    return hours ? { start: hours.morning.start, end: hours.morning.end } : null;
+/** The window from sunrise on the local day `date` at the garden; null as in dayHours. */
+function sunriseWindow(rule, date, latitude, longitude, timeZone) {
+    const full = { ...rule, afternoonStartMinutesBeforeSunset: 0, afternoonEndMinutesBeforeSunset: 0 };
+    return dayHours(full, date, latitude, longitude, timeZone)?.morning ?? null;
 }
 /** One line: "בוקר 05:35–08:05". */
 function describeMorningWindow(r) {

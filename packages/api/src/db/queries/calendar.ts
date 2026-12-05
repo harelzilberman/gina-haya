@@ -23,6 +23,7 @@ interface CalendarRow {
   perigee_active: boolean;
   prep_500_recommended: boolean;
   prep_501_recommended: boolean;
+  cpp_recommended?: boolean;
   moon_sign: string;
   moon_sign_he: string;
   day_type: 'fruit' | 'root' | 'flower' | 'leaf';
@@ -58,6 +59,7 @@ function toCalendarDay(row: CalendarRow): BiodynamicDay {
     perigeeActive: row.perigee_active,
     prep500Recommended: row.prep_500_recommended,
     prep501Recommended: row.prep_501_recommended,
+    cppRecommended: row.cpp_recommended === true,
     moonSign: row.moon_sign,
     moonSignHe: row.moon_sign_he,
     dayType: row.day_type,

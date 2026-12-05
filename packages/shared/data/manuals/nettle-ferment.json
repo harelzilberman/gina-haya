@@ -12,7 +12,7 @@
   "estimatedMinutes": 30,
   "ambience": {"music": "music-bed"},
   "review": {
-    "notes": "VALUES TO REVIEW: about 1 kg of fresh plants per 10 L of water, in a 10–15 L bucket with about 10 cm left empty (a 10 L bucket cannot take the full 10 L batch); water without chlorine; ready in 7–14 days in warm weather (spring, summer, autumn) and 14–21 days in cool weather (winter); the done step suggests a check 10 days after the start, which is before the cool-weather range; soil: 1 part brew to 10 parts water; leaves: 1 part to 20, strained; use within a month. The text says nothing about food safety (spraying edible leaves, days before harvest).",
+    "notes": "VALUES TO REVIEW: about 1 kg of fresh plants per 10 L of water, in a 15 L bucket (1 kg of plants + 10 L of water + about 10 cm of headroom); water without chlorine; ready in 7–14 days in warm weather (spring, summer, autumn) and 14–21 days in cool weather (winter); the check is suggested 10 days after the start (warm) or 14 (cool); soil: 1 part brew to 10 parts water; leaves: 1 part to 20, strained; use within a month. The use step warns not to spray edible leaves in the week before harvest.",
     "sources": [
       "No published source has been checked for these quantities and times."
     ]
@@ -31,7 +31,7 @@
         "type": "equipment",
         "items": [
           {"icon": "🌿", "text": {"he": "כקילו עלים טריים של סרפד או קומפרי, בלי פרחים וזרעים", "en": "About a kilo of fresh nettle or comfrey leaves, without flowers or seeds"}},
-          {"icon": "🪣", "text": {"he": "דלי של 10–15 ליטר עם מכסה", "en": "A 10–15 liter bucket with a lid"}},
+          {"icon": "🪣", "text": {"he": "דלי של 15 ליטר עם מכסה", "en": "A 15-liter bucket with a lid"}},
           {"icon": "🌧️", "text": {"he": "מים בלי כלור", "en": "Unchlorinated water"}},
           {"icon": "🧤", "text": {"he": "כפפות: הסרפד צורב!", "en": "Gloves: nettles sting!"}},
           {"icon": "🥢", "text": {"he": "מקל ערבוב", "en": "A stirring stick"}},
@@ -87,8 +87,8 @@
       "widget": {
         "type": "fermentTracker",
         "ranges": [
-          {"id": "warm", "label": {"he": "מזג אוויר חם", "en": "Warm weather"}, "seasons": ["spring", "summer", "autumn"], "minDays": 7, "maxDays": 14},
-          {"id": "cool", "label": {"he": "מזג אוויר קריר", "en": "Cool weather"}, "seasons": ["winter"], "minDays": 14, "maxDays": 21}
+          {"id": "warm", "label": {"he": "מזג אוויר חם", "en": "Warm weather"}, "seasons": ["spring", "summer", "autumn"], "minDays": 7, "maxDays": 14, "checkAfterDays": 10},
+          {"id": "cool", "label": {"he": "מזג אוויר קריר", "en": "Cool weather"}, "seasons": ["winter"], "minDays": 14, "maxDays": 21, "checkAfterDays": 14}
         ],
         "startButton": {"he": "התחילו את התסיסה", "en": "Start fermenting"},
         "dailyLine": {"he": "ערבבו היום", "en": "Stir it today"},
@@ -110,7 +110,7 @@
             "en": "Check whether the bubbles are gone and the liquid is dark."
           }
         },
-        "notes": "VALUES TO REVIEW: warm weather 7–14 days, cool weather 14–21 days. Only winter counts as cool; spring, summer and autumn count as warm (the season at the garden on the start date). The calendar check is on the first day of the range; with no garden location, on day 7 after the start."
+        "notes": "VALUES TO REVIEW: warm weather 7–14 days, cool weather 14–21 days. Only winter counts as cool; spring, summer and autumn count as warm (the season at the garden on the start date). The calendar check is 10 days after the start in warm weather and 14 in cool weather; with no garden location, 10. One check per ferment."
       }
     },
     {
@@ -128,6 +128,9 @@
         "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
         "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
       },
+      "extraWarnings": [
+        {"he": "לא מרססים עלים של ירקות למאכל בשבוע שלפני הקטיף, ושוטפים היטב לפני האכילה.", "en": "Don't spray the leaves of edible vegetables in the week before harvest, and wash them well before eating."}
+      ],
       "sound": {"layer": "water-pour"},
       "clip": "nettle-use",
       "widget": {

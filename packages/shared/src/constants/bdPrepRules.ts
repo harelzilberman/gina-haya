@@ -38,13 +38,17 @@ export const PREP_LABELS: Record<PrepCode, { he: string; en: string }> = {
   CPP:   { he: 'CPP',        en: 'CPP (cow pat pit)' },
 };
 
+/** The names CPP goes by in free text. "קומפוסט בחבית" (composting in a barrel) is not one. */
+export const CPP_NAMES = ['cpp', 'cow pat', 'barrel compost', 'בור פרה', 'קומפוסט חבית'] as const;
+const CPP_NAME = /cpp|cow\s*pat|barrel\s+compost|בור\s+פרה|קומפוסט\s+חבית/;
+
 /** Free-text prep names ("500", "bd500", "פרפרט 501", "cpp") → PrepCode, or null. */
 export function normalizePrepCode(name: string | null | undefined): PrepCode | null {
   if (!name) return null;
   const s = String(name).toLowerCase();
   if (/501/.test(s)) return 'BD501';
   if (/500/.test(s)) return 'BD500';
-  if (/cpp|cow\s*pat/.test(s)) return 'CPP';
+  if (CPP_NAME.test(s)) return 'CPP';
   return null;
 }
 
@@ -182,25 +186,26 @@ export function describePrepConflict(prep: PrepCode, c: PrepConflict): { he: str
   }
 }
 
-export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'> & {
+export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'>
+  & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'cppRecommended'>> & {
   nodeBlackoutToday?: boolean;
 };
 
 /**
  * The raw astronomical condition for a prep (prep_recommendations() in the
  * generator): 500 / CPP on a descending moon, 501 on an ascending moon (or a
- * day the calendar marks for 501), never on a node day.
+ * day the calendar marks for 501), never on a node day; 501 also never at perigee.
  */
 export function isPrepAstroWindow(prep: PrepCode, day: PrepDayLike): boolean {
   const node = day.nodeBlackoutToday ?? day.nodeActive;
   if (node) return false;
-  if (prep === 'BD501') return day.ascendingDescending === 'ascending' || day.prep501Recommended;
+  if (prep === 'BD501') return !day.perigeeActive && (day.ascendingDescending === 'ascending' || day.prep501Recommended);
   return day.ascendingDescending === 'descending';
 }
 
-/** The calendar's own spaced window flag for a prep (CPP has none in the API → astro condition). */
+/** The calendar's own spaced window flag for a prep, on a day that suits it. */
 export function isPrepCalendarRecommended(prep: PrepCode, day: PrepDayLike): boolean {
   if (prep === 'BD500') return day.prep500Recommended;
-  if (prep === 'BD501') return day.prep501Recommended;
-  return isPrepAstroWindow(prep, day);
+  if (prep === 'BD501') return day.prep501Recommended && !day.perigeeActive;
+  return isPrepAstroWindow(prep, day) && day.cppRecommended === true;
 }

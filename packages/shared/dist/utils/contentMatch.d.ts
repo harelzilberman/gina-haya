@@ -88,8 +88,10 @@ export interface TaskForMatching {
  *      and its category, matched to tags;
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
  *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
- *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
- *      the transplanting guide instead, when the viewer can see it;
+ *   e) a title about planting out itself (שתילת, לשתול, העברה לגינה) with no
+ *      sowing action → the transplanting guide instead, when the viewer can see
+ *      it. With a pest, disease or care word too (כנימות, ריסוס, השקיה …) the
+ *      guides and articles of that topic win (transplantIntent);
  *   f) a pile-building phrase or a compost prep (502–507) in the title → the
  *      compost-pile guide (compostPileIntent);
  *   g) green manure, a cover crop or vetch in the title → the green-manure guide

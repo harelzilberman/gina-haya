@@ -85,6 +85,12 @@ export interface DayHoursRule extends AfternoonWindowRule {
   morningMinutesAfterSunrise: number;
 }
 
+/** A morning window from sunrise, on its own (e.g. horsetail tea). */
+export interface SunriseWindowRule {
+  /** The window runs from sunrise for this many minutes. */
+  morningMinutesAfterSunrise: number;
+}
+
 /** An afternoon window before sunset, on its own (e.g. transplanting). */
 export interface AfternoonWindowRule {
   /** The afternoon window opens this many minutes before sunset… */
@@ -236,21 +242,16 @@ export function prepDayHours(
   };
 }
 
-/**
- * The window of a morning-only prep on `date`, for work that borrows the hours
- * without the prep's day rule (horsetail tea uses BD 501's). Null for a prep
- * with another profile, and as in prepDayHours.
- */
-export function morningOnlyWindow(
-  prep: PrepCode,
+/** The window from sunrise on the local day `date` at the garden; null as in dayHours. */
+export function sunriseWindow(
+  rule: SunriseWindowRule,
   date: string,
   latitude: number,
   longitude: number,
   timeZone: string | null | undefined,
 ): TimeRange | null {
-  if (PREP_HOURS_RULES[prep]?.profile !== 'morning') return null;
-  const hours = prepDayHours(prep, date, latitude, longitude, timeZone);
-  return hours ? { start: hours.morning.start, end: hours.morning.end } : null;
+  const full: DayHoursRule = { ...rule, afternoonStartMinutesBeforeSunset: 0, afternoonEndMinutesBeforeSunset: 0 };
+  return dayHours(full, date, latitude, longitude, timeZone)?.morning ?? null;
 }
 
 /** One line: "בוקר 05:35–08:05". */

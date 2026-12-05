@@ -36,7 +36,7 @@ async function main() {
   const { manualsRouter } = await import('../routes/manuals');
   const { calendarTarget, timingActivity, findManual, resolveManual, listManualsFor } = await import('../services/manuals');
   const { visibleManuals, visibleArticles } = await import('../services/content');
-  const { addDaysISO, localTodayISO, relatedContentForTask, morningOnlyWindow } = await import('@gina-haya/shared');
+  const { addDaysISO, localTodayISO, relatedContentForTask, sunriseWindow } = await import('@gina-haya/shared');
 
   async function call(method: 'get' | 'post', route: string, input: any, slug = 'horsetail-tea', email = 'admin@example.com') {
     const layer = (manualsRouter as any).stack.find((l: any) => l.route?.path === route && l.route.methods[method]);
@@ -64,7 +64,7 @@ async function main() {
   const hours = await call('get', '/:slug/morning', { gardenId: 'g1' });
   assert.equal(hours.status, 200);
   assert.deepEqual(hours.body.days.map((d: any) => d.date), [today, addDaysISO(today, 1)]);
-  assert.deepEqual(hours.body.days[0].window, morningOnlyWindow('BD501', today, 32, 35, 'Asia/Jerusalem'));
+  assert.deepEqual(hours.body.days[0].window, sunriseWindow({ morningMinutesAfterSunrise: 90 }, today, 32, 35, 'Asia/Jerusalem'));
   assert.equal(hours.body.locationName, 'Test');
   assert.deepEqual(await call('get', '/:slug/morning', {}, 'bd501'), { status: 400, body: { error: 'manual_has_no_hours' } });
   assert.equal((await call('get', '/:slug/morning', {}, 'horsetail-tea', 'someone@example.com')).status, 404, 'a draft: admin only');

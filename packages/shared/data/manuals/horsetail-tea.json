@@ -20,7 +20,7 @@
     "music": "music-bed"
   },
   "review": {
-    "notes": "VALUES TO REVIEW: about 15 g of dried horsetail per liter of water (calculator default 2 L; grams round up to a whole gram); optional soak of about 24 hours; gentle simmer about 1 hour with the lid on; dilute 1 part tea to 5 parts water (default total 6 L); keep the concentrate closed and cool for up to 2 weeks; spray in the morning on a bright day, both sides of the leaves and the soil surface; in humid weather every 1-2 weeks; the next-spray task is 7 days later. Spraying hours reuse the BD 501 morning window (utils/prepHours.ts: sunrise - 60 min to sunrise + 90 min), which opens before sunrise. There is no 508 day rule in the calendar. Chupchu's prompts (api/services/claude.ts, plantVision.ts) give different 508 numbers (12 g/L, soak overnight, 3 hours or more of simmering, dilute to 0.3%, apply in the afternoon). The text says nothing about food safety on edible leaves.",
+    "notes": "VALUES TO REVIEW: about 15 g of dried horsetail per liter of water (calculator default 2 L; grams round up to a whole gram); optional soak of about 24 hours; gentle simmer about 1 hour with the lid on; dilute 1 part tea to 5 parts water (default total 6 L); keep the concentrate closed and cool for up to 2 weeks; spray in the morning on a bright day, both sides of the leaves and the soil surface; in humid weather every 1-2 weeks; the next-spray task is 7 days later. Spraying hours: from sunrise to 90 minutes after it (timingCheck.sunriseHours). There is no 508 day rule in the calendar. Chupchu's prompts (api/services/claude.ts, plantVision.ts) give different 508 numbers (12 g/L, soak overnight, 3 hours or more of simmering, dilute to 0.3%, apply in the afternoon). Warnings: no spraying of edible leaves in the week before harvest; the hot pot.",
     "sources": [
       "No published source has been checked for these quantities and times."
     ]
@@ -106,6 +106,7 @@
         "he": "שימו כ-15 גרם שבטבט מיובש בכל ליטר מים. אפשר להשרות אותו במים כ-24 שעות לפני הבישול. הביאו לרתיחה ובשלו על אש קטנה כשעה, עם מכסה.",
         "en": "Use about 15 grams of dried horsetail for every liter of water. You can soak it in the water for about 24 hours before cooking. Bring it to a boil and simmer on low heat for about an hour, with the lid on."
       },
+      "warning": {"he": "זהירות, הסיר והתה חמים מאוד: מסננים רק אחרי שהתה התקרר.", "en": "Careful, the pot and the tea are very hot: strain only after the tea has cooled."},
       "sound": {
         "layer": "pot-simmer"
       },
@@ -197,13 +198,19 @@
         "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",
         "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals."
       },
+      "extraWarnings": [
+        {"he": "לא מרססים עלים של ירקות למאכל בשבוע שלפני הקטיף, ושוטפים היטב לפני האכילה.", "en": "Don't spray the leaves of edible vegetables in the week before harvest, and wash them well before eating."}
+      ],
       "sound": {
         "layer": "fine-mist-spray"
       },
       "clip": "horsetail-apply",
       "widget": {
         "type": "timingCheck",
-        "morningHoursOf": "BD501"
+        "sunriseHours": {
+          "morningMinutesAfterSunrise": 90,
+          "notes": "VALUES TO REVIEW: spray from sunrise until 90 minutes after it."
+        }
       }
     },
     {

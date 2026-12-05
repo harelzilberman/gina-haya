@@ -221,6 +221,8 @@ const TREE = { x: 600, y: 868 };
 const RING = { rx: 295, ry: 78, cy: 896 };
 const FLIGHT = 0.25;
 const BRUSH = { x: 150, y: 640, s: 1.45 };
+/** From the brush's pivot to the tips of its bristles, before scaling. */
+const BRISTLES = 55;
 /** Brush angle over one flick (two per loop): sweep right, linger, draw back. */
 const FLICK: number[][] = [[0, -22], [0.1, -92], [0.24, -98], [0.7, -40], [0.9, -18], [1, -22]];
 const PER_BURST = 17;
@@ -232,12 +234,14 @@ const APPLY_DROPS = Array.from({ length: PER_BURST * 2 }, (_, i) => {
   const rr = 0.78 + 0.3 * rand(i + 6210);
   return {
     i,
-    te: burst * 0.5 + 0.015 + 0.075 * rand(i + 6220),
+    // they leave once the brush has swung forward
+    te: burst * 0.5 + 0.035 + 0.045 * rand(i + 6220),
     tx: TREE.x + Math.cos(a) * RING.rx * rr,
     ty: RING.cy + Math.sin(a) * RING.ry * rr,
     back: Math.sin(a) < -0.1,
     s: 15 + 9 * rand(i + 6230),
-    lift: 70 + 80 * rand(i + 6240),
+    // a flat arc: no drop climbs above the brush
+    lift: 20 + 40 * rand(i + 6240),
   };
 });
 
@@ -246,11 +250,16 @@ export const CppApply: React.FC = () => {
   // shifted so the poster shows a burst of drops in the air
   const q = fract(p + 0.21);
   const rot = pose(fract(q * 2), FLICK)[0];
-  const from = { x: BRUSH.x + 82, y: BRUSH.y + 30 };
+  // a drop leaves from the bristle tips, where the brush was when it let go
+  const tipAt = (te: number) => {
+    const a = (pose(fract(te * 2), FLICK)[0] * Math.PI) / 180;
+    return { x: BRUSH.x - BRISTLES * BRUSH.s * Math.sin(a), y: BRUSH.y + BRISTLES * BRUSH.s * Math.cos(a) };
+  };
   const drops = (back: boolean) => APPLY_DROPS.filter(d => d.back === back).map(d => {
     const age = fract(q - d.te);
     const t = age / FLIGHT;
     if (t > 1) return null;
+    const from = tipAt(d.te);
     const at = (u: number) => ({ x: lerp(from.x, d.tx, u), y: lerp(from.y, d.ty, u * u) - Math.sin(Math.PI * u) * d.lift });
     const here = at(t);
     const next = at(Math.min(1, t + 0.02));

@@ -70,6 +70,9 @@ assert.equal(manualWidgetsOfType(manual, 'equipment')[0].items.length, 7);
 assert.deepEqual(manual.steps.map(s => stepWidgets(s).map(w => w.type)), [['equipment'], ['calculator'], ['timer'], [], ['addToCalendar']]);
 // The standard sprayer warning, word for word
 assert.deepEqual(manual.steps.find(s => s.id === 'apply')!.warning, garlicSpray.steps.find(s => s.id === 'spray')!.warning);
+// Food safety, in its own box on the same step
+assert.deepEqual(manual.steps.find(s => s.id === 'apply')!.extraWarnings!.map(w => w.he), ['לא מרססים עלים של ירקות למאכל בשבוע שלפני הקטיף, ושוטפים היטב לפני האכילה.']);
+assert.ok(manual.steps.find(s => s.id === 'apply')!.extraWarnings![0].en.includes('week before harvest'));
 // No synthetic chemicals anywhere (the warning names them only to forbid them)
 const withoutWarnings = JSON.stringify(manual.steps.map(({ warning: _w, ...s }) => s));
 for (const bad of ['כימי', 'קוטל', 'herbicide', 'insecticide', 'pesticide', 'chemical', 'NPK']) assert.ok(!withoutWarnings.includes(bad), bad);

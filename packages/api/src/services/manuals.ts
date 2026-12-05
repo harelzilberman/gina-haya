@@ -2,6 +2,8 @@ import fs from 'fs';
 import path from 'path';
 import {
   normalizePrepCode,
+  CPP_NAMES,
+  CPP_APPLY_SLUG,
   prepEventsFromTasks,
   PREP_COUNTED_STATUSES,
   type PrepCountMode,
@@ -234,6 +236,16 @@ export function resolveManual(manual: Manual, sounds: SoundManifest = load().sou
 export const manualTaskSource = (slug: string) => `manual:${slug}`;
 
 /**
+ * Prep history reads biodynamic tasks, and CPP tasks of any type (Chupchu's
+ * are "custom"): booked from the cpp manual, or named for it in the title.
+ */
+const PREP_TASK_FILTER = [
+  'type.eq.biodynamic',
+  `source_action.eq.manual:${CPP_APPLY_SLUG}`,
+  ...CPP_NAMES.map(n => `title.ilike.%${n}%`),
+].join(',');
+
+/**
  * A garden's BD prep events: applications logged in garden_timeline
  * (event_type 'bd_prep', the same rows Chupchu's log_bd_prep writes and
  * get_bd_prep_history reads) plus the user's biodynamic prep tasks
@@ -265,9 +277,9 @@ export async function getPrepHistory(
         .lte('event_date', to)
       : Promise.resolve({ data: [] as Array<{ prep_name: string | null; event_date: string }>, error: null }),
     db.from('garden_tasks')
-      .select('id, title, date, source_action, status')
+      .select('id, title, date, type, source_action, status')
       .eq('user_id', userId)
-      .eq('type', 'biodynamic')
+      .or(PREP_TASK_FILTER)
       .in('status', [...PREP_COUNTED_STATUSES[mode]])
       .gte('date', from)
       .lte('date', to),
@@ -283,7 +295,9 @@ export async function getPrepHistory(
   events.push(...prepEventsFromTasks(tasks.data ?? [], row => {
     const src = String(row.source_action ?? '');
     const fromManual = src.startsWith('manual:') ? load().bySlug.get(src.slice(7))?.prepCode ?? null : null;
-    return fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
+    const code = fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
+    // outside the biodynamic type only CPP tasks count (PREP_TASK_FILTER)
+    return row.type === 'biodynamic' || code === 'CPP' ? code : null;
   }, mode, opts));
   return events;
 }

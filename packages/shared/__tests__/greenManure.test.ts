@@ -92,7 +92,13 @@ for (const season of ['winter', 'spring', 'summer', 'autumn'] as const) {
 const defaultOn = (lat: number | null, iso: string, tz = 'Asia/Jerusalem') => defaultSeasonOption(picker.options, lat, new Date(iso), tz)!.id;
 assert.equal(defaultOn(32, '2026-12-05T10:00:00Z'), 'winter');
 assert.equal(defaultOn(32, '2026-10-15T10:00:00Z'), 'winter', 'autumn: the winter mix');
-assert.equal(defaultOn(32, '2026-04-15T10:00:00Z'), 'winter', 'spring: winter-spring');
+// by month, northern: Sep–Feb winter–spring, Mar–Aug summer; mirrored in the south
+for (let month = 1; month <= 12; month++) {
+  const iso = `2026-${String(month).padStart(2, '0')}-15T10:00:00Z`;
+  const northern = month >= 3 && month <= 8 ? 'summer' : 'winter';
+  assert.equal(defaultOn(32, iso), northern, `north, month ${month}`);
+  assert.equal(defaultOn(-33, iso, 'Australia/Sydney'), northern === 'summer' ? 'winter' : 'summer', `south, month ${month}`);
+}
 assert.equal(defaultOn(32, '2026-07-15T10:00:00Z'), 'summer');
 assert.equal(defaultOn(-33, '2026-12-05T10:00:00Z', 'Australia/Sydney'), 'summer', 'southern hemisphere');
 assert.equal(defaultOn(-33, '2026-07-15T10:00:00Z', 'Australia/Sydney'), 'winter');

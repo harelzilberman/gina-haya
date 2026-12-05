@@ -56,6 +56,21 @@ const none: PrepEvent[] = [];
   assert.equal(noData.good, false, 'no calendar data → not good');
 }
 
+// ── BD 501 also never at perigee ────────────────────────────────────────────
+{
+  const day: PrepDayInput = { date: '2027-01-05', ascendingDescending: 'ascending', nodeActive: false, prep500Recommended: false, prep501Recommended: true };
+  assert.equal(evaluatePrepDay('BD501', day.date, day, none).good, true);
+  const near = evaluatePrepDay('BD501', day.date, { ...day, perigeeActive: true }, none);
+  assert.deepEqual([near.good, near.calendarRecommended], [false, false]);
+  assert.deepEqual(near.reasons.filter(r => r.he.includes('פריגאה')).map(r => r.he), ['הירח קרוב לכדור הארץ (פריגאה) ביום הזה — עדיף לא ליישם פרפרט 501.']);
+  assert.ok(evaluatePrepDay('BD501', day.date, { ...day, perigeeActive: true }, none, 'today').reasons.some(r => r.he.includes('(פריגאה) היום')));
+  // not suggested either
+  const around = [day.date, '2027-01-06', '2027-01-07'].map((date, i) => ({ ...day, date, perigeeActive: i < 2 }));
+  assert.deepEqual(suggestPrepDates('BD501', day.date, day.date, around, []), ['2027-01-07']);
+  // BD 500 has no perigee rule
+  assert.equal(evaluatePrepDay('BD500', '2027-01-11', { ...days[10], perigeeActive: true }, none).good, true);
+}
+
 // ── Good day → save ─────────────────────────────────────────────────────────
 {
   const d = decideManualSchedule({ prep: 'BD500', date: '2027-01-11', today: TODAY, days, history: none });

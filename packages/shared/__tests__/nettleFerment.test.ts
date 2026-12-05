@@ -21,7 +21,7 @@ import articlesData from '../data/articles.json';
 import cropJson from '../data/crops.json';
 import { computeDilution } from '../src/utils/dilution';
 import {
-  computePlantFerment, dateFromFermentStart, fermentCheckRow, fermentProgress, fermentRangesFor,
+  bookedFermentCheck, computePlantFerment, dateFromFermentStart, fermentCheckDays, fermentCheckRow, fermentProgress, fermentRangesFor,
   fermentWindow, isValidFermentStart, seasonOnDate,
 } from '../src/utils/ferment';
 import { IDLE_RUN, parseSavedRun, startRun } from '../src/utils/savedStart';
@@ -69,9 +69,13 @@ for (const s of manual.steps) {
 assert.ok(!/ץ'ופ|צופצו|צ׳ופצ׳ו/.test(JSON.stringify(manual)), "Chupchu spelled צ'ופצ'ו (medial צ)");
 assert.ok(manual.steps.at(-1)!.chupchuLine.he.endsWith("צ'יפ ✦"));
 assert.equal(manualWidgetsOfType(manual, 'equipment')[0].items.length, 6);
+assert.ok(manualWidgetsOfType(manual, 'equipment')[0].items.some(i => i.text.he === 'דלי של 15 ליטר עם מכסה'));
 assert.deepEqual(manual.steps.map(s => stepWidgets(s).map(w => w.type)), [['equipment'], ['calculator'], ['fermentTracker'], ['calculator'], ['addToCalendar']]);
 // The standard sprayer warning, word for word
 assert.deepEqual(manual.steps.find(s => s.id === 'use')!.warning, garlicSpray.steps.find(s => s.id === 'spray')!.warning);
+// Food safety, in its own box on the same step
+assert.deepEqual(manual.steps.find(s => s.id === 'use')!.extraWarnings!.map(w => w.he), ['לא מרססים עלים של ירקות למאכל בשבוע שלפני הקטיף, ושוטפים היטב לפני האכילה.']);
+assert.ok(manual.steps.find(s => s.id === 'use')!.extraWarnings![0].en.includes('week before harvest'));
 // No synthetic chemicals anywhere (the warning names them only to forbid them)
 const withoutWarnings = JSON.stringify(manual.steps.map(({ warning: _w, ...s }) => s));
 for (const bad of ['כימי', 'קוטל', 'herbicide', 'insecticide', 'pesticide', 'chemical', 'NPK']) assert.ok(!withoutWarnings.includes(bad), bad);
@@ -167,12 +171,27 @@ assert.deepEqual([tracker.check.type, tracker.check.category, tracker.check.titl
 const row = (start: string, latitude: number | null, now = `${start}T09:00:00Z`) =>
   fermentCheckRow(tracker, start, { latitude, timezone: 'Asia/Jerusalem' }, 'he', '/manuals/nettle-ferment', new Date(now));
 assert.deepEqual(row('2026-07-01', 32), {
-  date: '2026-07-08', title: 'בדיקת דשן הסרפד', type: 'maintenance', category: 'fertilizing',
+  date: '2026-07-11', title: 'בדיקת דשן הסרפד', type: 'maintenance', category: 'fertilizing',
   notes: `${tracker.check.notes!.he}\n/manuals/nettle-ferment`,
 });
 assert.equal(row('2026-01-01', 32).date, '2026-01-15', 'cool weather: day 14 after the start');
-assert.equal(row('2026-01-01', null).date, '2026-01-08', 'no location: the earliest range');
+assert.equal(row('2026-01-01', null).date, '2026-01-11', 'no location: the earliest check');
 assert.equal(row('2026-07-01', 32, '2026-07-20T09:00:00Z').date, '2026-07-20', 'never in the past');
+
+assert.deepEqual(tracker.ranges.map(r => r.checkAfterDays), [10, 14]);
+const checkDays = (latitude: number | null, date: string) => fermentCheckDays(fermentRangesFor(tracker.ranges, seasonOnDate(latitude, date)));
+assert.deepEqual([checkDays(32, '2026-07-15'), checkDays(32, '2026-01-15'), checkDays(-33, '2026-07-15'), checkDays(null, '2026-01-15')], [10, 14, 14, 10]);
+
+// ── One check per ferment ───────────────────────────────────────────────────
+const booking = { startDate: '2026-07-01', date: '2026-07-11' };
+assert.equal(bookedFermentCheck(null, '2026-07-01', '2026-07-01'), null);
+assert.equal(bookedFermentCheck(booking, '2026-07-01', '2026-07-20'), booking, 'booked once for this ferment');
+assert.equal(bookedFermentCheck(booking, '2026-08-01', '2026-08-01'), null, 'a new ferment may book again');
+const early = { startDate: null, date: '2026-07-15' };
+assert.equal(bookedFermentCheck(early, null, '2026-07-02'), early, 'booked before starting');
+assert.equal(bookedFermentCheck(early, '2026-07-03', '2026-07-03'), early, 'and it covers the ferment then started');
+assert.equal(bookedFermentCheck(early, null, '2026-07-16'), null, 'its date has passed');
+assert.equal(bookedFermentCheck(early, '2026-08-01', '2026-08-01'), null);
 
 // ── The check 10 days after the start ───────────────────────────────────────
 const task = calendar.task!;

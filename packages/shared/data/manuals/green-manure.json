@@ -61,7 +61,7 @@
           {
             "id": "winter",
             "label": { "he": "חורף-אביב", "en": "Winter–spring" },
-            "defaultInSeasons": ["autumn", "winter", "spring"],
+            "defaultInSeasons": ["autumn", "winter"],
             "mix": [
               { "he": "בקיה", "en": "Vetch" },
               { "he": "שיבולת שועל", "en": "Oats" },
@@ -73,7 +73,7 @@
           {
             "id": "summer",
             "label": { "he": "קיץ", "en": "Summer" },
-            "defaultInSeasons": ["summer"],
+            "defaultInSeasons": ["spring", "summer"],
             "mix": [
               { "he": "לוביה", "en": "Cowpea" },
               { "he": "כוסמת", "en": "Buckwheat" },
@@ -82,7 +82,7 @@
             "daysToFlowering": { "min": 45, "max": 60 }
           }
         ],
-        "notes": "Values to review: the mixes, the days to flowering and the default months (meteorological seasons: only the garden's summer defaults to the summer mix)."
+        "notes": "Values to review: the mixes, the days to flowering and the default months (northern hemisphere: September–February → winter–spring mix, March–August → summer mix; mirrored in the south)."
       }
     },
     {

@@ -86,6 +86,20 @@
             }
           },
           {
+            "icon": "🪣",
+            "text": {
+              "he": "דלי עם ליטר מים פושרים לערבוב 507",
+              "en": "A bucket with a litre of lukewarm water for stirring 507"
+            }
+          },
+          {
+            "icon": "🧹",
+            "text": {
+              "he": "מרסס ידני או מטאטא קטן לפיזור 507",
+              "en": "A hand sprayer or a small broom for spreading 507"
+            }
+          },
+          {
             "icon": "🪵",
             "text": {
               "he": "מקל עבה לניקוב חורים",

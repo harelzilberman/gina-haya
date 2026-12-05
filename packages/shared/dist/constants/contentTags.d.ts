@@ -48,7 +48,7 @@ export declare const CONTENT_TAGS: {
     readonly transplanting: {
         readonly he: "העברת שתילים";
         readonly en: "Transplanting";
-        readonly keywords: readonly ["שתילה", "לשתול", "שתילים", "העברה לגינה", "transplant", "transplanting", "seedlings"];
+        readonly keywords: readonly ["שתילה", "לשתול", "העברה לגינה", "transplant", "transplanting"];
     };
     readonly pruning: {
         readonly he: "גיזום";

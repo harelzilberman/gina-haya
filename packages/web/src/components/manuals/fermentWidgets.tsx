@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import type {
+  FermentCheckBooking,
   ManualDilutionCalculatorWidget,
   ManualFermentTrackerWidget,
   ManualPlantFermentCalculatorWidget,
 } from '@gina-haya/shared';
 import {
-  IDLE_RUN, computeDilution, computePlantFerment, fermentProgress, fermentRangesFor, fermentWindow,
+  IDLE_RUN, bookedFermentCheck, computeDilution, computePlantFerment, fermentProgress, fermentRangesFor, fermentWindow,
   fmtRange, seasonOnDate, startRun,
 } from '@gina-haya/shared';
 import { manualsApi } from '../../api/manuals';
 import { useAuthStore } from '../../stores/authStore';
 import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
-import { useManualState } from './manualState';
+import { FERMENT_CHECK_KEY, useManualState } from './manualState';
 import { useFermentRun } from './savedRun';
 import { SaveError } from './reminderWidgets';
 import { SignInPrompt } from './manualUi';
@@ -91,8 +92,9 @@ function FermentCheckButton({ widget, slug, lang, startDate }: {
   const he = lang === 'he';
   const token = useAuthStore(s => s.session?.access_token);
   const gardenId = useGardenSwitcherStore(s => s.activeGardenId);
-  // The start already booked, so leaving the step doesn't offer it twice
-  const [booked, setBooked] = useManualState<{ startDate: string; date: string } | null>(slug, 'ferment.check', null);
+  // One check per ferment, shared with the done step's task
+  const [booking, setBooked] = useManualState<FermentCheckBooking | null>(slug, FERMENT_CHECK_KEY, null);
+  const booked = bookedFermentCheck(booking, startDate, localTodayIso());
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
 
@@ -110,7 +112,7 @@ function FermentCheckButton({ widget, slug, lang, startDate }: {
   };
 
   if (!token) return <SignInPrompt lang={lang} />;
-  if (booked?.startDate === startDate) {
+  if (booked) {
     return (
       <p className="mp-success">
         {he ? `נוסף ליומן ל-${fmtDate(booked.date, lang)} ✓` : `Added for ${fmtDate(booked.date, lang)} ✓`}

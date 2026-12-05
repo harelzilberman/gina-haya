@@ -13,6 +13,10 @@ import bd500 from '../data/manuals/bd500.json';
 import bedPrep from '../data/manuals/bed-prep.json';
 import garlicSpray from '../data/manuals/garlic-spray.json';
 import bd501 from '../data/manuals/bd501.json';
+import compostTea from '../data/manuals/compost-tea.json';
+import nettleFerment from '../data/manuals/nettle-ferment.json';
+import horsetailTea from '../data/manuals/horsetail-tea.json';
+import greenManure from '../data/manuals/green-manure.json';
 import articlesData from '../data/articles.json';
 import { cropMatchTerms, findCrop, resolveCropTasks, type CropData } from '../src/utils/crops';
 import {
@@ -98,7 +102,7 @@ assert.equal(manual.category, 'sowing');
 assert.equal(manual.estimatedMinutes, 40);
 assert.deepEqual(manual.tags, ['sowing', 'transplanting']);
 assert.ok(manual.tags.every(isContentTag));
-for (const k of ['שתילה', 'לשתול', 'שתילים', 'העברה לגינה']) {
+for (const k of ['שתילה', 'לשתול', 'העברה לגינה']) {
   assert.ok((CONTENT_TAGS.transplanting.keywords as readonly string[]).includes(k), k);
   assert.ok(tagsInText(normalizeForMatch(k)).includes('transplanting'), k);
 }
@@ -159,16 +163,33 @@ assert.equal(calendar.cropActivity, 'TRANSPLANT');
 // ── Related content ─────────────────────────────────────────────────────────
 const articles = (articlesData as Array<ArticleSource & { comingSoon?: boolean }>).filter(a => !a.comingSoon).map(articleToContentItem);
 const terms = cropMatchTerms(crops);
-const manuals = [bd500, bedPrep, garlicSpray, bd501, sowing, transplanting].map(m => manualToContentItem(m as unknown as Manual, null, terms));
+const manuals = [bd500, bedPrep, garlicSpray, bd501, sowing, transplanting, compostTea, nettleFerment, horsetailTea, greenManure].map(m => manualToContentItem(m as unknown as Manual, null, terms));
 const related = (title: string, extra: Record<string, string> = {}) => relatedContentForTask({ title, type: 'custom', category: 'general', ...extra }, articles, manuals);
 const top = (title: string, extra: Record<string, string> = {}) => { const r = related(title, extra)[0]; return r ? `${r.type}:${r.slug}` : 'nothing'; };
 const dbg = (title: string) => `${title}: ${related(title).map(x => `${x.slug}:${x.score}`).join(', ')}`;
 
+// Planting itself → the transplanting guide
 for (const title of [
-  'שתילה', 'לשתול', 'שתילים', 'שתילת עגבניות', 'לשתול חסה בערוגה', 'לקנות שתילים', 'להשקות את השתילים', 'שתילי פלפל',
-  'ושתילה בגינה', 'לשתול שום', 'לשתול את השום', 'שתילת בצל', 'העברה לגינה של העגבניות', 'Transplant tomatoes', 'Buy seedlings',
+  'שתילה', 'לשתול', 'שתילת עגבניות', 'לשתול חסה בערוגה', 'ושתילה בגינה', 'לשתול שום', 'לשתול את השום', 'שתילת בצל',
+  'העברה לגינה של העגבניות', 'Transplant tomatoes',
 ]) {
   assert.equal(top(title), 'manual:transplanting', dbg(title));
+}
+// A planting or seedling title about pests, disease or care → that topic's guide or article
+for (const [title, wanted] of [
+  ['כנימות בשתילת פלפל', 'manual:garlic-spray'], ['ריסוס כנימות בשתילים', 'manual:garlic-spray'],
+  ['קימחון בשתילי מלפפון', 'manual:garlic-spray'], ['שבלולים בשתילי חסה', 'manual:garlic-spray'],
+]) {
+  assert.equal(top(title), wanted, dbg(title));
+}
+for (const title of ['מזיקים אחרי שתילה', 'מחלה בשתילים', 'Aphids on transplanted peppers']) {
+  assert.ok(related(title).length > 0 && related(title)[0].tags.includes('pests'), dbg(title));
+}
+for (const title of ['דישון אחרי שתילה', 'לדשן שתילים']) assert.ok(related(title)[0]?.tags.includes('fertilizer'), dbg(title));
+for (const title of ['השקיה אחרי שתילה', 'להשקות את השתילים', 'Water the seedlings']) assert.ok(related(title)[0]?.tags.includes('watering'), dbg(title));
+// A seedling alone, or general care, is not planting
+for (const title of ['שתילים', 'לקנות שתילים', 'Buy seedlings', 'שתילי פלפל', 'טיפול בשתילים']) {
+  assert.notEqual(top(title), 'manual:transplanting', dbg(title));
 }
 assert.equal(top('לשתול חסה', { category: 'planting' }), 'manual:transplanting');
 assert.equal(top('בדיקת שתילים חדשים', { category: 'planting', source_action: 'manual:transplanting' }), 'manual:transplanting');
@@ -194,5 +215,7 @@ assert.equal(
   relatedContentForTask({ title: 'לשתול שום' }, articles, manuals.filter(m => m.slug !== 'transplanting'))[0]?.slug,
   'sowing-calendar',
 );
+
+assert.equal(manual.steps.find(s => s.id === 'prepare')!.chupchuLine.he, 'משקים את השתיל שעה לפני, וחופרים גומה ברוחב כפול מגוש השורשים.');
 
 console.log('transplanting: all assertions passed');

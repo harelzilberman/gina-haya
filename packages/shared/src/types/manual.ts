@@ -7,7 +7,7 @@
 
 import type { PrepCode } from '../constants/bdPrepRules';
 import type { CropActivityCode, ManualActivityCode } from '../constants/manualActivities';
-import type { AfternoonWindowRule, DayHours, DayHoursRule, PrepDayHours, TimeRange } from '../utils/prepHours';
+import type { AfternoonWindowRule, DayHours, DayHoursRule, PrepDayHours, SunriseWindowRule, TimeRange } from '../utils/prepHours';
 import type { ContentTag } from '../constants/contentTags';
 import type { DayType } from './calendar';
 import type { Season } from '../utils/season';
@@ -237,9 +237,11 @@ export interface FermentRange {
   seasons: Season[];
   minDays: number;
   maxDays: number;
+  /** The "is it ready?" check is booked this many days after the start. */
+  checkAfterDays: number;
 }
 
-/** The "is it ready?" calendar task, on the first day of the ready range. */
+/** The "is it ready?" calendar task (the range's checkAfterDays after the start). */
 export interface ManualFermentCheck {
   /** The button's text. */
   button: LocalizedText;
@@ -361,10 +363,10 @@ export interface ManualTimingCheckWidget {
   /** SOWING with a fixed day type (green manure: leaf): no crop to choose. */
   element?: DayType;
   /**
-   * Hours only, with no day rule (horsetail tea): the morning window of this
-   * morning-only prep (utils/prepHours.ts). Used without prepCode / activity.
+   * Hours only, with no day rule (horsetail tea): a morning window from sunrise.
+   * Used without prepCode / activity.
    */
-  morningHoursOf?: PrepCode;
+  sunriseHours?: SunriseWindowRule & { notes?: string };
 }
 
 /** Afternoon hours for garden work, kept in the manual JSON. */
@@ -618,6 +620,8 @@ export interface ManualStep {
   body?: LocalizedText;
   /** Shown under the body as a warning box (e.g. never use a sprayer that held poison). */
   warning?: LocalizedText;
+  /** More warning boxes under it, one each (e.g. food safety before harvest). */
+  extraWarnings?: LocalizedText[];
   /** Remotion composition id, e.g. "bd500-stir". Rendered to clips/<id>.mp4 + .jpg. */
   clip: string;
   /**

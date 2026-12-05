@@ -64,7 +64,7 @@ async function main() {
 
   // ── The check of a started ferment: the first day of the season's range ──
   const today = localTodayISO('Asia/Jerusalem');
-  const first = seasonOnDate(32, today) === 'winter' ? 14 : 7;
+  const first = seasonOnDate(32, today) === 'winter' ? 14 : 10;
   const saved = await call('/:slug/ferment-check', { gardenId: 'g1', startDate: today, lang: 'he' });
   assert.equal(saved.status, 201);
   assert.equal(saved.body.saved, true);
@@ -76,7 +76,7 @@ async function main() {
 
   latitude = null;
   await call('/:slug/ferment-check', { gardenId: 'g1', startDate: today, lang: 'en' });
-  assert.deepEqual([inserted[1].date, inserted[1].title], [addDaysISO(today, 7), 'Check the nettle brew'], 'no location: the earliest range');
+  assert.deepEqual([inserted[1].date, inserted[1].title], [addDaysISO(today, 10), 'Check the nettle brew'], 'no location: the earliest check');
   latitude = 32;
 
   for (const bad of [undefined, 'today', 5, addDaysISO(today, 3), addDaysISO(today, -200)]) {

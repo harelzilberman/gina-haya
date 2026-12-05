@@ -198,8 +198,8 @@
         "en": "Spray the finest mist you can, upward and over the plants, so the droplets float and settle on the leaves. Apply to plants that already have leaves, not to bare soil. Use up the whole batch within an hour of finishing the stirring."
       },
       "warning": {
-        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל. גם שאריות קטנות פוגעות בפרפרט.",
-        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals. Even small residues damage the prep."
+        "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל. שאריות כאלה פוגעות גם בפרפרט.",
+        "en": "Warning: never use a sprayer that has ever held poison (herbicide, insecticide, chemical fertilizer or any synthetic product). Even small residues can harm the plants you want to protect. Use a dedicated sprayer that has never held chemicals. Residues like these harm the prep too."
       },
       "sound": {
         "layer": "fine-mist-spray"

@@ -51,7 +51,7 @@ exports.CONTENT_TAGS = {
     },
     transplanting: {
         he: 'העברת שתילים', en: 'Transplanting',
-        keywords: ['שתילה', 'לשתול', 'שתילים', 'העברה לגינה', 'transplant', 'transplanting', 'seedlings'],
+        keywords: ['שתילה', 'לשתול', 'העברה לגינה', 'transplant', 'transplanting'],
     },
     pruning: {
         he: 'גיזום', en: 'Pruning',

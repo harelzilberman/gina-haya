@@ -25,6 +25,7 @@ import {
   searchContent,
   type ArticleSource,
 } from '../src/utils/contentMatch';
+import { normalizePrepCode } from '../src/constants/bdPrepRules';
 import type { Manual, PrepDoseParams, SoundManifest } from '../src/types/manual';
 
 const manual = manualJson as unknown as Manual;
@@ -65,7 +66,7 @@ const allManuals = index.map(e => JSON.parse(fs.readFileSync(path.join(dir, `${e
   assert.ok(timer.doneText?.he, 'its own done text: the default one says a full hour');
   const general = (garlic as unknown as Manual).steps.find(s => s.id === 'spray')!.warning!;
   const warning = manual.steps.find(s => s.id === 'apply')!.warning!;
-  assert.equal(warning.he, `${general.he} גם שאריות קטנות פוגעות בפרפרט.`);
+  assert.equal(warning.he, `${general.he} שאריות כאלה פוגעות גם בפרפרט.`);
   assert.ok(warning.en.startsWith(general.en));
 }
 
@@ -136,6 +137,16 @@ const allManuals = index.map(e => JSON.parse(fs.readFileSync(path.join(dir, `${e
   assert.equal(book([{ prepCode: 'CPP', date: '2026-04-02', source: 'scheduled' }]).kind, 'cooldown', '20 days');
   assert.equal(book([{ prepCode: 'CPP', date: '2026-04-01', source: 'applied' }]).kind, 'ok', '21 days');
   assert.equal(book([{ prepCode: 'BD500', date: '2026-04-22', source: 'scheduled' }]).kind, 'ok', 'no rule against a 500');
+}
+
+// ── The calendar star, and the names CPP goes by ────────────────────────────
+{
+  const day: PrepDayInput = { date: '2026-04-22', ascendingDescending: 'descending', nodeActive: false, prep500Recommended: false, prep501Recommended: false };
+  assert.equal(evaluatePrepDay('CPP', day.date, day, []).calendarRecommended, false, 'a suiting day the calendar does not mark');
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, cppRecommended: true }, []).calendarRecommended, true);
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, cppRecommended: true, nodeActive: true }, []).calendarRecommended, false);
+  for (const name of ['CPP', 'cow pat pit', 'barrel compost', 'יישום קומפוסט בור פרה', 'קומפוסט חבית']) assert.equal(normalizePrepCode(name), 'CPP', name);
+  assert.notEqual(normalizePrepCode('קומפוסט בחבית'), 'CPP', 'composting in a barrel');
 }
 
 // ── Sound ───────────────────────────────────────────────────────────────────

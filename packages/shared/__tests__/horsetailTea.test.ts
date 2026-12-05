@@ -23,7 +23,7 @@ import articlesData from '../data/articles.json';
 import cropJson from '../data/crops.json';
 import { computeHorsetailTea } from '../src/utils/horsetailTea';
 import { computeDilution } from '../src/utils/dilution';
-import { describeMorningWindow, morningOnlyWindow, prepDayHours } from '../src/utils/prepHours';
+import { describeMorningWindow, prepDayHours, sunriseWindow } from '../src/utils/prepHours';
 import { manualWidgetsOfType, stepWidgets } from '../src/utils/manualWidgets';
 import { CONTENT_TAGS, isContentTag, TASK_CATEGORY_TAG } from '../src/constants/contentTags';
 import { articleToContentItem, manualToContentItem, relatedContentForTask, searchContent, type ArticleSource } from '../src/utils/contentMatch';
@@ -80,6 +80,10 @@ assert.deepEqual(
 );
 // The standard sprayer warning, word for word
 assert.deepEqual(manual.steps.find(s => s.id === 'apply')!.warning, garlicSpray.steps.find(s => s.id === 'spray')!.warning);
+// Food safety, in its own box on the same step
+assert.deepEqual(manual.steps.find(s => s.id === 'apply')!.extraWarnings!.map(w => w.he), ['לא מרססים עלים של ירקות למאכל בשבוע שלפני הקטיף, ושוטפים היטב לפני האכילה.']);
+assert.ok(manual.steps.find(s => s.id === 'apply')!.extraWarnings![0].en.includes('week before harvest'));
+assert.equal(manual.steps.find(s => s.id === 'boil')!.warning!.he, 'זהירות, הסיר והתה חמים מאוד: מסננים רק אחרי שהתה התקרר.');
 // No synthetic chemicals anywhere (the warning names them only to forbid them)
 const withoutWarnings = JSON.stringify(manual.steps.map(({ warning: _w, ...s }) => s));
 for (const bad of ['כימי', 'קוטל', 'herbicide', 'insecticide', 'pesticide', 'fungicide', 'chemical']) assert.ok(!withoutWarnings.includes(bad), bad);
@@ -110,15 +114,20 @@ assert.deepEqual([mix.concentrateLiters, mix.waterLiters], [1, 5]);
 assert.equal(computeDilution(10, dilution.params.options[0], dilution.params.roundConcentrateTo).concentrateLiters, 1.66);
 
 // ── Morning hours, no day rule ──────────────────────────────────────────────
-assert.deepEqual([timing.morningHoursOf, timing.prepCode, timing.activity], ['BD501', undefined, undefined]);
+assert.deepEqual([timing.prepCode, timing.activity], [undefined, undefined]);
+const rule = timing.sunriseHours!;
+assert.equal(rule.morningMinutesAfterSunrise, 90);
+assert.ok(rule.notes!.includes('VALUES TO REVIEW'));
+const minutes = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3));
 for (const date of ['2026-12-21', '2026-06-21']) {
-  const window = morningOnlyWindow('BD501', date, 32.47, 34.98, 'Asia/Jerusalem')!;
-  const hours = prepDayHours('BD501', date, 32.47, 34.98, 'Asia/Jerusalem')!;
-  assert.deepEqual(window, { start: hours.morning.start, end: hours.morning.end }, 'the BD 501 morning window');
+  const window = sunriseWindow(rule, date, 32.47, 34.98, 'Asia/Jerusalem')!;
+  const bd501Morning = prepDayHours('BD501', date, 32.47, 34.98, 'Asia/Jerusalem')!.morning;
+  assert.equal(window.end, bd501Morning.end, 'both end 90 minutes after sunrise');
+  assert.equal(minutes(window.end) - minutes(window.start), 90, 'starts at sunrise: no pre-sunrise part');
+  assert.equal(minutes(window.start) - minutes(bd501Morning.start), 60, 'BD 501 opens an hour earlier');
   assert.equal(describeMorningWindow(window).he, `בוקר ${window.start}–${window.end}`);
 }
-assert.equal(morningOnlyWindow('BD500', '2026-06-21', 32.47, 34.98, 'Asia/Jerusalem'), null, 'not a morning-only prep');
-assert.equal(morningOnlyWindow('BD501', '2026-06-21', 78.2, 15.6, 'Arctic/Longyearbyen'), null, 'no sunrise');
+assert.equal(sunriseWindow(rule, '2026-06-21', 78.2, 15.6, 'Arctic/Longyearbyen'), null, 'no sunrise');
 
 // ── The next spray, 7 days on ───────────────────────────────────────────────
 const task = calendar.task!;

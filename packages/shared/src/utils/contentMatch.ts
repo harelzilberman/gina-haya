@@ -187,6 +187,12 @@ const SCORE = {
   sowingGuide: 60,
   /** The transplanting guide, for a title with a planting-out word (see transplantIntent). */
   transplantGuide: 60,
+  /** A pest / care guide or article, for a planting or seedling title about that topic. */
+  careTopic: 60,
+  /** …and a little more when that topic is the item's first tag (the garlic spray for pests). */
+  careMainTopic: 4,
+  /** The transplanting guide yields on a planting or seedling title that is about something else. */
+  transplantUnasked: -30,
   /** The compost-pile guide, for a title about building a pile or its preps (see compostPileIntent). */
   compostPileGuide: 60,
   /** The green-manure guide and its article, for a title naming green manure (see greenManureIntent). */
@@ -294,11 +300,27 @@ const PLANTING_WORDS = [...SOWING_WORDS, ...['לשתול', 'שתילה', 'שתי
 /** Care and harvest: a crop name next to these is not a sowing task. */
 const CARE_WORDS = ['קטיף', 'לקטוף', 'קציר', 'לקצור', 'השקיית', 'לטפל', 'טיפול', 'harvest', 'water'].flatMap(w => cleanWords(w));
 
-/** Planting out a seedling: these lead to the transplanting guide… */
-const TRANSPLANT_WORDS = ['שתילה', 'שתילת', 'לשתול', 'שתיל', 'שתילים', 'שתילי', 'transplant', 'transplanting', 'seedling', 'seedlings']
-  .flatMap(w => cleanWords(w));
-const TRANSPLANT_PHRASES = ['העברה לגינה', 'להעביר לגינה'].map(p => cleanWords(p));
-/** …unless the title also names the act of sowing (then the sowing guide). */
+/** The act of planting out: only this leads to the transplanting guide… */
+const TRANSPLANT_WORDS = ['שתילה', 'שתילת', 'לשתול', 'transplant', 'transplanting'].flatMap(w => cleanWords(w));
+const TRANSPLANT_PHRASES = ['העברה לגינה', 'להעביר לגינה', 'plant out', 'planting out'].map(p => cleanWords(p));
+/** …a seedling on its own (buying, thinning, caring for it) is not that act… */
+const SEEDLING_WORDS = ['שתיל', 'שתילים', 'שתילי', 'seedling', 'seedlings'].flatMap(w => cleanWords(w));
+/** …nor is a title that is also about pests, disease or care: that topic's guide wins. */
+const CARE_TOPICS: Array<{ tag: ContentTag | null; words: string[]; phrases?: string[][] }> = [
+  {
+    tag: 'pests',
+    words: ['כנימות', 'כנימה', 'מזיקים', 'מזיק', 'הדברה', 'להדביר', 'חרקים', 'שבלולים', 'חלזונות', 'חילזונות', 'זחלים', 'אקריות',
+      'תריפסים', 'ריסוס', 'לרסס', 'מחלה', 'מחלות', 'קימחון', 'טחב', 'פטריה', 'פטרייה',
+      'aphid', 'aphids', 'pest', 'pests', 'snails', 'caterpillars', 'spray', 'spraying', 'disease', 'diseases', 'mildew', 'fungus']
+      .flatMap(w => cleanWords(w)),
+    phrases: ['זבוב לבן'].map(p => cleanWords(p)),
+  },
+  { tag: 'fertilizer', words: ['דישון', 'לדשן', 'דשן', 'fertilize', 'fertilizing', 'fertilizer', 'feed', 'feeding'].flatMap(w => cleanWords(w)) },
+  { tag: 'watering', words: ['השקיה', 'השקיית', 'השקאה', 'להשקות', 'water', 'watering', 'irrigation'].flatMap(w => cleanWords(w)) },
+  // care in general: no topic of its own, but not planting either
+  { tag: null, words: ['טיפול', 'לטפל', 'care'].flatMap(w => cleanWords(w)) },
+];
+/** …and unless the title also names the act of sowing (then the sowing guide). */
 const SOWING_ACTION_WORDS = ['זריעה', 'זריעת', 'זריעות', 'לזרוע', 'sow', 'sowing'].flatMap(w => cleanWords(w));
 
 /** A word as written, and without one or two Hebrew prefix letters (ולעגבניות → עגבניות). */
@@ -322,10 +344,21 @@ function findTerm(words: string[], phrase: string[]): number {
   return -1;
 }
 
-function transplantIntent(title: string): boolean {
+/**
+ * 'transplant': the title is about planting out itself. 'other': it mentions
+ * planting or seedlings but is about something else (careTags: its pest /
+ * care topics). null: neither, or it names the act of sowing.
+ */
+function transplantIntent(title: string): { kind: 'transplant' | 'other'; careTags: ContentTag[] } | null {
   const words = cleanWords(title);
-  if (hasWord(words, SOWING_ACTION_WORDS)) return false;
-  return hasWord(words, TRANSPLANT_WORDS) || TRANSPLANT_PHRASES.some(p => findTerm(words, p) >= 0);
+  if (hasWord(words, SOWING_ACTION_WORDS)) return null;
+  const planting = hasWord(words, TRANSPLANT_WORDS) || TRANSPLANT_PHRASES.some(p => findTerm(words, p) >= 0);
+  if (!planting && !hasWord(words, SEEDLING_WORDS)) return null;
+  const care = CARE_TOPICS.filter(c => hasWord(words, c.words) || c.phrases?.some(p => findTerm(words, p) >= 0));
+  return {
+    kind: planting && care.length === 0 ? 'transplant' : 'other',
+    careTags: care.flatMap(c => (c.tag ? [c.tag] : [])),
+  };
 }
 
 function sowingIntent(task: TaskForMatching, terms: CropTerm[], isPrepTask: boolean): boolean {
@@ -491,8 +524,10 @@ export interface TaskForMatching {
  *      and its category, matched to tags;
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
  *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
- *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
- *      the transplanting guide instead, when the viewer can see it;
+ *   e) a title about planting out itself (שתילת, לשתול, העברה לגינה) with no
+ *      sowing action → the transplanting guide instead, when the viewer can see
+ *      it. With a pest, disease or care word too (כנימות, ריסוס, השקיה …) the
+ *      guides and articles of that topic win (transplantIntent);
  *   f) a pile-building phrase or a compost prep (502–507) in the title → the
  *      compost-pile guide (compostPileIntent);
  *   g) green manure, a cover crop or vetch in the title → the green-manure guide
@@ -527,7 +562,9 @@ export function relatedContentForTask(
   const categoryTag = task.category ? TASK_CATEGORY_TAG[task.category] ?? null : null;
 
   const isTransplantGuide = (item: ContentItem) => item.type === 'manual' && item.slug === TRANSPLANT_MANUAL_SLUG;
-  const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
+  const planting = manuals.some(isTransplantGuide) ? transplantIntent(task.title) : null;
+  const toTransplant = planting?.kind === 'transplant';
+  const careTags = planting?.careTags ?? [];
 
   const toCompostPile = compostPileIntent(task.title);
 
@@ -545,7 +582,8 @@ export function relatedContentForTask(
 
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
-    let score = textScore(ix, tokens, textTags, false);
+    // on a care title about seedlings, the planting words don't pull toward sowing guides
+    let score = textScore(ix, tokens, careTags.length ? textTags.filter(t => t !== 'sowing' && t !== 'transplanting') : textTags, false);
     if (toNettleFerment && item.type === 'manual' && item.slug === NETTLE_FERMENT_SLUG) score += SCORE.nettleFermentGuide;
     if (toCompostPile && item.type === 'manual' && item.slug === COMPOST_PILE_MANUAL_SLUG) score += SCORE.compostPileGuide;
     if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
@@ -556,6 +594,9 @@ export function relatedContentForTask(
     if (toCompostTea && item.slug === COMPOST_TEA_SLUG) score += SCORE.compostTeaGuide;
     if (item.sowingTerms && !toTransplant && !toGreenManure && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
     if (toTransplant && isTransplantGuide(item)) score += SCORE.transplantGuide;
+    if (planting?.kind === 'other' && isTransplantGuide(item)) score += SCORE.transplantUnasked;
+    if (item.tags.some(t => careTags.includes(t))) score += SCORE.careTopic;
+    if (item.tags[0] && careTags.includes(item.tags[0])) score += SCORE.careMainTopic;
     score += horsetailScore(item, fungus, horsetailVisible);
     score += cppScore(item, toCpp);
     if (cppUnasked(item, mentionsCpp)) score += SCORE.cppUnasked;

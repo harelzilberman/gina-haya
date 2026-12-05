@@ -64,7 +64,9 @@ for (const s of manual.steps) {
 }
 assert.ok(!/ץ'ופ|צופצו|צ׳ופצ׳ו/.test(JSON.stringify(manual)), "Chupchu spelled צ'ופצ'ו (medial צ)");
 assert.ok(manual.steps.at(-1)!.chupchuLine.he.endsWith("צ'יפ ✦"));
-assert.equal(manualWidgetsOfType(manual, 'equipment')[0].items.length, 8);
+const equipment = manualWidgetsOfType(manual, 'equipment')[0].items;
+assert.equal(equipment.length, 10);
+for (const he of ['דלי עם ליטר מים פושרים לערבוב 507', 'מרסס ידני או מטאטא קטן לפיזור 507']) assert.ok(equipment.some(i => i.text.he === he), he);
 
 // The standard sprayer warning (garlic-spray's wording) where 507 is sprayed
 const standard = (garlicSpray as unknown as Manual).steps.find(s => s.id === 'spray')!.warning;

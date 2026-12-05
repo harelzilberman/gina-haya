@@ -37,6 +37,9 @@ export function useManualState<T>(slug: string, key: string, initial: T): [T, (v
   return [value, set];
 }
 
+/** The ferment's one booked check (FermentCheckBooking). */
+export const FERMENT_CHECK_KEY = 'ferment.check';
+
 /** What the soil test leaves for the compost calculator. */
 export interface SoilTestState {
   answers: Record<string, string>;

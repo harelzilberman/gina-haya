@@ -44,6 +44,32 @@ export function fermentWindow(ranges: FermentRange[]): FermentWindow {
   };
 }
 
+/** Days from the start to the check: the earliest of the shown ranges. */
+export function fermentCheckDays(ranges: FermentRange[]): number {
+  return Math.min(...ranges.map(r => r.checkAfterDays));
+}
+
+/** The one check booked for a ferment (kept in manual state). startDate null: booked before starting. */
+export interface FermentCheckBooking {
+  startDate: string | null;
+  date: string;
+}
+
+/**
+ * The check already booked for the ferment started on `startDate` (null: none
+ * started), or null when one may be booked. A check booked before starting
+ * counts for a ferment that starts by its date.
+ */
+export function bookedFermentCheck(
+  booking: FermentCheckBooking | null | undefined,
+  startDate: string | null,
+  todayISO: string,
+): FermentCheckBooking | null {
+  if (!booking) return null;
+  if (booking.startDate === startDate) return startDate !== null || booking.date >= todayISO ? booking : null;
+  return booking.startDate === null && startDate !== null && booking.date >= startDate ? booking : null;
+}
+
 function daysBetween(fromISO: string, toISO: string): number {
   return Math.round((Date.parse(`${toISO}T00:00:00Z`) - Date.parse(`${fromISO}T00:00:00Z`)) / 86_400_000);
 }
@@ -77,9 +103,9 @@ export function isValidFermentStart(startISO: unknown, todayISO: string): startI
 }
 
 /**
- * The garden_tasks fields of the "is it ready?" check: on the first day of the
- * ready range for the garden's season at the start (unknown latitude → the
- * earliest range), never before today. The route adds user, status and source.
+ * The garden_tasks fields of the "is it ready?" check: checkAfterDays after the
+ * start, for the garden's season at the start (unknown latitude → the earliest
+ * check), never before today. The route adds user, status and source.
  */
 export function fermentCheckRow(
   widget: { ranges: FermentRange[]; check: ManualFermentCheck },
@@ -89,8 +115,8 @@ export function fermentCheckRow(
   link: string,
   now: Date = new Date(),
 ) {
-  const { minDays } = fermentWindow(fermentRangesFor(widget.ranges, seasonOnDate(garden.latitude, startISO)));
-  const wanted = addDaysISO(startISO, minDays);
+  const days = fermentCheckDays(fermentRangesFor(widget.ranges, seasonOnDate(garden.latitude, startISO)));
+  const wanted = addDaysISO(startISO, days);
   const today = localTodayISO(garden.timezone, now);
   const { check } = widget;
   return {

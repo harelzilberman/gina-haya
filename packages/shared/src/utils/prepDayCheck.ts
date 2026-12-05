@@ -19,7 +19,8 @@ import type { LocalizedText } from '../types/manual';
 //
 // One place for the day check used by the manuals API: the timing widget
 // (today), GET /api/manuals/:slug/day and POST /api/manuals/:slug/schedule.
-// A BD prep: good = the moon / node condition fits (isPrepAstroWindow) AND no
+// A BD prep: good = the moon / node condition fits (isPrepAstroWindow; BD 501
+// also never at perigee) AND no
 // cooldown conflict with the garden's prep history (findPrepConflict).
 // SOIL_WORK (isSoilWorkDay): descending moon, no node, no perigee; a root day
 // is the calendar's pick. No cooldown.
@@ -227,6 +228,12 @@ export function prepDayReasons(
       reasons.push(day.prep501Recommended
         ? { he: `הירח יורד ${onDayHe}, ובכל זאת הלוח מסמן יום מתאים ל${label.he} ✓`, en: `The moon is descending ${onDayEn}, but the calendar still marks it for ${label.en} ✓` }
         : { he: `הירח יורד ${onDayHe} — ${label.he} מחכה לירח עולה.`, en: `The moon is descending ${onDayEn} — ${label.en} waits for an ascending moon.` });
+    }
+    if (prep === 'BD501' && day.perigeeActive) {
+      reasons.push({
+        he: `הירח קרוב לכדור הארץ (פריגאה) ${onDayHe} — עדיף לא ליישם ${label.he}.`,
+        en: `The moon is at perigee ${onDayEn} — better not to apply ${label.en}.`,
+      });
     }
     if (!node && isPrepCalendarRecommended(prep, day) && prep !== 'CPP') {
       reasons.push(today

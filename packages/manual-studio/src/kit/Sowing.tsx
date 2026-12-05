@@ -8,11 +8,14 @@ import { SKIN, SKIN_DARK } from './Garden';
 
 export type PlantPart = 'root' | 'leaf' | 'flower' | 'fruit';
 
+/** The app calendar's flower-day colour (web/src/components/calendar/taskStyles.ts). */
+const FLOWER = '#C884C8';
+
 /** Soft background + ring colour per plant part (calendar days, packet art). */
 export const PART_TINT: Record<PlantPart, { bg: string; ring: string }> = {
   root:   { bg: '#f3dfc2', ring: '#b8703a' },
   leaf:   { bg: '#e3edc9', ring: C.leaf },
-  flower: { bg: '#f7e0e2', ring: '#d58a9a' },
+  flower: { bg: '#f0e0f0', ring: FLOWER },
   fruit:  { bg: '#f7dccb', ring: '#cf5a3e' },
 };
 
@@ -53,8 +56,8 @@ const SymbolShape: React.FC<{ kind: PlantPart }> = ({ kind }) => {
           <path d="M 0 30 Q 6 46 0 64" stroke={C.leaf} strokeWidth={6} strokeLinecap="round" fill="none" />
           {Array.from({ length: 5 }, (_, i) => (
             <g key={i} transform={`rotate(${i * 72})`}>
-              <ellipse cx={0} cy={-30} rx={19} ry={29} fill="#f2a3b0" />
-              <ellipse cx={0} cy={-24} rx={8} ry={16} fill="#e07f93" opacity={0.55} />
+              <ellipse cx={0} cy={-30} rx={19} ry={29} fill={FLOWER} />
+              <ellipse cx={0} cy={-24} rx={8} ry={16} fill="#9d5a9d" opacity={0.55} />
             </g>
           ))}
           <circle cx={0} cy={0} r={17} fill={C.amber} />

@@ -195,6 +195,12 @@ function prepDayReasons(prep, day, conflict, when = 'date', ctx = {}) {
                 ? { he: `הירח יורד ${onDayHe}, ובכל זאת הלוח מסמן יום מתאים ל${label.he} ✓`, en: `The moon is descending ${onDayEn}, but the calendar still marks it for ${label.en} ✓` }
                 : { he: `הירח יורד ${onDayHe} — ${label.he} מחכה לירח עולה.`, en: `The moon is descending ${onDayEn} — ${label.en} waits for an ascending moon.` });
         }
+        if (prep === 'BD501' && day.perigeeActive) {
+            reasons.push({
+                he: `הירח קרוב לכדור הארץ (פריגאה) ${onDayHe} — עדיף לא ליישם ${label.he}.`,
+                en: `The moon is at perigee ${onDayEn} — better not to apply ${label.en}.`,
+            });
+        }
         if (!node && (0, bdPrepRules_1.isPrepCalendarRecommended)(prep, day) && prep !== 'CPP') {
             reasons.push(today
                 ? { he: `הלוח מסמן את היום כחלון מומלץ ל${label.he}.`, en: `The calendar marks today as a recommended ${label.en} window.` }

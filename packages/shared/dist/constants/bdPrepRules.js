@@ -17,7 +17,7 @@
 // (The generator's per-season / per-month caps only thin out the calendar's
 // suggested windows; they are not applied to user scheduling.)
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PREP_COUNTED_STATUSES = exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
+exports.PREP_COUNTED_STATUSES = exports.CPP_NAMES = exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
 exports.normalizePrepCode = normalizePrepCode;
 exports.prepEventsFromTasks = prepEventsFromTasks;
 exports.findPrepConflict = findPrepConflict;
@@ -39,6 +39,9 @@ exports.PREP_LABELS = {
     BD501: { he: 'פרפרט 501', en: 'BD 501 (horn silica)' },
     CPP: { he: 'CPP', en: 'CPP (cow pat pit)' },
 };
+/** The names CPP goes by in free text. "קומפוסט בחבית" (composting in a barrel) is not one. */
+exports.CPP_NAMES = ['cpp', 'cow pat', 'barrel compost', 'בור פרה', 'קומפוסט חבית'];
+const CPP_NAME = /cpp|cow\s*pat|barrel\s+compost|בור\s+פרה|קומפוסט\s+חבית/;
 /** Free-text prep names ("500", "bd500", "פרפרט 501", "cpp") → PrepCode, or null. */
 function normalizePrepCode(name) {
     if (!name)
@@ -48,7 +51,7 @@ function normalizePrepCode(name) {
         return 'BD501';
     if (/500/.test(s))
         return 'BD500';
-    if (/cpp|cow\s*pat/.test(s))
+    if (CPP_NAME.test(s))
         return 'CPP';
     return null;
 }
@@ -149,22 +152,22 @@ function describePrepConflict(prep, c) {
 /**
  * The raw astronomical condition for a prep (prep_recommendations() in the
  * generator): 500 / CPP on a descending moon, 501 on an ascending moon (or a
- * day the calendar marks for 501), never on a node day.
+ * day the calendar marks for 501), never on a node day; 501 also never at perigee.
  */
 function isPrepAstroWindow(prep, day) {
     const node = day.nodeBlackoutToday ?? day.nodeActive;
     if (node)
         return false;
     if (prep === 'BD501')
-        return day.ascendingDescending === 'ascending' || day.prep501Recommended;
+        return !day.perigeeActive && (day.ascendingDescending === 'ascending' || day.prep501Recommended);
     return day.ascendingDescending === 'descending';
 }
-/** The calendar's own spaced window flag for a prep (CPP has none in the API → astro condition). */
+/** The calendar's own spaced window flag for a prep, on a day that suits it. */
 function isPrepCalendarRecommended(prep, day) {
     if (prep === 'BD500')
         return day.prep500Recommended;
     if (prep === 'BD501')
-        return day.prep501Recommended;
-    return isPrepAstroWindow(prep, day);
+        return day.prep501Recommended && !day.perigeeActive;
+    return isPrepAstroWindow(prep, day) && day.cppRecommended === true;
 }
 //# sourceMappingURL=bdPrepRules.js.map

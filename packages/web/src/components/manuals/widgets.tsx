@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type SeasonOption,computePrepDose, PREP_DOSE_INFO, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type FermentRange, type SeasonOption,computePrepDose, PREP_DOSE_INFO, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
@@ -46,9 +46,11 @@ export interface WidgetProps {
   onDuck?: (on: boolean) => void;
   /** The manual's seasonPicker options (read by the seed-rate calculator and the calendar). */
   seasons?: SeasonOption[];
+  /** The manual's fermentTracker ranges (they date its follow-up check). */
+  fermentRanges?: FermentRange[];
 }
 
-export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false, onDuck, seasons = [] }: WidgetProps) {
+export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = false, onDuck, seasons = [], fermentRanges }: WidgetProps) {
   switch (widget.type) {
     case 'equipment':     return <EquipmentWidget widget={widget} lang={lang} />;
     case 'timer':         return <TimerWidget widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} muted={muted} onDuck={onDuck} />;
@@ -65,7 +67,7 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
     case 'seasonPicker': return <SeasonPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'timingCheck':
       // Hours only: no day rule, so no verdict and no windows
-      if (widget.morningHoursOf) return <MorningHoursWidget slug={slug} lang={lang} />;
+      if (widget.sunriseHours) return <MorningHoursWidget slug={slug} lang={lang} />;
       return activityNeedsCrop(widget.activity) && !widget.element
         ? <CropTimingCheck slug={slug} lang={lang} />
         : <TimingCheckWidget slug={slug} lang={lang} element={widget.element} />;
@@ -77,7 +79,7 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
         return <TreatmentPlanWidget widget={{ type: 'treatmentPlan', tasks: widget.tasks }} slug={slug} lang={lang} heading={{ he: 'ליומן', en: 'To the calendar' }} />;
       }
       // A task with no day check and no prep: just the date, offsetDays ahead
-      if (widget.task && !widget.task.activityCode && !widget.prepCode) return <AnyDayTaskWidget task={widget.task} slug={slug} lang={lang} />;
+      if (widget.task && !widget.task.activityCode && !widget.prepCode) return <AnyDayTaskWidget task={widget.task} slug={slug} lang={lang} fermentRanges={fermentRanges} />;
       return <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
     case 'cropPicker':    return <CropPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;

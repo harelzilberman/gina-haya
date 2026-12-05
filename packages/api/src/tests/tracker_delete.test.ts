@@ -2,13 +2,14 @@
  * Integration test: tracker deletion does not error with 23502 and leaves
  * no orphaned child rows.
  *
+ * WRITES TO THE REAL SUPABASE DATABASE, so it is skipped unless RUN_DB_TESTS=1.
  * Run with:
- *   cd packages/api && npx tsx src/tests/tracker_delete.test.ts
+ *   cd packages/api && RUN_DB_TESTS=1 npx tsx src/tests/tracker_delete.test.ts
  *
  * Requires SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in packages/api/.env
  */
-import 'dotenv/config';
-import { db } from '../db/client';
+// Loaded in run(), after the RUN_DB_TESTS check: nothing here may reach the database before it.
+let db: typeof import('../db/client').db;
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -35,6 +36,12 @@ async function cleanup(ids: {
 // ── main ─────────────────────────────────────────────────────────────────────
 
 async function run(): Promise<void> {
+  if (process.env.RUN_DB_TESTS !== '1') {
+    console.log('tracker_delete.test — SKIPPED (writes to the real database; set RUN_DB_TESTS=1 to run it)');
+    return;
+  }
+  await import('dotenv/config');
+  ({ db } = await import('../db/client'));
   console.log('tracker_delete.test — start\n');
 
   // ── 1. Seed: create a minimal user row (using an unlikely fixed UUID) ──────
