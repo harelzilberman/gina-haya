@@ -133,6 +133,11 @@ export interface ManualTaskTemplate {
   activityCode?: ManualActivityCode;
   /** Added to the task's notes above the manual link. */
   notes?: LocalizedText;
+  /**
+   * Crop tasks (addToCalendar with cropActivity): add the chosen crop's longest
+   * germination time to offsetDays. "{crop}" in the title / notes is its name.
+   */
+  offsetFromCrop?: 'germinationMaxDays';
   /** Plan tasks: which hours line goes in the notes (treatmentPlan hours rule). */
   slot?: 'morning' | 'afternoon';
 }
@@ -150,6 +155,22 @@ export interface ManualAddToCalendarWidget {
    * start + offsetDays, with no day check (see ManualTreatmentPlanWidget).
    */
   tasks?: ManualTaskTemplate[];
+  /**
+   * Crop-dependent tasks: the gardener's chosen crop (cropPicker) fills `tasks`,
+   * and the start date is day-checked for this activity and that crop.
+   */
+  cropActivity?: 'SOWING';
+}
+
+/**
+ * Choose a crop from data/crops.json. 'pick' (default): searchable list, the
+ * crop's facts and its next good sowing windows; the choice is kept for later
+ * steps. 'summary': depth and spacing of the chosen crop, or a prompt to choose
+ * one. (A later 'transplant' mode fits here.)
+ */
+export interface ManualCropPickerWidget {
+  type: 'cropPicker';
+  mode?: 'pick' | 'summary';
 }
 
 /** Spraying hours: early morning, and a late-afternoon window before sunset. */
@@ -296,7 +317,8 @@ export type ManualWidget =
   | ManualLinkWidget
   | ManualArticleLinkWidget
   | ManualPestRecipeWidget
-  | ManualTreatmentPlanWidget;
+  | ManualTreatmentPlanWidget
+  | ManualCropPickerWidget;
 
 export interface ManualStep {
   id: string;
@@ -459,6 +481,8 @@ export interface ManualTimingWindow {
   calendarRecommended: boolean;
   /** Application hours on the window's first day (null: no rule for this prep, or no location). */
   hours: PrepDayHours | null;
+  /** The days of the window that are the calendar's pick. */
+  recommendedDates: string[];
 }
 
 export interface ManualTimingResponse {

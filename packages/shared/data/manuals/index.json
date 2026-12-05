@@ -47,5 +47,17 @@
     "stepCount": 6,
     "estimatedMinutes": 90,
     "order": 4
+  },
+  {
+    "slug": "sowing-calendar",
+    "tags": ["sowing", "calendar"],
+    "title": {
+      "he": "זריעה לפי הלוח הביודינמי",
+      "en": "Sowing by the biodynamic calendar"
+    },
+    "category": "sowing",
+    "stepCount": 6,
+    "estimatedMinutes": 45,
+    "order": 5
   }
 ]

@@ -108,16 +108,19 @@ export interface CalendarTarget {
   template: ManualTaskTemplate | null;
   /** Several tasks from one start date, no day check (garlic-spray's treatmentPlan). */
   plan: Pick<ManualTreatmentPlanWidget, 'tasks' | 'note' | 'hours'> | null;
+  /** Tasks for the chosen crop; the start date is day-checked (sowing-calendar). */
+  cropTasks?: ManualTaskTemplate[];
 }
 
 /**
  * What the manual books: a treatmentPlan (or addToCalendar with `tasks`),
- * an addToCalendar task template, or the manual's BD prep.
+ * an addToCalendar task template or crop tasks, or the manual's BD prep.
  */
 export function calendarTarget(manual: Manual): CalendarTarget {
   const plan = manualWidgetsOfType(manual, 'treatmentPlan')[0];
   if (plan) return { activity: null, template: null, plan };
   const w = manualWidgetsOfType(manual, 'addToCalendar')[0];
+  if (w?.cropActivity && w.tasks?.length) return { activity: w.cropActivity, template: null, plan: null, cropTasks: w.tasks };
   if (w?.tasks?.length) return { activity: null, template: null, plan: { tasks: w.tasks } };
   if (w?.task) return { activity: w.task.activityCode ?? null, template: w.task, plan: null };
   return { activity: w?.prepCode ?? manual.prepCode ?? null, template: null, plan: null };

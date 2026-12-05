@@ -9,14 +9,24 @@ import { PREP_CODES, PREP_LABELS, type PrepCode } from './bdPrepRules';
 //               (hemisphere-aware: variant days already apply the rule), not a
 //               node or perigee day; root days preferred. No cooldown, no hours.
 
-export type ManualActivityCode = PrepCode | 'SOIL_WORK';
+//   SOWING    — sowing a crop: a day of the crop's element (root / leaf /
+//               flower / fruit), not a node or perigee day; an ascending moon
+//               preferred. Needs a crop. No cooldown, no hours.
 
-export const MANUAL_ACTIVITY_CODES: readonly ManualActivityCode[] = [...PREP_CODES, 'SOIL_WORK'] as const;
+export type ManualActivityCode = PrepCode | 'SOIL_WORK' | 'SOWING';
+
+export const MANUAL_ACTIVITY_CODES: readonly ManualActivityCode[] = [...PREP_CODES, 'SOIL_WORK', 'SOWING'] as const;
 
 export const MANUAL_ACTIVITY_LABELS: Record<ManualActivityCode, { he: string; en: string }> = {
   ...PREP_LABELS,
   SOIL_WORK: { he: 'עבודת אדמה', en: 'soil work' },
+  SOWING: { he: 'זריעה', en: 'sowing' },
 };
+
+/** Activities whose day check depends on the chosen crop's element. */
+export function activityNeedsCrop(code: ManualActivityCode | null | undefined): boolean {
+  return code === 'SOWING';
+}
 
 export function isPrepCode(code: ManualActivityCode | string | null | undefined): code is PrepCode {
   return !!code && (PREP_CODES as readonly string[]).includes(code);

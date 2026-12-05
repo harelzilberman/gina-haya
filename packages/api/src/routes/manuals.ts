@@ -11,6 +11,10 @@ import {
   isPrepCode,
   dayHours,
   treatmentPlanRows,
+  activityNeedsCrop,
+  findCrop,
+  resolveCropTasks,
+  type Crop,
   type ManualHoursResponse,
   type ManualActivityCode,
   type PrepDayHours,
@@ -29,6 +33,7 @@ import { verifyToken, optionalAuth } from '../middleware/auth';
 import { getVariantDays, datesBetween } from '../db/queries/calendar';
 import { getGardenZone, calendarLocationOf } from '../utils/zone';
 import { resolveGardenId } from '../utils/garden';
+import { CROPS } from '../services/crops';
 import { gardenSunCoords } from '../utils/sunCoords';
 import {
   listManualsFor,
@@ -50,7 +55,9 @@ import {
 //
 // The activity: /timing → the timingCheck widget's (timingActivity);
 // /timing?for=calendar, /day and /schedule → the addToCalendar widget's
-// (calendarTarget: a BD prep, or a task template with offsetDays).
+// (calendarTarget: a BD prep, a task template with offsetDays, or crop tasks).
+// SOWING also needs ?crop= / body.crop (an id from data/crops.json): the crop's
+// element decides which days are good.
 
 export const manualsRouter: IRouter = Router();
 
@@ -83,6 +90,14 @@ interface GardenRow {
   longitude: number | null;
   location_region: string | null;
   location_name: string | null;
+}
+
+/** The crop a SOWING check is for: null when the activity needs none; an error code when missing / unknown. */
+function cropFor(activity: ManualActivityCode | null, requested: unknown): { crop: Crop | null } | { error: string } {
+  if (!activityNeedsCrop(activity)) return { crop: null };
+  if (typeof requested !== 'string' || !requested) return { error: 'crop_required' };
+  const crop = findCrop(CROPS, requested);
+  return crop ? { crop } : { error: 'unknown_crop' };
 }
 
 /** The caller's garden: ?gardenId / body.gardenId (owner-checked), else the default resolution chain. */
@@ -119,9 +134,13 @@ function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDa
       cur.end = d.date;
       cur.days += 1;
       cur.calendarRecommended ||= d.calendarRecommended;
+      if (d.calendarRecommended) cur.recommendedDates.push(d.date);
     } else if (ok) {
       if (out.length >= MAX_WINDOWS) break;
-      cur = { start: d.date, end: d.date, days: 1, calendarRecommended: d.calendarRecommended, hours: hoursOn(d.date) };
+      cur = {
+        start: d.date, end: d.date, days: 1, calendarRecommended: d.calendarRecommended, hours: hoursOn(d.date),
+        recommendedDates: d.calendarRecommended ? [d.date] : [],
+      };
       out.push(cur);
     } else {
       cur = null;
@@ -141,6 +160,11 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
   const prep = forCalendar ? target.activity : timingActivity(manual);
   if (!prep) return res.status(400).json({ error: 'manual_has_no_timing' });
   const offsetDays = forCalendar && target.template ? Math.max(0, Math.round(target.template.offsetDays)) : 0;
+  const picked = cropFor(prep, req.query.crop);
+  if ('error' in picked) return res.status(400).json({ error: picked.error });
+  const ctx = { element: picked.crop?.element };
+  // What the suggested date is for: a task template, or the first of a crop's tasks
+  const dated = !forCalendar ? null : target.template ?? (picked.crop ? { offsetDays: 0, activityCode: prep } : null);
 
   try {
     const g = await loadGarden(req, req.query.gardenId);
@@ -156,11 +180,11 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
     ]);
 
     const timingDays: ManualTimingDay[] = days.map(day => {
-      const v = evaluatePrepDay(prep, day.date, day, history);
+      const v = evaluatePrepDay(prep, day.date, day, history, 'date', ctx);
       return { date: day.date, astroOk: v.astroOk, calendarRecommended: v.calendarRecommended, cooldownOk: v.cooldownOk };
     });
 
-    const todayVerdict = evaluatePrepDay(prep, today, todayDay ?? days.find(d => d.date === today), history, 'today');
+    const todayVerdict = evaluatePrepDay(prep, today, todayDay ?? days.find(d => d.date === today), history, 'today', ctx);
     // "Last application" is HISTORY: only what was actually applied (logged events + done tasks;
     // pending tasks come in as 'scheduled' and are left out here).
     const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
@@ -171,7 +195,7 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
       activity: prep,
       prepCode: isPrepCode(prep) ? prep : null,
       offsetDays,
-      suggestedDate: target.template && forCalendar ? templateDefaultDate(target.template, today, days, history) : null,
+      suggestedDate: dated ? templateDefaultDate(dated, today, days, history, ctx) : null,
       gardenId: g.garden.id,
       timezone: zone.timezone,
       hemisphere: zone.latitude != null && zone.latitude < 0 ? 'south' : 'north',
@@ -202,6 +226,8 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
   const date = req.query.date;
+  const picked = cropFor(prep, req.query.crop);
+  if ('error' in picked) return res.status(400).json({ error: picked.error });
 
   try {
     const g = await loadGarden(req, req.query.gardenId);
@@ -213,7 +239,7 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
       getVariantDays([date], calendarLocationOf(zone)),
       isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
     ]);
-    const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date');
+    const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date', { element: picked.crop?.element });
     const body: ManualDayResponse = {
       activity: prep,
       prepCode: isPrepCode(prep) ? prep : null,
@@ -269,7 +295,7 @@ manualsRouter.get('/:slug/hours', verifyToken, async (req, res) => {
 manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   const manual = getManualFor(req.params.slug, req.user!.email);
   if (!manual) return res.status(404).json({ error: 'manual_not_found' });
-  const { activity: prep, template, plan } = calendarTarget(manual);
+  const { activity: prep, template, plan, cropTasks } = calendarTarget(manual);
   if (!prep && !template && !plan) return res.status(400).json({ error: 'manual_has_no_calendar' });
 
   const { gardenId, date } = (req.body ?? {}) as { gardenId?: string; date?: string };
@@ -278,6 +304,9 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
   if (!isIsoDate(date)) {
     return res.status(400).json({ error: 'invalid_date', message: 'date must be YYYY-MM-DD' });
   }
+  const picked = cropFor(prep, req.body?.crop);
+  if ('error' in picked) return res.status(400).json({ error: picked.error });
+  const element = picked.crop?.element;
 
   try {
     const g = await loadGarden(req, gardenId);
@@ -322,7 +351,7 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
         isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
       ]);
 
-      const decision = decideManualSchedule({ prep, date, today, days, history, force });
+      const decision = decideManualSchedule({ prep, date, today, days, history, force, element });
       if (decision.kind === 'cooldown') {
         const body: ManualScheduleConflict = {
           error: 'prep_cooldown',
@@ -343,7 +372,7 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
       }
 
       // Saved on a day the calendar doesn't favour, because the gardener insisted
-      if (decision.forced && !evaluatePrepDay(prep, date, days.find(d => d.date === date), history).good) {
+      if (decision.forced && !evaluatePrepDay(prep, date, days.find(d => d.date === date), history, 'date', { element }).good) {
         const label = MANUAL_ACTIVITY_LABELS[prep];
         warning = {
           he: `נוסף לפי בקשתכם, אבל ${date.split('-').reverse().join('.')} אינו יום מתאים ל${label.he} לפי הלוח.`,
@@ -353,6 +382,28 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     }
 
     const link = `/manuals/${manual.slug}`;
+    // The chosen crop's tasks, all from the checked start date (sowing + germination check)
+    if (cropTasks && picked.crop) {
+      const rows = treatmentPlanRows(resolveCropTasks(cropTasks, picked.crop), date, lang, { link });
+      const { data: tasks, error } = await db
+        .from('garden_tasks')
+        .insert(rows.map(r => ({
+          user_id:       req.user!.id,
+          status:        'pending',
+          priority:      'medium',
+          source_action: manualTaskSource(manual.slug),
+          ...r,
+        })))
+        .select();
+      if (error || !tasks?.length) {
+        console.error('[POST /api/manuals/:slug/schedule] crop tasks insert failed:', error?.message, error?.code);
+        return res.status(500).json({ error: 'internal_error' });
+      }
+      const first = tasks.find(t => t.date === date) ?? tasks[0];
+      const body: ManualScheduleSaved = { saved: true, task: first, tasks, warning };
+      return res.status(201).json(body);
+    }
+
     let row: Record<string, unknown>;
     if (template) {
       const extra = template.notes?.[lang];

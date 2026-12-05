@@ -3,7 +3,9 @@ import {
   manualToContentItem,
   type ArticleSource,
   type ContentItem,
+  cropMatchTerms,
 } from '@gina-haya/shared';
+import { CROPS } from './crops';
 import articlesData from '../../../shared/data/articles.json';
 import { listManualsFor } from './manuals';
 
@@ -22,5 +24,6 @@ export function visibleArticles(lang: 'he' | 'en'): ContentItem[] {
 }
 
 export function visibleManuals(email: string | null | undefined): ContentItem[] {
-  return listManualsFor(email).map(m => manualToContentItem(m, m.posterUrl));
+  const cropTerms = cropMatchTerms(CROPS);
+  return listManualsFor(email).map(m => manualToContentItem(m, m.posterUrl, cropTerms));
 }

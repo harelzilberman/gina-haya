@@ -46,4 +46,6 @@ __exportStar(require("./utils/garlicRecipe"), exports);
 __exportStar(require("./utils/treatmentPlan"), exports);
 __exportStar(require("./utils/manualWidgets"), exports);
 __exportStar(require("./utils/manualSound"), exports);
+__exportStar(require("./utils/textWords"), exports);
+__exportStar(require("./utils/crops"), exports);
 //# sourceMappingURL=index.js.map

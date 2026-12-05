@@ -12,17 +12,18 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, type Crop, computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { PestRecipeWidget } from './pestWidgets';
 import { TreatmentPlanWidget } from './planWidgets';
+import { CropPickerWidget } from './cropWidgets';
+import { useCropChoice } from './cropChoice';
+import { useManualTiming } from './useManualTiming';
 import { ChupchuSays, SignInPrompt, TimingError } from './manualUi';
 import { readManualState, writeManualState } from './manualState';
-import { fmtDate } from './manualFormat';
+import { fmtDate, localTodayIso } from './manualFormat';
 import { manualsApi, asScheduleConflict } from '../../api/manuals';
-import { useAuthStore } from '../../stores/authStore';
-import { useGardenSwitcherStore } from '../../stores/gardenSwitcherStore';
 
 type Lang = 'he' | 'en';
 
@@ -47,7 +48,11 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
         ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
         : <CalculatorWidget widget={widget} lang={lang} />;
     case 'timingCheck':   return <TimingCheckWidget slug={slug} lang={lang} />;
-    case 'addToCalendar': return <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
+    case 'addToCalendar':
+      return widget.cropActivity
+        ? <CropCalendarWidget widget={widget} slug={slug} lang={lang} />
+        : <AddToCalendarWidget widget={widget} slug={slug} lang={lang} />;
+    case 'cropPicker':    return <CropPickerWidget widget={widget} slug={slug} lang={lang} />;
     case 'soilTest':      return <SoilTestWidget widget={widget} slug={slug} lang={lang} />;
     case 'manualLink':    return <ManualLinkView widget={widget} slug={slug} stepIndex={stepIndex} lang={lang} />;
     case 'articleLink':   return <ArticleLinkView widget={widget} lang={lang} />;
@@ -456,34 +461,7 @@ function CalculatorWidget({ widget, lang }: { widget: ManualCalculatorWidget; la
   );
 }
 
-// ── Timing (shared fetch for timingCheck + addToCalendar) ────────────────────
-
-const timingCache = new Map<string, Promise<ManualTimingResponse>>();
-
-/** for 'calendar': the addToCalendar activity, windows from today + the task template's offsetDays. */
-function useManualTiming(slug: string, purpose: 'check' | 'calendar' = 'check') {
-  const token = useAuthStore(s => s.session?.access_token);
-  const gardenId = useGardenSwitcherStore(s => s.activeGardenId);
-  const [state, setState] = useState<{ data?: ManualTimingResponse; error?: string; loading: boolean }>({ loading: !!token });
-
-  const load = useCallback((force = false) => {
-    if (!token) { setState({ loading: false }); return; }
-    const key = `${slug}:${purpose}:${gardenId ?? ''}`;
-    if (force) timingCache.delete(key);
-    let p = timingCache.get(key);
-    if (!p) {
-      p = manualsApi.timing(slug, token, gardenId, purpose === 'calendar');
-      timingCache.set(key, p);
-      p.catch(() => timingCache.delete(key));
-    }
-    setState(s => ({ ...s, loading: true }));
-    p.then(data => setState({ data, loading: false }))
-     .catch((err: { errorCode?: string }) => setState({ error: err?.errorCode ?? 'error', loading: false }));
-  }, [slug, token, gardenId, purpose]);
-
-  useEffect(() => { load(); }, [load]);
-  return { ...state, signedIn: !!token, gardenId, token, reload: () => load(true) };
-}
+// ── Timing ───────────────────────────────────────────────────────────────────
 
 /** Today's application hours: afternoon (recommended) and morning (also possible), or the morning alone. */
 function DayHours({ hours, lang, withHint }: { hours: PrepDayHours; lang: Lang; withHint?: boolean }) {
@@ -590,47 +568,77 @@ function goodDayLabel(data: { activity: ManualTimingResponse['activity']; prepCo
 }
 
 /** Live check of the picked date: GET /day, latest request wins. */
-function useDayCheck(slug: string, date: string, token: string | undefined, gardenId: string | null | undefined) {
+function useDayCheck(slug: string, date: string, token: string | undefined, gardenId: string | null | undefined, crop?: string) {
   const [state, setState] = useState<{ data?: ManualDayResponse; loading: boolean }>({ loading: false });
   const seq = useRef(0);
   useEffect(() => {
     if (!token || !date) { setState({ loading: false }); return; }
     const id = ++seq.current;
     setState(s => ({ data: s.data?.date === date ? s.data : undefined, loading: true }));
+    // (a new crop remounts the widget, so a kept answer is always for this crop)
     const timer = window.setTimeout(() => {
-      manualsApi.day(slug, date, token, gardenId)
+      manualsApi.day(slug, date, token, gardenId, crop)
         .then(data => { if (id === seq.current) setState({ data, loading: false }); })
         .catch(() => { if (id === seq.current) setState({ loading: false }); });
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [slug, date, token, gardenId]);
+  }, [slug, date, token, gardenId, crop]);
   return state;
 }
 
-function AddToCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalendarWidget; slug: string; lang: Lang }) {
+/** The crop-dependent calendar widget: uses the crop chosen with cropPicker. */
+function CropCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalendarWidget; slug: string; lang: Lang }) {
+  const he = lang === 'he';
+  const [choice] = useCropChoice(slug);
+  // Chosen here (nothing was picked earlier): keep the picker on screen so its windows can be tapped
+  const [pickHere] = useState(() => !choice.crop);
+  return (
+    <>
+      {pickHere && <CropPickerWidget widget={{ type: 'cropPicker' }} slug={slug} lang={lang} />}
+      {choice.crop
+        ? <AddToCalendarWidget key={`${choice.crop.id}:${choice.date ?? ''}`} widget={widget} slug={slug} lang={lang} crop={choice.crop} chosenDate={choice.date} />
+        : (
+          <div className="mp-widget">
+            <h4>{he ? 'ליומן' : 'To the calendar'}</h4>
+            <ChupchuSays>{he ? 'בחרו גידול, ואוסיף אותו ליומן.' : 'Pick a crop and I will add it to the calendar.'}</ChupchuSays>
+          </div>
+        )}
+    </>
+  );
+}
+
+function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
+  widget: ManualAddToCalendarWidget; slug: string; lang: Lang;
+  /** Crop tasks (cropActivity). */
+  crop?: Crop;
+  /** A day the gardener tapped in cropPicker. */
+  chosenDate?: string;
+}) {
   const he = lang === 'he';
   const template = widget.task ?? null;
-  const timing = useManualTiming(slug, 'calendar');
+  const cropTasks = crop && widget.tasks ? resolveCropTasks(widget.tasks, crop) : null;
+  const timing = useManualTiming(slug, 'calendar', crop?.id);
   const [date, setDate] = useState('');
   const [busy, setBusy] = useState(false);
   const [conflict, setConflict] = useState<ManualScheduleConflict | null>(null);
   const [notGood, setNotGood] = useState<(ManualScheduleNotGoodDay & { date: string }) | null>(null);
   const [saved, setSaved] = useState<{ date: string; warning: LocalizedText | null } | null>(null);
   const [failed, setFailed] = useState(false);
-  const dayCheck = useDayCheck(slug, date, timing.token, timing.gardenId);
+  const dayCheck = useDayCheck(slug, date, timing.token, timing.gardenId, crop?.id);
 
   // Default: a task template's suggested date (first good day after its offset);
   // a prep: the next window that passes the cooldown rules; else today
   useEffect(() => {
     if (date || !timing.data) return;
-    setDate(timing.data.suggestedDate ?? timing.data.windows[0]?.start ?? timing.data.today.date);
-  }, [timing.data, date]);
+    const chosen = chosenDate && chosenDate >= timing.data.today.date ? chosenDate : null;
+    setDate(chosen ?? timing.data.suggestedDate ?? timing.data.windows[0]?.start ?? timing.data.today.date);
+  }, [timing.data, date, chosenDate]);
 
   const submit = async (when: string, force = false) => {
     if (!timing.token || !when) return;
     setBusy(true); setConflict(null); setNotGood(null); setFailed(false);
     try {
-      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang, force }, timing.token);
+      const res = await manualsApi.schedule(slug, { gardenId: timing.gardenId, date: when, lang, force, crop: crop?.id }, timing.token);
       if (res.saved) {
         setSaved({ date: res.task.date, warning: res.warning });
         timing.reload();
@@ -651,7 +659,21 @@ function AddToCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalend
 
   return (
     <div className="mp-widget">
-      <h4>{template ? `${he ? 'ליומן' : 'To the calendar'}: ${template.title[lang]}` : (he ? 'הפעם הבאה ביומן' : 'Next time, in the calendar')}</h4>
+      <h4>
+        {template || cropTasks
+          ? `${he ? 'ליומן' : 'To the calendar'}: ${(template ?? cropTasks![0]).title[lang]}`
+          : (he ? 'הפעם הבאה ביומן' : 'Next time, in the calendar')}
+      </h4>
+      {cropTasks && (
+        <ul className="mp-reasons">
+          {buildTreatmentPlan(cropTasks, date || localTodayIso()).map(e => (
+            <li key={e.template.title.he}>{e.template.title[lang]}{date && <span className="mp-muted"> · {fmtDate(e.date, lang)}</span>}</li>
+          ))}
+        </ul>
+      )}
+      {crop && timing.data && date && !isCropInSeason(crop, date, timing.data.hemisphere) && (
+        <p className="mp-note">{he ? 'שימו לב: התאריך מחוץ לחודשי הזריעה המקובלים של הגידול.' : "Note: this date is outside the crop's usual sowing months."}</p>
+      )}
       {!timing.signedIn && <SignInPrompt lang={lang} />}
       {timing.signedIn && timing.error && <TimingError code={timing.error} lang={lang} />}
       {timing.signedIn && !timing.error && !saved && (
@@ -732,7 +754,9 @@ function AddToCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalend
       {saved && (
         <>
           <p className="mp-success">
-            {he ? `נוסף ליומן ל-${fmtDate(saved.date, lang)} ✓` : `Added for ${fmtDate(saved.date, lang)} ✓`}
+            {cropTasks
+              ? (he ? `נוספו ${cropTasks.length} משימות ליומן, החל מ-${fmtDate(saved.date, lang)} ✓` : `${cropTasks.length} tasks added, starting ${fmtDate(saved.date, lang)} ✓`)
+              : (he ? `נוסף ליומן ל-${fmtDate(saved.date, lang)} ✓` : `Added for ${fmtDate(saved.date, lang)} ✓`)}
             {' '}<Link className="mp-link" to="/calendar">{he ? 'ליומן' : 'Open calendar'}</Link>
           </p>
           {saved.warning && <p className="mp-note">{saved.warning[lang]}</p>}

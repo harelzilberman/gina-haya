@@ -30,4 +30,6 @@ export * from './utils/garlicRecipe';
 export * from './utils/treatmentPlan';
 export * from './utils/manualWidgets';
 export * from './utils/manualSound';
+export * from './utils/textWords';
+export * from './utils/crops';
 //# sourceMappingURL=index.d.ts.map

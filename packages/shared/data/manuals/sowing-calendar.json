@@ -1,0 +1,123 @@
+{
+  "slug": "sowing-calendar",
+  "tags": ["sowing", "calendar"],
+  "version": 1,
+  "needsReview": true,
+  "category": "sowing",
+  "title": {
+    "he": "זריעה לפי הלוח הביודינמי",
+    "en": "Sowing by the biodynamic calendar"
+  },
+  "summary": {
+    "he": "לכל צמח יש יום משלו. בוחרים גידול, מוצאים את הימים הטובים לזריעה שלו, וזורעים בעומק ובמרווח הנכונים.",
+    "en": "Every plant has a day of its own. Choose a crop, find the good days for sowing it, and sow at the right depth and spacing."
+  },
+  "estimatedMinutes": 45,
+  "ambience": { "music": "music-bed" },
+  "steps": [
+    {
+      "id": "days",
+      "title": { "he": "ארבעה סוגי ימים", "en": "Four kinds of days" },
+      "chupchuLine": {
+        "he": "שלום-שלום! לכל צמח יש יום משלו: שורש, עלה, פרח או פרי. בואו נמצא את היום של הזרעים שלכם.",
+        "en": "Hello-hello! Every plant has a day of its own: root, leaf, flower or fruit. Let's find your seeds' day."
+      },
+      "body": {
+        "he": "בלוח הביודינמי כל יום קשור לאחד מארבעה חלקי הצמח, לפי המזל שהירח עובר בו. ימי שורש: גזר, סלק, צנון, בצל ותפוח אדמה. ימי עלה: חסה, תרד, כרוב ועשבי תיבול. ימי פרח: פרחים, ברוקולי וכרובית. ימי פרי: עגבנייה, מלפפון, פלפל, קישוא, שעועית ותות.",
+        "en": "In the biodynamic calendar every day belongs to one of four parts of the plant, according to the constellation the moon is passing through. Root days: carrot, beetroot, radish, onion and potato. Leaf days: lettuce, spinach, cabbage and herbs. Flower days: flowers, broccoli and cauliflower. Fruit days: tomato, cucumber, pepper, zucchini, beans and strawberry."
+      },
+      "sound": { "layer": "birds-morning" },
+      "clip": "sowing-days"
+    },
+    {
+      "id": "choose",
+      "title": { "he": "בוחרים גידול", "en": "Choose a crop" },
+      "chupchuLine": {
+        "he": "מה זורעים היום? בחרו גידול, ואני אמצא לכם את הימים הטובים-טובים.",
+        "en": "What are we sowing today? Choose a crop, and I'll find you the good-good days."
+      },
+      "sound": { "layer": "birds-morning" },
+      "clip": "sowing-choose",
+      "widget": { "type": "cropPicker" }
+    },
+    {
+      "id": "seeds",
+      "title": { "he": "בודקים את הזרעים", "en": "Check your seeds" },
+      "chupchuLine": {
+        "he": "זרעים טובים הם חצי מהדרך. בודקים תאריך ושומרים אותם יבשים וקרירים.",
+        "en": "Good seeds are half the way. Check the date, and keep them dry and cool."
+      },
+      "body": {
+        "he": "השתמשו בזרעים אורגניים, ועדיף ביודינמיים, שלא טופלו בכימיקלים. זרעים ישנים נובטים פחות. אם אינכם בטוחים, עשו מבחן הנבטה: שימו עשרה זרעים על נייר סופג לח בקופסה סגורה, וספרו כמה נבטו אחרי כמה ימים.",
+        "en": "Use organic seeds, biodynamic if you can, that haven't been treated with chemicals. Old seeds germinate less well. If you're not sure, do a germination test: put ten seeds on damp paper towel in a closed box, and count how many have sprouted after a few days."
+      },
+      "sound": { "layer": "birds-morning" },
+      "clip": "sowing-seeds"
+    },
+    {
+      "id": "depth",
+      "title": { "he": "כמה עמוק זורעים", "en": "How deep to sow" },
+      "chupchuLine": {
+        "he": "כלל פשוט: זורעים בעומק של פי שניים או שלושה מגודל הזרע.",
+        "en": "A simple rule: sow two or three times as deep as the size of the seed."
+      },
+      "body": {
+        "he": "זרעים זעירים, כמו חסה וגזר, מפזרים על פני האדמה ומכסים בשכבה דקה מאוד. זרעים גדולים, כמו שעועית ואפונה, זורעים בעומק 3–5 ס\"מ. הדקו קלות את האדמה מעל הזרעים, כדי שייגעו באדמה לחה.",
+        "en": "Scatter tiny seeds, like lettuce and carrot, on the surface and cover them with a very thin layer. Sow large seeds, like beans and peas, 3–5 cm deep. Press the soil down lightly over the seeds so they touch moist soil."
+      },
+      "sound": { "layer": "seeds-sowing" },
+      "clip": "sowing-depth",
+      "widget": { "type": "cropPicker", "mode": "summary" }
+    },
+    {
+      "id": "sow",
+      "title": { "he": "זורעים", "en": "Sow" },
+      "chupchuLine": {
+        "he": "זורעים בעדינות, משקים בעדינות, ומחכים בסבלנות.",
+        "en": "Sow gently, water gently, and wait patiently."
+      },
+      "body": {
+        "he": "השקו את הערוגה יום לפני הזריעה. זרעו בשורות או בגומות לפי המרווחים של הגידול. השקו בטפטוף עדין ושמרו על אדמה לחה עד הנביטה. חיפוי דק עוזר לשמור על הלחות, אבל הרחיקו אותו מעט מהשורות של זרעים קטנים.",
+        "en": "Water the bed the day before sowing. Sow in rows or holes at the crop's spacing. Water with a gentle sprinkle and keep the soil moist until the seeds come up. A thin mulch helps hold the moisture, but keep it a little away from rows of small seeds."
+      },
+      "sound": { "layer": "seeds-sowing" },
+      "clip": "sowing-sow",
+      "widget": {
+        "type": "manualLink",
+        "slug": "bed-prep",
+        "label": { "he": "עוד לא הכנתם ערוגה? למדריך הכנת ערוגה", "en": "No bed ready yet? To the bed preparation guide" }
+      }
+    },
+    {
+      "id": "done",
+      "title": { "he": "סיימנו", "en": "All done" },
+      "chupchuLine": {
+        "he": "הזרעים באדמה! עכשיו סבלנות-סבלנות. צ'יפ ✦",
+        "en": "The seeds are in the ground! Now patience-patience. Chip ✦"
+      },
+      "sound": { "layer": "bees-garden", "oneShot": "chime" },
+      "clip": "sowing-done",
+      "widget": {
+        "type": "addToCalendar",
+        "cropActivity": "SOWING",
+        "tasks": [
+          {
+            "title": { "he": "זריעת {crop}", "en": "Sow {crop}" },
+            "offsetDays": 0,
+            "type": "maintenance",
+            "category": "planting",
+            "activityCode": "SOWING"
+          },
+          {
+            "title": { "he": "בדיקת נביטה: {crop}", "en": "Germination check: {crop}" },
+            "offsetDays": 0,
+            "offsetFromCrop": "germinationMaxDays",
+            "type": "maintenance",
+            "category": "planting",
+            "notes": { "he": "בדקו אם נבטו, ושמרו על אדמה לחה.", "en": "Check whether they've come up, and keep the soil moist." }
+          }
+        ]
+      }
+    }
+  ]
+}

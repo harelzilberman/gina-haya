@@ -16,18 +16,19 @@ export const manualsApi = {
     api.get<ResolvedManual>(`/api/manuals/${encodeURIComponent(slug)}`, token),
 
   /** forCalendar: the addToCalendar widget's activity and offset (task templates). */
-  timing: (slug: string, token: string, gardenId?: string | null, forCalendar = false) => {
+  timing: (slug: string, token: string, gardenId?: string | null, forCalendar = false, crop?: string) => {
     const q = new URLSearchParams();
     if (gardenId) q.set('gardenId', gardenId);
     if (forCalendar) q.set('for', 'calendar');
+    if (crop) q.set('crop', crop);
     const qs = q.toString();
     return api.get<ManualTimingResponse>(`/api/manuals/${encodeURIComponent(slug)}/timing${qs ? `?${qs}` : ''}`, token);
   },
 
   /** Is `date` a good day for the manual's prep / activity, why, and the hours. */
-  day: (slug: string, date: string, token: string, gardenId?: string | null) =>
+  day: (slug: string, date: string, token: string, gardenId?: string | null, crop?: string) =>
     api.get<ManualDayResponse>(
-      `/api/manuals/${encodeURIComponent(slug)}/day?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}`,
+      `/api/manuals/${encodeURIComponent(slug)}/day?date=${encodeURIComponent(date)}${gardenId ? `&gardenId=${encodeURIComponent(gardenId)}` : ''}${crop ? `&crop=${encodeURIComponent(crop)}` : ''}`,
       token,
     ),
 
@@ -41,7 +42,7 @@ export const manualsApi = {
   /** 201 saved / 200 { saved: false } on a not-good day / 409 on a cooldown conflict. force skips only the day check. */
   schedule: (
     slug: string,
-    body: { gardenId?: string | null; date: string; lang: 'he' | 'en'; force?: boolean },
+    body: { gardenId?: string | null; date: string; lang: 'he' | 'en'; force?: boolean; crop?: string },
     token: string,
   ) => api.post<ManualScheduleResult>(`/api/manuals/${encodeURIComponent(slug)}/schedule`, body, token),
 };

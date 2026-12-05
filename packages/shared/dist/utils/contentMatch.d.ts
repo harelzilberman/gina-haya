@@ -1,5 +1,6 @@
 import { type ContentTag } from '../constants/contentTags';
 import type { LocalizedText } from '../types/manual';
+import type { CropTerm } from './crops';
 /**
  * Text → match tokens. Lowercases; strips niqqud / cantillation; drops
  * geresh, gershayim and apostrophes inside words (צ'ופצ'ו → צופצו); turns other
@@ -23,7 +24,11 @@ export interface ContentItem {
     image: string | null;
     /** Extra match words chosen by the editor (articles.json "keywords"); not shown. */
     keywords?: string[];
+    /** Set on the sowing guide only: crop names (data/crops.json) that bring a task to it. */
+    sowingTerms?: CropTerm[];
 }
+/** The manual that sowing and crop tasks lead to. */
+export declare const SOWING_MANUAL_SLUG = "sowing-calendar";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -47,7 +52,9 @@ export declare function manualToContentItem(m: {
     title: LocalizedText;
     summary: LocalizedText;
     tags?: string[];
-}, posterUrl: string | null): ContentItem;
+}, posterUrl: string | null, 
+/** The crop list's names; used only on the sowing guide. */
+cropTerms?: CropTerm[]): ContentItem;
 /** The task fields the matcher reads (a garden_tasks row fits). */
 export interface TaskForMatching {
     title: string;
@@ -61,7 +68,8 @@ export interface TaskForMatching {
  *   a) source_action "manual:<slug>" → that manual first;
  *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
  *      and its category, matched to tags;
- *   c) keywords in title + notes vs. tag keywords, titles and summaries.
+ *   c) keywords in title + notes vs. tag keywords, titles and summaries;
+ *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent).
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

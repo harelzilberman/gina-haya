@@ -1,5 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
+exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -9,6 +10,7 @@ exports.searchContent = searchContent;
 exports.titleMatchScore = titleMatchScore;
 const contentTags_1 = require("../constants/contentTags");
 const bdPrepRules_1 = require("../constants/bdPrepRules");
+const textWords_1 = require("./textWords");
 // ── Matching tasks and search queries to manuals and articles ────────────────
 //
 // One scorer for both GET /api/content/related (a calendar task) and
@@ -16,7 +18,6 @@ const bdPrepRules_1 = require("../constants/bdPrepRules");
 // same ranking. Visibility (manual drafts → admin only, articles marked
 // comingSoon) is the caller's job: pass only what the viewer may see.
 // ── Hebrew-aware normalization ───────────────────────────────────────────────
-const FINAL_LETTERS = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
 const PREFIX_LETTERS = new Set(['ו', 'ה', 'ב', 'ל', 'מ', 'ש', 'כ']);
 const HEBREW_LETTER = /[א-ת]/;
 /**
@@ -27,18 +28,8 @@ const HEBREW_LETTER = /[א-ת]/;
  * words longer than 3 letters (הקומפוסט → קומפוסט, ולגזום → לגזומ).
  */
 function normalizeForMatch(text) {
-    if (!text)
-        return [];
-    const cleaned = text
-        .toLowerCase()
-        .replace(/[֑-ׇ]/g, '') // niqqud + cantillation
-        .replace(/[׳״'"`’‘”“]/g, '') // geresh, gershayim, quotes
-        .replace(/[^\p{L}\p{N}]+/gu, ' ')
-        .replace(/[ךםןףץ]/g, ch => FINAL_LETTERS[ch]);
     const out = [];
-    for (const word of cleaned.split(' ')) {
-        if (!word)
-            continue;
+    for (const word of (0, textWords_1.cleanWords)(text)) {
         const chars = [...word];
         if (chars.length > 3 && HEBREW_LETTER.test(chars[0]) && PREFIX_LETTERS.has(chars[0])) {
             out.push(chars.slice(1).join(''));
@@ -79,6 +70,8 @@ const TAG_KEYWORD_TOKENS = Object.fromEntries(contentTags_1.CONTENT_TAG_SLUGS.ma
 function tagsInText(tokens) {
     return contentTags_1.CONTENT_TAG_SLUGS.filter(tag => TAG_KEYWORD_TOKENS[tag].some(k => hasPhrase(tokens, k)));
 }
+/** The manual that sowing and crop tasks lead to. */
+exports.SOWING_MANUAL_SLUG = 'sowing-calendar';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -91,8 +84,11 @@ function articleToContentItem(a) {
         ...(a.keywords?.length ? { keywords: a.keywords } : {}),
     };
 }
-function manualToContentItem(m, posterUrl) {
+function manualToContentItem(m, posterUrl, 
+/** The crop list's names; used only on the sowing guide. */
+cropTerms) {
     return {
+        ...(m.slug === exports.SOWING_MANUAL_SLUG && cropTerms?.length ? { sowingTerms: cropTerms } : {}),
         type: 'manual',
         slug: m.slug,
         title: m.title,
@@ -110,6 +106,8 @@ const SCORE = {
     prepTag: 100,
     /** garden_tasks.category mapped to a tag. */
     categoryTag: 40,
+    /** The sowing guide, for a title with a sowing word or a crop name (see sowingIntent). */
+    sowingGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -178,12 +176,69 @@ function rank(scored, max, minScore) {
         .sort((a, b) => b.score - a.score || a.title.he.localeCompare(b.title.he))
         .slice(0, max);
 }
+// ── Sowing tasks ─────────────────────────────────────────────────────────────
+//
+// A task goes to the sowing guide when its TITLE
+//   a) has a sowing word (זריעה, לזרוע, זרעים …), or
+//   b) names a crop and is not about something else: no other topic tag, task
+//      category or care / harvest word. An everyday-word crop name (שום, בצל)
+//      also needs a planting word (לשתול שום).
+const SOWING_WORDS = ['זריעה', 'זריעת', 'זריעות', 'לזרוע', 'זרעים', 'זרעי', 'sow', 'sowing', 'seeds'].flatMap(w => (0, textWords_1.cleanWords)(w));
+const PLANTING_WORDS = [...SOWING_WORDS, ...['לשתול', 'שתילה', 'שתילת', 'plant', 'planting'].flatMap(w => (0, textWords_1.cleanWords)(w))];
+/** Care and harvest: a crop name next to these is not a sowing task. */
+const CARE_WORDS = ['קטיף', 'לקטוף', 'קציר', 'לקצור', 'השקיית', 'לטפל', 'טיפול', 'harvest', 'water'].flatMap(w => (0, textWords_1.cleanWords)(w));
+/** A word as written, and without one or two Hebrew prefix letters (ולעגבניות → עגבניות). */
+function wordForms(word) {
+    const forms = [word];
+    let rest = word;
+    for (let i = 0; i < 2 && rest.length > 3 && PREFIX_LETTERS.has(rest[0]); i++) {
+        rest = rest.slice(1);
+        forms.push(rest);
+    }
+    return forms;
+}
+const hasWord = (words, list) => words.some(w => wordForms(w).some(f => list.includes(f)));
+/** Index of `phrase` in `words` (a Hebrew prefix may precede its first word), or -1. */
+function findTerm(words, phrase) {
+    for (let i = 0; i + phrase.length <= words.length; i++) {
+        if (phrase.every((p, j) => (j === 0 ? wordForms(words[i]).includes(p) : words[i + j] === p)))
+            return i;
+    }
+    return -1;
+}
+function sowingIntent(task, terms, isPrepTask) {
+    const words = (0, textWords_1.cleanWords)(task.title);
+    if (hasWord(words, SOWING_WORDS))
+        return true;
+    if (isPrepTask || hasWord(words, CARE_WORDS))
+        return false;
+    const category = task.category ?? '';
+    if (category === 'harvesting' || (contentTags_1.TASK_CATEGORY_TAG[category] ?? 'sowing') !== 'sowing')
+        return false;
+    const planting = hasWord(words, PLANTING_WORDS);
+    let rest = words;
+    let named = false;
+    for (const { term, needsPlantingWord } of terms) {
+        const phrase = (0, textWords_1.cleanWords)(term);
+        const at = phrase.length ? findTerm(rest, phrase) : -1;
+        if (at < 0 || (needsPlantingWord && !planting))
+            continue;
+        named = true;
+        // A two-word name is not a topic of its own ("תפוח אדמה" is not about soil)
+        if (phrase.length > 1)
+            rest = [...rest.slice(0, at), ...rest.slice(at + phrase.length)];
+    }
+    if (!named)
+        return false;
+    return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'calendar');
+}
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
  *   a) source_action "manual:<slug>" → that manual first;
  *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
  *      and its category, matched to tags;
- *   c) keywords in title + notes vs. tag keywords, titles and summaries.
+ *   c) keywords in title + notes vs. tag keywords, titles and summaries;
+ *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent).
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -203,6 +258,8 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
             score += SCORE.prepTag;
         if (categoryTag && item.tags.includes(categoryTag))
             score += SCORE.categoryTag;
+        if (item.sowingTerms && sowingIntent(task, item.sowingTerms, isPrepTask))
+            score += SCORE.sowingGuide;
         return { ix, score };
     });
     return rank(scored, max, MIN_RELATED_SCORE);

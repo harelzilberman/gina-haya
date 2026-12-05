@@ -481,3 +481,14 @@
 .mp-plan > li { padding: 8px 12px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(239, 230, 207, 0.1); }
 .mp-plan-day { display: flex; justify-content: space-between; font-weight: 700; font-size: 14px; color: #f6d48a; margin-bottom: 2px; }
 .mp-plan ul { margin: 0; padding-inline-start: 18px; font-size: 14px; line-height: 1.6; }
+
+/* ── Sowing: crop picker ── */
+.mp-crop-search { width: 100%; box-sizing: border-box; }
+.mp-crop-list { list-style: none; margin: 10px 0 0; padding: 2px; display: flex; flex-wrap: wrap; gap: 8px; max-height: 230px; overflow-y: auto; }
+.mp-crop-list .mp-chip { display: inline-flex; align-items: center; gap: 6px; }
+.mp-crop-dot { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; font-size: 13px; }
+.mp-element { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600; }
+.mp-facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: 14.5px; }
+.mp-facts dt { color: rgba(239, 230, 207, 0.62); }
+.mp-facts dd { margin: 0; }
+.mp-crop-days { display: flex; flex-wrap: wrap; gap: 6px; }
