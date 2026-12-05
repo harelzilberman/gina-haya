@@ -8,6 +8,7 @@ import { resolveGardenId } from '../utils/garden';
 import { todayIn, isValidIanaTimeZone } from '@gina-haya/shared';
 import { findVariantRawRows } from '../db/queries/calendar';
 import { allManualIndexEntries, findManual } from './manuals';
+import { withoutHiddenManualParts } from './content';
 import { findTasks, type FindTasksInput } from './chupchuTasks';
 import { autoSkipOverdueBiodynamic } from './taskHygiene';
 
@@ -827,7 +828,13 @@ function handleToolCall(
       const raw: string | null = language === 'en' ? article.htmlContentEn : article.htmlContent;
       if (!raw) return 'המאמר הזה עדיין בהכנה.';
 
-      const text = raw
+      // a draft manual's parts are dropped for viewers who may not open it (as open_manual)
+      const html = withoutHiddenManualParts(raw, s => {
+        const m = findManual(s);
+        return !!m && (!m.needsReview || !!context.viewerIsAdmin);
+      });
+
+      const text = html
         .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
         .replace(/<[^>]+>/g, '')
         .replace(/\s+/g, ' ')

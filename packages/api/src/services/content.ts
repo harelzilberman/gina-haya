@@ -17,6 +17,18 @@ import { listManualsFor } from './manuals';
 type ArticleRow = ArticleSource & { comingSoon?: boolean; htmlContent?: string | null; htmlContentEn?: string | null };
 const ARTICLES = articlesData as ArticleRow[];
 
+/**
+ * Article HTML without the parts about a guided manual the viewer may not open
+ * (elements marked data-manual="<slug>"; the web reveals them the same way).
+ * A marked element must not nest another element of its own tag.
+ */
+export function withoutHiddenManualParts(html: string, canSee: (slug: string) => boolean): string {
+  return html.replace(
+    /<(\w+)\b[^>]*\bdata-manual="([^"]+)"[^>]*>[\s\S]*?<\/\1>/g,
+    (part: string, _tag: string, slug: string) => (canSee(slug) ? part : ''),
+  );
+}
+
 export function visibleArticles(lang: 'he' | 'en'): ContentItem[] {
   return ARTICLES
     .filter(a => !a.comingSoon && !!(lang === 'en' ? a.htmlContentEn : a.htmlContent))
