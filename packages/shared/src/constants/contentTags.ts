@@ -43,6 +43,10 @@ export const CONTENT_TAGS = {
     he: 'זריעה ושתילה', en: 'Sowing & planting',
     keywords: ['זריעה', 'לזרוע', 'זרעים', 'שתילה', 'לשתול', 'שתילים', 'sowing', 'sow', 'seeds', 'planting', 'transplant'],
   },
+  transplanting: {
+    he: 'העברת שתילים', en: 'Transplanting',
+    keywords: ['שתילה', 'לשתול', 'שתילים', 'העברה לגינה', 'transplant', 'transplanting', 'seedlings'],
+  },
   pruning: {
     he: 'גיזום', en: 'Pruning',
     keywords: ['גיזום', 'לגזום', 'גזם', 'pruning', 'prune'],

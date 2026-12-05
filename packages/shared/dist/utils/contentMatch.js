@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.SOWING_MANUAL_SLUG = void 0;
+exports.TRANSPLANT_MANUAL_SLUG = exports.SOWING_MANUAL_SLUG = void 0;
 exports.normalizeForMatch = normalizeForMatch;
 exports.tagsInText = tagsInText;
 exports.articleToContentItem = articleToContentItem;
@@ -72,6 +72,8 @@ function tagsInText(tokens) {
 }
 /** The manual that sowing and crop tasks lead to. */
 exports.SOWING_MANUAL_SLUG = 'sowing-calendar';
+/** The manual that planting-out tasks lead to. */
+exports.TRANSPLANT_MANUAL_SLUG = 'transplanting';
 function articleToContentItem(a) {
     return {
         type: 'article',
@@ -108,6 +110,8 @@ const SCORE = {
     categoryTag: 40,
     /** The sowing guide, for a title with a sowing word or a crop name (see sowingIntent). */
     sowingGuide: 60,
+    /** The transplanting guide, for a title with a planting-out word (see transplantIntent). */
+    transplantGuide: 60,
     /** A tag whose keywords appear in the text. */
     keywordTag: 12,
     titleToken: 3,
@@ -187,6 +191,12 @@ const SOWING_WORDS = ['זריעה', 'זריעת', 'זריעות', 'לזרוע', 
 const PLANTING_WORDS = [...SOWING_WORDS, ...['לשתול', 'שתילה', 'שתילת', 'plant', 'planting'].flatMap(w => (0, textWords_1.cleanWords)(w))];
 /** Care and harvest: a crop name next to these is not a sowing task. */
 const CARE_WORDS = ['קטיף', 'לקטוף', 'קציר', 'לקצור', 'השקיית', 'לטפל', 'טיפול', 'harvest', 'water'].flatMap(w => (0, textWords_1.cleanWords)(w));
+/** Planting out a seedling: these lead to the transplanting guide… */
+const TRANSPLANT_WORDS = ['שתילה', 'שתילת', 'לשתול', 'שתיל', 'שתילים', 'שתילי', 'transplant', 'transplanting', 'seedling', 'seedlings']
+    .flatMap(w => (0, textWords_1.cleanWords)(w));
+const TRANSPLANT_PHRASES = ['העברה לגינה', 'להעביר לגינה'].map(p => (0, textWords_1.cleanWords)(p));
+/** …unless the title also names the act of sowing (then the sowing guide). */
+const SOWING_ACTION_WORDS = ['זריעה', 'זריעת', 'זריעות', 'לזרוע', 'sow', 'sowing'].flatMap(w => (0, textWords_1.cleanWords)(w));
 /** A word as written, and without one or two Hebrew prefix letters (ולעגבניות → עגבניות). */
 function wordForms(word) {
     const forms = [word];
@@ -205,6 +215,12 @@ function findTerm(words, phrase) {
             return i;
     }
     return -1;
+}
+function transplantIntent(title) {
+    const words = (0, textWords_1.cleanWords)(title);
+    if (hasWord(words, SOWING_ACTION_WORDS))
+        return false;
+    return hasWord(words, TRANSPLANT_WORDS) || TRANSPLANT_PHRASES.some(p => findTerm(words, p) >= 0);
 }
 function sowingIntent(task, terms, isPrepTask) {
     const words = (0, textWords_1.cleanWords)(task.title);
@@ -230,7 +246,7 @@ function sowingIntent(task, terms, isPrepTask) {
     }
     if (!named)
         return false;
-    return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'calendar');
+    return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'transplanting' || t === 'calendar');
 }
 /**
  * Up to `max` manuals / articles for a calendar task, best first:
@@ -238,7 +254,9 @@ function sowingIntent(task, terms, isPrepTask) {
  *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
  *      and its category, matched to tags;
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
- *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent).
+ *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
+ *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
+ *      the transplanting guide instead, when the viewer can see it.
  */
 function relatedContentForTask(task, articles, manuals, max = 3) {
     const tokens = contentTokens(`${task.title} ${task.notes ?? ''}`);
@@ -249,6 +267,8 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
     const prep = isPrepTask ? (0, bdPrepRules_1.normalizePrepCode)(`${task.title} ${source}`) : null;
     const prepTag = prep ? contentTags_1.PREP_CONTENT_TAG[prep] : null;
     const categoryTag = task.category ? contentTags_1.TASK_CATEGORY_TAG[task.category] ?? null : null;
+    const isTransplantGuide = (item) => item.type === 'manual' && item.slug === exports.TRANSPLANT_MANUAL_SLUG;
+    const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
     const scored = [...manuals, ...articles].map(item => {
         const ix = indexItem(item);
         let score = textScore(ix, tokens, textTags, false);
@@ -258,8 +278,10 @@ function relatedContentForTask(task, articles, manuals, max = 3) {
             score += SCORE.prepTag;
         if (categoryTag && item.tags.includes(categoryTag))
             score += SCORE.categoryTag;
-        if (item.sowingTerms && sowingIntent(task, item.sowingTerms, isPrepTask))
+        if (item.sowingTerms && !toTransplant && sowingIntent(task, item.sowingTerms, isPrepTask))
             score += SCORE.sowingGuide;
+        if (toTransplant && isTransplantGuide(item))
+            score += SCORE.transplantGuide;
         return { ix, score };
     });
     return rank(scored, max, MIN_RELATED_SCORE);

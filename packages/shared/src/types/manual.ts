@@ -6,8 +6,8 @@
 // poster paths resolved to public Supabase Storage URLs.
 
 import type { PrepCode } from '../constants/bdPrepRules';
-import type { ManualActivityCode } from '../constants/manualActivities';
-import type { DayHours, DayHoursRule, PrepDayHours } from '../utils/prepHours';
+import type { CropActivityCode, ManualActivityCode } from '../constants/manualActivities';
+import type { AfternoonWindowRule, DayHours, DayHoursRule, PrepDayHours, TimeRange } from '../utils/prepHours';
 import type { ContentTag } from '../constants/contentTags';
 
 export interface LocalizedText {
@@ -118,6 +118,14 @@ export interface ManualTimingCheckWidget {
   type: 'timingCheck';
   prepCode?: PrepCode;
   activity?: ManualActivityCode;
+  /** The recommended afternoon hours for work that is not a prep (TRANSPLANT). */
+  hours?: ManualWorkHours;
+}
+
+/** Afternoon hours for garden work, kept in the manual JSON. */
+export interface ManualWorkHours extends AfternoonWindowRule {
+  /** Where the numbers come from (values to review). */
+  notes?: string;
 }
 
 /** The calendar task an addToCalendar widget creates, when it is not a BD prep. */
@@ -138,7 +146,7 @@ export interface ManualTaskTemplate {
    * germination time to offsetDays. "{crop}" in the title / notes is its name.
    */
   offsetFromCrop?: 'germinationMaxDays';
-  /** Plan tasks: which hours line goes in the notes (treatmentPlan hours rule). */
+  /** Plan / crop tasks: which hours line goes in the notes (treatmentPlan or timingCheck hours). */
   slot?: 'morning' | 'afternoon';
 }
 
@@ -159,18 +167,19 @@ export interface ManualAddToCalendarWidget {
    * Crop-dependent tasks: the gardener's chosen crop (cropPicker) fills `tasks`,
    * and the start date is day-checked for this activity and that crop.
    */
-  cropActivity?: 'SOWING';
+  cropActivity?: CropActivityCode;
 }
 
 /**
  * Choose a crop from data/crops.json. 'pick' (default): searchable list, the
  * crop's facts and its next good sowing windows; the choice is kept for later
  * steps. 'summary': depth and spacing of the chosen crop, or a prompt to choose
- * one. (A later 'transplant' mode fits here.)
+ * one. 'transplant': the same search, with the facts for planting a seedling
+ * (spacing, day type, how it is usually grown); the days come from timingCheck.
  */
 export interface ManualCropPickerWidget {
   type: 'cropPicker';
-  mode?: 'pick' | 'summary';
+  mode?: 'pick' | 'summary' | 'transplant';
 }
 
 /** Spraying hours: early morning, and a late-afternoon window before sunset. */
@@ -361,6 +370,8 @@ export interface Manual {
   prepCode?: PrepCode;
   /** The soft music bed under the whole manual. */
   ambience?: ManualAmbience;
+  /** Quantities and practices in the text that are waiting for review. */
+  review?: { notes: string; sources: string[] };
   steps: ManualStep[];
 }
 
@@ -481,6 +492,8 @@ export interface ManualTimingWindow {
   calendarRecommended: boolean;
   /** Application hours on the window's first day (null: no rule for this prep, or no location). */
   hours: PrepDayHours | null;
+  /** The manual's own afternoon hours (timingCheck.hours) on the first day. */
+  afternoon?: TimeRange | null;
   /** The days of the window that are the calendar's pick. */
   recommendedDates: string[];
 }
@@ -504,6 +517,8 @@ export interface ManualTimingResponse {
     reasons: LocalizedText[];
     /** Application hours today (null: no rule for this prep, or no location). */
     hours: PrepDayHours | null;
+    /** The manual's own afternoon hours today. */
+    afternoon?: TimeRange | null;
   };
   windows: ManualTimingWindow[];
   lastApplied: string | null;
@@ -527,6 +542,8 @@ export interface ManualDayResponse {
   cooldownOk: boolean;
   reasons: LocalizedText[];
   hours: PrepDayHours | null;
+  /** The manual's own afternoon hours (timingCheck.hours) on this day. */
+  afternoon?: TimeRange | null;
 }
 
 /** 201 from POST /schedule: saved. */

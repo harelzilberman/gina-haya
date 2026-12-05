@@ -59,5 +59,17 @@
     "stepCount": 6,
     "estimatedMinutes": 45,
     "order": 5
+  },
+  {
+    "slug": "transplanting",
+    "tags": ["sowing", "transplanting"],
+    "title": {
+      "he": "שתילה נכונה",
+      "en": "Transplanting the right way"
+    },
+    "category": "sowing",
+    "stepCount": 6,
+    "estimatedMinutes": 40,
+    "order": 6
   }
 ]

@@ -28,6 +28,27 @@ export function CropPickerWidget(props: Props) {
   return props.widget.mode === 'summary' ? <CropSummary {...props} /> : <CropPick {...props} />;
 }
 
+/** The facts for planting out a seedling (cropPicker mode 'transplant'). */
+function TransplantCrop({ crop, lang }: { crop: Crop; lang: Lang }) {
+  const he = lang === 'he';
+  return (
+    <div className="mp-result" aria-live="polite">
+      <div className="mp-result-title">{crop.name[lang]} <ElementBadge crop={crop} lang={lang} /></div>
+      <dl className="mp-facts">
+        <dt>{he ? 'מרווח' : 'Spacing'}</dt>
+        <dd>{spacingText(crop, lang)}</dd>
+        <dt>{he ? 'איך' : 'How'}</dt>
+        <dd>{SOWING_METHOD_LABELS[crop.method][lang]}</dd>
+      </dl>
+      {crop.method === 'direct' && (
+        <p className="mp-note">
+          {he ? 'שימו לב: את הגידול הזה נהוג לזרוע ישר בערוגה, ופחות להעביר כשתיל.' : 'Note: this crop is usually sown straight into the bed rather than moved as a seedling.'}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The crop's day type, with the calendar's icon and colour. */
 function ElementBadge({ crop, lang }: { crop: Crop; lang: Lang }) {
   const s = DAY_TYPE_STYLES[crop.element];
@@ -77,7 +98,7 @@ function CropFacts({ crop, lang, hemisphere, full }: { crop: Crop; lang: Lang; h
 
 // ── Pick: search, facts and the next good sowing windows ─────────────────────
 
-function CropPick({ slug, lang }: Props) {
+function CropPick({ widget, slug, lang }: Props) {
   const he = lang === 'he';
   const [{ crop }, choose] = useCropChoice(slug);
   const [query, setQuery] = useState('');
@@ -121,7 +142,9 @@ function CropPick({ slug, lang }: Props) {
           {results.length === 0 && <p className="mp-muted">{he ? 'לא מצאתי גידול בשם הזה.' : 'No crop by that name.'}</p>}
         </>
       ) : null}
-      {crop && <ChosenCrop crop={crop} slug={slug} lang={lang} />}
+      {crop && (widget.mode === 'transplant'
+        ? <TransplantCrop crop={crop} lang={lang} />
+        : <ChosenCrop crop={crop} slug={slug} lang={lang} />)}
       {crop && !listOpen && (
         <div className="mp-row" style={{ justifyContent: 'flex-start' }}>
           <button type="button" className="mp-btn is-ghost" onClick={() => setBrowsing(true)}>

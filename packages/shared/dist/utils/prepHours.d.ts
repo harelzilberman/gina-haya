@@ -36,9 +36,12 @@ export interface TimeRange {
  * morning window from sunrise and an afternoon window before sunset. Kept in
  * a manual's JSON (e.g. garlic-spray's treatmentPlan.hours).
  */
-export interface DayHoursRule {
+export interface DayHoursRule extends AfternoonWindowRule {
     /** The morning window runs from sunrise for this many minutes. */
     morningMinutesAfterSunrise: number;
+}
+/** An afternoon window before sunset, on its own (e.g. transplanting). */
+export interface AfternoonWindowRule {
     /** The afternoon window opens this many minutes before sunset… */
     afternoonStartMinutesBeforeSunset: number;
     /** …and closes this many minutes before sunset (0 = at sunset). */
@@ -58,6 +61,10 @@ export interface DayHours {
  * set that day (polar day / night).
  */
 export declare function dayHours(rule: DayHoursRule, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): DayHours | null;
+/** The afternoon window on the local day `date` at the garden; null as in dayHours. */
+export declare function afternoonWindow(rule: AfternoonWindowRule, date: string, latitude: number, longitude: number, timeZone: string | null | undefined): TimeRange | null;
+/** One line: "אחר הצהריים 14:10–16:40 (מומלץ)". */
+export declare function describeAfternoonWindow(r: TimeRange): LocalizedText;
 /** One line: "בוקר 06:20–08:20 · אחר הצהריים 13:50–14:50". */
 export declare function describeDayHours(h: DayHours): LocalizedText;
 export interface PrepDayHours {

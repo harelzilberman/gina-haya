@@ -25,6 +25,8 @@ import type { LocalizedText } from '../types/manual';
 // is the calendar's pick. No cooldown.
 // SOWING (isSowingDay): a day of the crop's element, no node, no perigee; an
 // ascending moon is the calendar's pick, descending is allowed. No cooldown.
+// TRANSPLANT (isTransplantDay): descending moon, no node, no perigee; a day of
+// the crop's element is the calendar's pick, other elements are allowed.
 
 /** The calendar fields the day checks read (a BiodynamicDay fits). */
 export type ActivityDayLike = PrepDayLike & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'dayType'>>;
@@ -36,7 +38,13 @@ export function isSoilWorkDay(day: ActivityDayLike): boolean {
   return !node && !day.perigeeActive && day.ascendingDescending === 'descending';
 }
 
-/** What an activity needs besides the day: SOWING needs the crop's element. */
+/** Transplanting: descending moon (hemisphere rule already applied), not a node or perigee day. */
+export function isTransplantDay(day: ActivityDayLike): boolean {
+  const node = day.nodeBlackoutToday ?? day.nodeActive;
+  return !node && !day.perigeeActive && day.ascendingDescending === 'descending';
+}
+
+/** What an activity needs besides the day: SOWING and TRANSPLANT use the crop's element. */
 export interface ActivityContext {
   element?: DayType;
 }
@@ -53,14 +61,50 @@ export function isSowingDay(day: ActivityDayLike, element: DayType | undefined):
 /** The moon / day condition for any activity. */
 export function isActivityAstroWindow(activity: ManualActivityCode, day: ActivityDayLike, ctx: ActivityContext = {}): boolean {
   if (isPrepCode(activity)) return isPrepAstroWindow(activity, day);
-  return activity === 'SOWING' ? isSowingDay(day, ctx.element) : isSoilWorkDay(day);
+  if (activity === 'SOWING') return isSowingDay(day, ctx.element);
+  return activity === 'TRANSPLANT' ? isTransplantDay(day) : isSoilWorkDay(day);
 }
 
-/** The calendar's pick: the prep window flag; soil work: a good root day; sowing: an ascending moon. */
+/**
+ * The calendar's pick: the prep window flag; soil work: a good root day;
+ * sowing: an ascending moon; transplanting: a day of the crop's element.
+ */
 export function isActivityCalendarRecommended(activity: ManualActivityCode, day: ActivityDayLike, ctx: ActivityContext = {}): boolean {
   if (isPrepCode(activity)) return isPrepCalendarRecommended(activity, day);
   if (activity === 'SOWING') return isSowingDay(day, ctx.element) && day.ascendingDescending === 'ascending';
+  if (activity === 'TRANSPLANT') return isTransplantDay(day) && !!ctx.element && day.dayType === ctx.element;
   return isSoilWorkDay(day) && day.dayType === 'root';
+}
+
+function transplantReasons(day: ActivityDayLike | undefined, today: boolean, element: DayType | undefined): LocalizedText[] {
+  if (!day) return soilWorkReasons(undefined, today);
+  const reasons: LocalizedText[] = [];
+  const onDayHe = today ? 'היום' : 'ביום הזה';
+  const onDayEn = today ? 'today' : 'on this day';
+  const thisHe = today ? 'היום' : 'זה';
+  const thisEn = today ? 'Today is' : 'This is';
+  if (day.nodeBlackoutToday ?? day.nodeActive) {
+    reasons.push(today
+      ? { he: 'היום יום צומת — לא שותלים.', en: 'Today is a node day — no transplanting.' }
+      : { he: 'זה יום צומת — לא שותלים בו.', en: 'This is a node day — no transplanting.' });
+  }
+  if (day.perigeeActive) {
+    reasons.push({
+      he: `הירח קרוב לכדור הארץ (פריגאה) ${onDayHe} — עדיף לא לשתול.`,
+      en: `The moon is at perigee ${onDayEn} — better not to transplant.`,
+    });
+  }
+  reasons.push(day.ascendingDescending === 'descending'
+    ? { he: `הירח יורד ${onDayHe} ✓`, en: `The moon is descending ${onDayEn} ✓` }
+    : { he: `הירח עולה ${onDayHe} — שתילה מחכה לירח יורד.`, en: `The moon is ascending ${onDayEn} — transplanting waits for a descending moon.` });
+  if (element && day.dayType) {
+    const wanted = ELEMENT_DAY_LABELS[element];
+    const actual = ELEMENT_DAY_LABELS[day.dayType];
+    reasons.push(day.dayType === element
+      ? { he: `${thisHe} ${wanted.he}, כמו הגידול — מומלץ ✓`, en: `${thisEn} a ${wanted.en}, matching the crop — recommended ✓` }
+      : { he: `${thisHe} ${actual.he}. לגידול הזה עדיף ${wanted.he}, אבל זה לא חובה ✓`, en: `${thisEn} a ${actual.en}. A ${wanted.en} suits this crop better, but isn't required ✓` });
+  }
+  return reasons;
 }
 
 function sowingReasons(day: ActivityDayLike | undefined, today: boolean, element: DayType | undefined): LocalizedText[] {
@@ -152,6 +196,7 @@ export function prepDayReasons(
   ctx: ActivityContext = {},
 ): LocalizedText[] {
   if (prep === 'SOWING') return sowingReasons(day, when === 'today', ctx.element);
+  if (prep === 'TRANSPLANT') return transplantReasons(day, when === 'today', ctx.element);
   if (!isPrepCode(prep)) return soilWorkReasons(day, when === 'today');
   const reasons: LocalizedText[] = [];
   const label = PREP_LABELS[prep];
@@ -240,7 +285,7 @@ export interface ScheduleInput {
   history: PrepEvent[];
   /** Skip the day-quality check (never the cooldown). */
   force?: boolean;
-  /** SOWING: the crop's element. */
+  /** SOWING / TRANSPLANT: the crop's element. */
   element?: DayType;
 }
 

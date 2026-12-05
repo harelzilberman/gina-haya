@@ -40,6 +40,11 @@ export declare const CONTENT_TAGS: {
         readonly en: "Sowing & planting";
         readonly keywords: readonly ["זריעה", "לזרוע", "זרעים", "שתילה", "לשתול", "שתילים", "sowing", "sow", "seeds", "planting", "transplant"];
     };
+    readonly transplanting: {
+        readonly he: "העברת שתילים";
+        readonly en: "Transplanting";
+        readonly keywords: readonly ["שתילה", "לשתול", "שתילים", "העברה לגינה", "transplant", "transplanting", "seedlings"];
+    };
     readonly pruning: {
         readonly he: "גיזום";
         readonly en: "Pruning";

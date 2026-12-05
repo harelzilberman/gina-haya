@@ -9,7 +9,9 @@ export type PrepDayInput = ActivityDayLike & {
 };
 /** Soil work: descending moon (hemisphere rule already applied), not a node or perigee day. */
 export declare function isSoilWorkDay(day: ActivityDayLike): boolean;
-/** What an activity needs besides the day: SOWING needs the crop's element. */
+/** Transplanting: descending moon (hemisphere rule already applied), not a node or perigee day. */
+export declare function isTransplantDay(day: ActivityDayLike): boolean;
+/** What an activity needs besides the day: SOWING and TRANSPLANT use the crop's element. */
 export interface ActivityContext {
     element?: DayType;
 }
@@ -20,7 +22,10 @@ export interface ActivityContext {
 export declare function isSowingDay(day: ActivityDayLike, element: DayType | undefined): boolean;
 /** The moon / day condition for any activity. */
 export declare function isActivityAstroWindow(activity: ManualActivityCode, day: ActivityDayLike, ctx?: ActivityContext): boolean;
-/** The calendar's pick: the prep window flag; soil work: a good root day; sowing: an ascending moon. */
+/**
+ * The calendar's pick: the prep window flag; soil work: a good root day;
+ * sowing: an ascending moon; transplanting: a day of the crop's element.
+ */
 export declare function isActivityCalendarRecommended(activity: ManualActivityCode, day: ActivityDayLike, ctx?: ActivityContext): boolean;
 export interface PrepDayVerdict {
     date: string;
@@ -73,7 +78,7 @@ export interface ScheduleInput {
     history: PrepEvent[];
     /** Skip the day-quality check (never the cooldown). */
     force?: boolean;
-    /** SOWING: the crop's element. */
+    /** SOWING / TRANSPLANT: the crop's element. */
     element?: DayType;
 }
 /**

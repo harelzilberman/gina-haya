@@ -138,7 +138,9 @@ async function main() {
   // The content service gives the sowing guide the crop names
   const manuals = visibleManuals('admin@example.com');
   assert.ok(manuals.find(m => m.slug === 'sowing-calendar')?.sowingTerms?.length);
-  assert.equal(relatedContentForTask({ title: 'לשתול שום' }, [], manuals)[0]?.slug, 'sowing-calendar');
+  assert.equal(relatedContentForTask({ title: 'לזרוע שום' }, [], manuals)[0]?.slug, 'sowing-calendar');
+  // Planting out now has its own guide
+  assert.equal(relatedContentForTask({ title: 'לשתול שום' }, [], manuals)[0]?.slug, 'transplanting');
   assert.ok(!visibleManuals(null).some(m => m.slug === 'sowing-calendar'), 'a draft: admin only');
 
   console.log('sowingManual (api): all assertions passed');

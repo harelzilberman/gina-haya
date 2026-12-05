@@ -14,8 +14,12 @@ export declare function groupTreatmentPlan(entries: TreatmentPlanEntry[]): Array
     day: number;
     entries: TreatmentPlanEntry[];
 }>;
+/** The windows a slot line reads (the slot's own is enough). */
+export type SlotHours = Partial<Pick<DayHours, 'morning' | 'afternoon'>>;
+/** A heat limit adds "not above N°C" to the line. */
+export type SlotRule = Partial<Pick<ManualSprayHours, 'maxTempC'>>;
 /** "בוקר 06:20–08:20. לא בחום של מעל 30 מעלות." for a plan task's slot. */
-export declare function slotHoursLine(slot: ManualTaskTemplate['slot'], hours: DayHours | null, rule: ManualSprayHours | undefined): LocalizedText | null;
+export declare function slotHoursLine(slot: ManualTaskTemplate['slot'], hours: SlotHours | null, rule: SlotRule | undefined): LocalizedText | null;
 export interface TreatmentPlanRow {
     date: string;
     title: string;
@@ -26,8 +30,8 @@ export interface TreatmentPlanRow {
 /** garden_tasks rows for the plan (the route adds user, status and source). */
 export declare function treatmentPlanRows(tasks: ManualTaskTemplate[], start: string, lang: 'he' | 'en', opts: {
     link: string;
-    hoursOn?: (date: string) => DayHours | null;
-    hoursRule?: ManualSprayHours;
+    hoursOn?: (date: string) => SlotHours | null;
+    hoursRule?: SlotRule;
     note?: LocalizedText;
 }): TreatmentPlanRow[];
 //# sourceMappingURL=treatmentPlan.d.ts.map

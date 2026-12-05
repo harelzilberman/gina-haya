@@ -2,6 +2,7 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.MAX_SUGGESTED_DATES = void 0;
 exports.isSoilWorkDay = isSoilWorkDay;
+exports.isTransplantDay = isTransplantDay;
 exports.isSowingDay = isSowingDay;
 exports.isActivityAstroWindow = isActivityAstroWindow;
 exports.isActivityCalendarRecommended = isActivityCalendarRecommended;
@@ -18,6 +19,11 @@ function isSoilWorkDay(day) {
     const node = day.nodeBlackoutToday ?? day.nodeActive;
     return !node && !day.perigeeActive && day.ascendingDescending === 'descending';
 }
+/** Transplanting: descending moon (hemisphere rule already applied), not a node or perigee day. */
+function isTransplantDay(day) {
+    const node = day.nodeBlackoutToday ?? day.nodeActive;
+    return !node && !day.perigeeActive && day.ascendingDescending === 'descending';
+}
 /**
  * Sowing a crop: a day of its element, not a node or perigee day (the moon's
  * direction doesn't block). Without an element nothing is a sowing day.
@@ -30,15 +36,53 @@ function isSowingDay(day, element) {
 function isActivityAstroWindow(activity, day, ctx = {}) {
     if ((0, manualActivities_1.isPrepCode)(activity))
         return (0, bdPrepRules_1.isPrepAstroWindow)(activity, day);
-    return activity === 'SOWING' ? isSowingDay(day, ctx.element) : isSoilWorkDay(day);
+    if (activity === 'SOWING')
+        return isSowingDay(day, ctx.element);
+    return activity === 'TRANSPLANT' ? isTransplantDay(day) : isSoilWorkDay(day);
 }
-/** The calendar's pick: the prep window flag; soil work: a good root day; sowing: an ascending moon. */
+/**
+ * The calendar's pick: the prep window flag; soil work: a good root day;
+ * sowing: an ascending moon; transplanting: a day of the crop's element.
+ */
 function isActivityCalendarRecommended(activity, day, ctx = {}) {
     if ((0, manualActivities_1.isPrepCode)(activity))
         return (0, bdPrepRules_1.isPrepCalendarRecommended)(activity, day);
     if (activity === 'SOWING')
         return isSowingDay(day, ctx.element) && day.ascendingDescending === 'ascending';
+    if (activity === 'TRANSPLANT')
+        return isTransplantDay(day) && !!ctx.element && day.dayType === ctx.element;
     return isSoilWorkDay(day) && day.dayType === 'root';
+}
+function transplantReasons(day, today, element) {
+    if (!day)
+        return soilWorkReasons(undefined, today);
+    const reasons = [];
+    const onDayHe = today ? 'היום' : 'ביום הזה';
+    const onDayEn = today ? 'today' : 'on this day';
+    const thisHe = today ? 'היום' : 'זה';
+    const thisEn = today ? 'Today is' : 'This is';
+    if (day.nodeBlackoutToday ?? day.nodeActive) {
+        reasons.push(today
+            ? { he: 'היום יום צומת — לא שותלים.', en: 'Today is a node day — no transplanting.' }
+            : { he: 'זה יום צומת — לא שותלים בו.', en: 'This is a node day — no transplanting.' });
+    }
+    if (day.perigeeActive) {
+        reasons.push({
+            he: `הירח קרוב לכדור הארץ (פריגאה) ${onDayHe} — עדיף לא לשתול.`,
+            en: `The moon is at perigee ${onDayEn} — better not to transplant.`,
+        });
+    }
+    reasons.push(day.ascendingDescending === 'descending'
+        ? { he: `הירח יורד ${onDayHe} ✓`, en: `The moon is descending ${onDayEn} ✓` }
+        : { he: `הירח עולה ${onDayHe} — שתילה מחכה לירח יורד.`, en: `The moon is ascending ${onDayEn} — transplanting waits for a descending moon.` });
+    if (element && day.dayType) {
+        const wanted = crops_1.ELEMENT_DAY_LABELS[element];
+        const actual = crops_1.ELEMENT_DAY_LABELS[day.dayType];
+        reasons.push(day.dayType === element
+            ? { he: `${thisHe} ${wanted.he}, כמו הגידול — מומלץ ✓`, en: `${thisEn} a ${wanted.en}, matching the crop — recommended ✓` }
+            : { he: `${thisHe} ${actual.he}. לגידול הזה עדיף ${wanted.he}, אבל זה לא חובה ✓`, en: `${thisEn} a ${actual.en}. A ${wanted.en} suits this crop better, but isn't required ✓` });
+    }
+    return reasons;
 }
 function sowingReasons(day, today, element) {
     if (!element)
@@ -114,6 +158,8 @@ function soilWorkReasons(day, today) {
 function prepDayReasons(prep, day, conflict, when = 'date', ctx = {}) {
     if (prep === 'SOWING')
         return sowingReasons(day, when === 'today', ctx.element);
+    if (prep === 'TRANSPLANT')
+        return transplantReasons(day, when === 'today', ctx.element);
     if (!(0, manualActivities_1.isPrepCode)(prep))
         return soilWorkReasons(day, when === 'today');
     const reasons = [];

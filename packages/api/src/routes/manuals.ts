@@ -5,6 +5,9 @@ import {
   MANUAL_ACTIVITY_LABELS,
   prepDayHours,
   describePrepTaskNote,
+  afternoonWindow,
+  type TimeRange,
+  type ManualWorkHours,
   evaluatePrepDay,
   decideManualSchedule,
   templateDefaultDate,
@@ -43,6 +46,7 @@ import {
   manualTaskSource,
   timingActivity,
   calendarTarget,
+  workHoursRule,
 } from '../services/manuals';
 
 // ── Guided manuals ───────────────────────────────────────────────────────────
@@ -56,8 +60,9 @@ import {
 // The activity: /timing → the timingCheck widget's (timingActivity);
 // /timing?for=calendar, /day and /schedule → the addToCalendar widget's
 // (calendarTarget: a BD prep, a task template with offsetDays, or crop tasks).
-// SOWING also needs ?crop= / body.crop (an id from data/crops.json): the crop's
-// element decides which days are good.
+// SOWING and TRANSPLANT also need ?crop= / body.crop (an id from data/crops.json):
+// the crop's element decides which days are good (SOWING) or recommended
+// (TRANSPLANT, which also returns the manual's afternoon hours).
 
 export const manualsRouter: IRouter = Router();
 
@@ -92,7 +97,7 @@ interface GardenRow {
   location_name: string | null;
 }
 
-/** The crop a SOWING check is for: null when the activity needs none; an error code when missing / unknown. */
+/** The crop a SOWING / TRANSPLANT check is for: null when the activity needs none; an error code when missing / unknown. */
 function cropFor(activity: ManualActivityCode | null, requested: unknown): { crop: Crop | null } | { error: string } {
   if (!activityNeedsCrop(activity)) return { crop: null };
   if (typeof requested !== 'string' || !requested) return { error: 'crop_required' };
@@ -123,7 +128,15 @@ function hoursFor(activity: ManualActivityCode, date: string, coords: { lat: num
   return coords && isPrepCode(activity) ? prepDayHours(activity, date, coords.lat, coords.lon, timezone) : null;
 }
 
-function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDayHours | null): ManualTimingWindow[] {
+function afternoonOn(rule: ManualWorkHours | null, date: string, coords: { lat: number; lon: number } | null, timezone: string): TimeRange | null {
+  return rule && coords ? afternoonWindow(rule, date, coords.lat, coords.lon, timezone) : null;
+}
+
+function groupWindows(
+  days: ManualTimingDay[],
+  hoursOn: (date: string) => PrepDayHours | null,
+  afternoonFor: (date: string) => TimeRange | null,
+): ManualTimingWindow[] {
   const out: ManualTimingWindow[] = [];
   let cur: ManualTimingWindow | null = null;
   let prevDate: string | null = null;
@@ -139,6 +152,7 @@ function groupWindows(days: ManualTimingDay[], hoursOn: (date: string) => PrepDa
       if (out.length >= MAX_WINDOWS) break;
       cur = {
         start: d.date, end: d.date, days: 1, calendarRecommended: d.calendarRecommended, hours: hoursOn(d.date),
+        afternoon: afternoonFor(d.date),
         recommendedDates: d.calendarRecommended ? [d.date] : [],
       };
       out.push(cur);
@@ -190,6 +204,8 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
     const applied = history.filter(e => e.prepCode === prep && e.source === 'applied' && e.date <= today).map(e => e.date).sort();
     const coords = gardenSunCoords(g.garden, zone.timezone);
     const hoursOn = (date: string) => hoursFor(prep, date, coords, zone.timezone);
+    const rule = workHoursRule(manual, prep);
+    const afternoonFor = (date: string) => afternoonOn(rule, date, coords, zone.timezone);
 
     const body: ManualTimingResponse = {
       activity: prep,
@@ -205,8 +221,9 @@ manualsRouter.get('/:slug/timing', verifyToken, async (req, res) => {
         good: todayVerdict.good,
         reasons: todayVerdict.reasons,
         hours: hoursOn(today),
+        afternoon: afternoonFor(today),
       },
-      windows: groupWindows(timingDays, hoursOn),
+      windows: groupWindows(timingDays, hoursOn, afternoonFor),
       lastApplied: applied.length ? applied[applied.length - 1] : null,
     };
     res.json(body);
@@ -240,6 +257,7 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
       isPrepCode(prep) ? getPrepHistory(g.garden.id, req.user!.id, date, 'planning') : Promise.resolve([]),
     ]);
     const v = evaluatePrepDay(prep, date, day, history, date === today ? 'today' : 'date', { element: picked.crop?.element });
+    const coords = gardenSunCoords(g.garden, zone.timezone);
     const body: ManualDayResponse = {
       activity: prep,
       prepCode: isPrepCode(prep) ? prep : null,
@@ -247,7 +265,8 @@ manualsRouter.get('/:slug/day', verifyToken, async (req, res) => {
       good: v.good,
       cooldownOk: v.cooldownOk,
       reasons: v.reasons,
-      hours: hoursFor(prep, date, gardenSunCoords(g.garden, zone.timezone), zone.timezone),
+      hours: hoursFor(prep, date, coords, zone.timezone),
+      afternoon: afternoonOn(workHoursRule(manual, prep), date, coords, zone.timezone),
     };
     res.json(body);
   } catch (err: any) {
@@ -382,9 +401,18 @@ manualsRouter.post('/:slug/schedule', verifyToken, async (req, res) => {
     }
 
     const link = `/manuals/${manual.slug}`;
-    // The chosen crop's tasks, all from the checked start date (sowing + germination check)
+    // The chosen crop's tasks, all from the checked start date (sowing + germination check,
+    // planting out + seedling check). A task with slot 'afternoon' gets that day's hours.
     if (cropTasks && picked.crop) {
-      const rows = treatmentPlanRows(resolveCropTasks(cropTasks, picked.crop), date, lang, { link });
+      const rule = prep ? workHoursRule(manual, prep) : null;
+      const coords = gardenSunCoords(g.garden, zone.timezone);
+      const rows = treatmentPlanRows(resolveCropTasks(cropTasks, picked.crop), date, lang, {
+        link,
+        hoursOn: d => {
+          const afternoon = afternoonOn(rule, d, coords, zone.timezone);
+          return afternoon ? { afternoon } : null;
+        },
+      });
       const { data: tasks, error } = await db
         .from('garden_tasks')
         .insert(rows.map(r => ({

@@ -29,6 +29,8 @@ export interface ContentItem {
 }
 /** The manual that sowing and crop tasks lead to. */
 export declare const SOWING_MANUAL_SLUG = "sowing-calendar";
+/** The manual that planting-out tasks lead to. */
+export declare const TRANSPLANT_MANUAL_SLUG = "transplanting";
 export interface ScoredContentItem extends ContentItem {
     score: number;
 }
@@ -69,7 +71,9 @@ export interface TaskForMatching {
  *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
  *      and its category, matched to tags;
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
- *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent).
+ *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
+ *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
+ *      the transplanting guide instead, when the viewer can see it.
  */
 export declare function relatedContentForTask(task: TaskForMatching, articles: ContentItem[], manuals: ContentItem[], max?: number): ScoredContentItem[];
 /** Free-text search over manuals + articles, same scoring (the last word may be half-typed). */

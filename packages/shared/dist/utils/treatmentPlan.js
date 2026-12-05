@@ -31,10 +31,11 @@ function groupTreatmentPlan(entries) {
 function slotHoursLine(slot, hours, rule) {
     if (!slot)
         return null;
-    const range = hours ? (slot === 'morning' ? hours.morning : hours.afternoon) : null;
-    const heat = rule ? { he: ` לא בחום של מעל ${rule.maxTempC} מעלות.`, en: ` Not above ${rule.maxTempC}°C.` } : { he: '', en: '' };
+    const range = (slot === 'morning' ? hours?.morning : hours?.afternoon) ?? null;
+    const max = rule?.maxTempC;
+    const heat = max != null ? { he: ` לא בחום של מעל ${max} מעלות.`, en: ` Not above ${max}°C.` } : { he: '', en: '' };
     if (!range)
-        return rule ? { he: heat.he.trim(), en: heat.en.trim() } : null;
+        return max != null ? { he: heat.he.trim(), en: heat.en.trim() } : null;
     const span = `${range.start}–${range.end}`;
     return slot === 'morning'
         ? { he: `בוקר ${span}.${heat.he}`, en: `Morning ${span}.${heat.en}` }

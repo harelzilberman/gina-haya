@@ -1,0 +1,225 @@
+{
+  "slug": "transplanting",
+  "tags": [
+    "sowing",
+    "transplanting"
+  ],
+  "version": 1,
+  "needsReview": true,
+  "category": "sowing",
+  "title": {
+    "he": "שתילה נכונה",
+    "en": "Transplanting the right way"
+  },
+  "summary": {
+    "he": "מעבירים שתילים לגינה בימי ירח יורד, בשעות אחר הצהריים, עם השקיה, קומפוסט וחיפוי, כדי שהשורשים ייאחזו מהר.",
+    "en": "Move seedlings into the garden on descending-moon days, in the afternoon, with water, compost and mulch, so the roots take hold quickly."
+  },
+  "estimatedMinutes": 40,
+  "ambience": {
+    "music": "music-bed"
+  },
+  "review": {
+    "notes": "VALUES TO REVIEW: water the seedlings about 1 hour before; hole twice the width of the root ball; a handful of compost in the bottom; mulch a few cm from the stem; only tomatoes planted deeper; seedling check 3 days after. Days: descending moon, no node or perigee, the crop's day type preferred.",
+    "sources": [
+      "The manual brief (not yet checked against a published biodynamic or horticultural source)"
+    ]
+  },
+  "steps": [
+    {
+      "id": "gather",
+      "title": {
+        "he": "מה צריך",
+        "en": "What you need"
+      },
+      "chupchuLine": {
+        "he": "שלום-שלום! היום נעביר שתילים לבית החדש שלהם בגינה.",
+        "en": "Hello-hello! Today we're moving seedlings to their new home in the garden."
+      },
+      "sound": {
+        "layer": "evening-crickets"
+      },
+      "clip": "transplant-gather",
+      "widget": {
+        "type": "equipment",
+        "items": [
+          {
+            "icon": "🌱",
+            "text": {
+              "he": "שתילים בריאים",
+              "en": "Healthy seedlings"
+            }
+          },
+          {
+            "icon": "🥄",
+            "text": {
+              "he": "כף שתילה או את קטן",
+              "en": "A trowel or a small spade"
+            }
+          },
+          {
+            "icon": "🟤",
+            "text": {
+              "he": "קומפוסט בשל",
+              "en": "Mature compost"
+            }
+          },
+          {
+            "icon": "💧",
+            "text": {
+              "he": "מים",
+              "en": "Water"
+            }
+          },
+          {
+            "icon": "🌾",
+            "text": {
+              "he": "חיפוי: קש או עלים יבשים",
+              "en": "Mulch: straw or dry leaves"
+            }
+          },
+          {
+            "icon": "⛱️",
+            "text": {
+              "he": "רשת הצללה לימים חמים (לא חובה)",
+              "en": "Shade netting for hot days (optional)"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "timing",
+      "title": {
+        "he": "מתי שותלים",
+        "en": "When to transplant"
+      },
+      "chupchuLine": {
+        "he": "ה... שתילים אוהבים ירח יורד ושעות אחר הצהריים. ככה השורשים נאחזים מהר.",
+        "en": "S... seedlings love a descending moon and the afternoon hours. That way the roots take hold fast."
+      },
+      "body": {
+        "he": "שתלו בימי ירח יורד, ועדיף ביום שמתאים לגידול: שורש, עלה, פרח או פרי. שתלו אחר הצהריים, כדי שלשתיל יהיה לילה שלם להתאושש לפני השמש.",
+        "en": "Transplant on descending-moon days, preferably on the day that suits the crop: root, leaf, flower or fruit. Plant in the afternoon, so the seedling has a whole night to recover before the sun."
+      },
+      "sound": {
+        "layer": "evening-crickets"
+      },
+      "clip": "transplant-timing",
+      "widget": {
+        "type": "cropPicker",
+        "mode": "transplant"
+      },
+      "widgets": [
+        {
+          "type": "timingCheck",
+          "activity": "TRANSPLANT",
+          "hours": {
+            "afternoonStartMinutesBeforeSunset": 150,
+            "afternoonEndMinutesBeforeSunset": 0,
+            "notes": "Values to review: the same afternoon window as BD 500, from 2.5 h before sunset to sunset."
+          }
+        }
+      ]
+    },
+    {
+      "id": "prepare",
+      "title": {
+        "he": "מכינים שתיל וגומה",
+        "en": "Prepare the seedling and the hole"
+      },
+      "chupchuLine": {
+        "he": "משקים את השתיל שעה לפני, וחופרים גומה קצת יותר גדולה מגוש השורשים.",
+        "en": "Water the seedling an hour ahead, and dig a hole a bit bigger than the root ball."
+      },
+      "body": {
+        "he": "השקו היטב את השתילים כשעה לפני השתילה. חפרו גומה ברוחב כפול מגוש השורשים. הוסיפו חופן קומפוסט לתחתית הגומה, מלאו אותה במים ותנו להם להיספג.",
+        "en": "Water the seedlings well about an hour before planting. Dig a hole twice as wide as the root ball. Add a handful of compost to the bottom, fill the hole with water and let it soak in."
+      },
+      "sound": {
+        "layer": "soil-dig"
+      },
+      "clip": "transplant-prepare"
+    },
+    {
+      "id": "plant",
+      "title": {
+        "he": "שותלים",
+        "en": "Plant"
+      },
+      "chupchuLine": {
+        "he": "מוציאים בעדינות, בלי למשוך בגבעול, ומניחים בגומה באותו עומק.",
+        "en": "Lift it out gently, without pulling the stem, and set it in the hole at the same depth."
+      },
+      "body": {
+        "he": "הוציאו את השתיל מהמגש בלחיצה מלמטה, בלי למשוך בגבעול. אם השורשים מסתובבים במעגל, שחררו אותם קלות באצבעות. הניחו את השתיל באותו עומק שבו גדל, מלבד עגבניות, שאפשר לשתול עמוק יותר. מלאו אדמה והדקו בעדינות סביבו.",
+        "en": "Push the seedling out of the tray from below, without pulling the stem. If the roots are circling, loosen them gently with your fingers. Set the seedling at the depth it grew at, except tomatoes, which can go deeper. Fill in with soil and firm it gently around the plant."
+      },
+      "sound": {
+        "layer": "soil-dig"
+      },
+      "clip": "transplant-plant"
+    },
+    {
+      "id": "water",
+      "title": {
+        "he": "משקים ומחפים",
+        "en": "Water and mulch"
+      },
+      "chupchuLine": {
+        "he": "השקיה ראשונה עמוקה, חיפוי מסביב, ובימים חמים קצת צל.",
+        "en": "A deep first watering, mulch all around, and a little shade on hot days."
+      },
+      "body": {
+        "he": "השקו מיד, לאט ובעומק. הניחו חיפוי סביב השתיל, במרחק של כמה סנטימטרים מהגבעול. בימים החמים הראשונים הצלו את השתילים ושמרו על אדמה לחה, עד שתראו צמיחה חדשה.",
+        "en": "Water straight away, slowly and deeply. Lay mulch around the seedling, a few centimetres from the stem. On the first hot days, shade the seedlings and keep the soil moist until you see new growth."
+      },
+      "sound": {
+        "layer": "water-pour"
+      },
+      "clip": "transplant-water"
+    },
+    {
+      "id": "done",
+      "title": {
+        "he": "סיימנו",
+        "en": "All done"
+      },
+      "chupchuLine": {
+        "he": "השתילים בבית החדש! עוד כמה ימים הם יזקפו ראש. צ'יפ ✦",
+        "en": "The seedlings are in their new home! In a few days they'll lift their heads. Chip ✦"
+      },
+      "sound": {
+        "layer": "bees-garden",
+        "oneShot": "chime"
+      },
+      "clip": "transplant-done",
+      "widget": {
+        "type": "addToCalendar",
+        "cropActivity": "TRANSPLANT",
+        "tasks": [
+          {
+            "title": {
+              "he": "שתילת {crop}",
+              "en": "Transplant {crop}"
+            },
+            "offsetDays": 0,
+            "type": "maintenance",
+            "category": "planting",
+            "activityCode": "TRANSPLANT",
+            "slot": "afternoon"
+          },
+          {
+            "title": {
+              "he": "בדיקת שתילים חדשים",
+              "en": "Check the new seedlings"
+            },
+            "offsetDays": 3,
+            "type": "maintenance",
+            "category": "planting"
+          }
+        ]
+      }
+    }
+  ]
+}

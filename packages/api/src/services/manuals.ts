@@ -14,6 +14,7 @@ import {
   type ManualActivityCode,
   type ManualTaskTemplate,
   type ManualTreatmentPlanWidget,
+  type ManualWorkHours,
   manualWidgetsOfType,
   resolveAmbience,
   resolveStepSound,
@@ -101,6 +102,11 @@ export function timingActivity(manual: Manual): ManualActivityCode | null {
   return manual.prepCode ?? check?.prepCode ?? check?.activity ?? calendarTarget(manual).activity;
 }
 
+/** The afternoon hours the manual's timingCheck gives for `activity`, or null. */
+export function workHoursRule(manual: Manual, activity: ManualActivityCode): ManualWorkHours | null {
+  return manualWidgetsOfType(manual, 'timingCheck').find(w => w.activity === activity)?.hours ?? null;
+}
+
 export interface CalendarTarget {
   /** Drives the day check (null: any day is fine). */
   activity: ManualActivityCode | null;
@@ -108,7 +114,7 @@ export interface CalendarTarget {
   template: ManualTaskTemplate | null;
   /** Several tasks from one start date, no day check (garlic-spray's treatmentPlan). */
   plan: Pick<ManualTreatmentPlanWidget, 'tasks' | 'note' | 'hours'> | null;
-  /** Tasks for the chosen crop; the start date is day-checked (sowing-calendar). */
+  /** Tasks for the chosen crop; the start date is day-checked (sowing-calendar, transplanting). */
   cropTasks?: ManualTaskTemplate[];
 }
 

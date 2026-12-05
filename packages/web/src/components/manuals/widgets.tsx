@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, type Crop, computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { buildTreatmentPlan, isCropInSeason, resolveCropTasks, type Crop, computeBd500Dose, computeBd501Dose, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
 import { PestRecipeWidget } from './pestWidgets';
@@ -47,7 +47,10 @@ export function ManualWidgetView({ widget, slug, lang, stepIndex = 0, muted = fa
       return widget.kind === 'compost-volume'
         ? <CompostCalculatorWidget widget={widget} slug={slug} lang={lang} />
         : <CalculatorWidget widget={widget} lang={lang} />;
-    case 'timingCheck':   return <TimingCheckWidget slug={slug} lang={lang} />;
+    case 'timingCheck':
+      return activityNeedsCrop(widget.activity)
+        ? <CropTimingCheck slug={slug} lang={lang} />
+        : <TimingCheckWidget slug={slug} lang={lang} />;
     case 'addToCalendar':
       return widget.cropActivity
         ? <CropCalendarWidget widget={widget} slug={slug} lang={lang} />
@@ -485,11 +488,23 @@ function DayHours({ hours, lang, withHint }: { hours: PrepDayHours; lang: Lang; 
   );
 }
 
-function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
-  const { data, error, loading, signedIn } = useManualTiming(slug);
+/** A timing check for the crop chosen with cropPicker (transplanting). */
+function CropTimingCheck({ slug, lang }: { slug: string; lang: Lang }) {
+  const [{ crop }] = useCropChoice(slug);
+  if (crop) return <TimingCheckWidget key={crop.id} slug={slug} lang={lang} crop={crop} />;
   return (
     <div className="mp-widget">
       <h4>{lang === 'he' ? 'מתי אצלכם?' : 'When, where you are?'}</h4>
+      <ChupchuSays>{lang === 'he' ? 'בחרו גידול, ואבדוק לו את הימים.' : 'Pick a crop and I will check the days for it.'}</ChupchuSays>
+    </div>
+  );
+}
+
+function TimingCheckWidget({ slug, lang, crop }: { slug: string; lang: Lang; crop?: Crop }) {
+  const { data, error, loading, signedIn } = useManualTiming(slug, 'check', crop?.id);
+  return (
+    <div className="mp-widget">
+      <h4>{lang === 'he' ? 'מתי אצלכם?' : 'When, where you are?'}{crop && ` · ${crop.name[lang]}`}</h4>
       {!signedIn && <SignInPrompt lang={lang} />}
       {signedIn && loading && <p className="mp-muted">{lang === 'he' ? 'בודק את הלוח…' : 'Checking the calendar…'}</p>}
       {signedIn && error && <TimingError code={error} lang={lang} />}
@@ -510,6 +525,14 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
               <DayHours hours={data.today.hours} lang={lang} withHint />
             </>
           )}
+          {data.today.afternoon && (
+            <>
+              <h4>{lang === 'he' ? 'השעות היום' : "Today's hours"}</h4>
+              <div className="mp-hours">
+                <div className="mp-hours-row is-best"><span>{describeAfternoonWindow(data.today.afternoon)[lang]}</span></div>
+              </div>
+            </>
+          )}
           <h4>{lang === 'he' ? 'החלונות הקרובים' : 'Next windows'}</h4>
           {data.windows.length === 0
             ? <p className="mp-muted">{lang === 'he' ? 'אין חלון מתאים ב-60 הימים הקרובים.' : 'No suitable window in the next 60 days.'}</p>
@@ -526,11 +549,19 @@ function TimingCheckWidget({ slug, lang }: { slug: string; lang: Lang }) {
                         <span className="mp-star">
                           ★ {data.prepCode
                             ? (lang === 'he' ? 'מומלץ בלוח' : 'calendar pick')
-                            : (lang === 'he' ? 'יום שורש' : 'root day')}
+                            : crop
+                              ? (lang === 'he' ? 'מומלץ' : 'recommended')
+                              : (lang === 'he' ? 'יום שורש' : 'root day')}
                         </span>
                       )}
                     </div>
                     {w.hours && <div className="mp-window-hours">{describePrepDayHours(w.hours)[lang]}</div>}
+                    {w.afternoon && <div className="mp-window-hours">{describeAfternoonWindow(w.afternoon)[lang]}</div>}
+                    {crop && w.recommendedDates.length > 0 && (
+                      <div className="mp-window-hours">
+                        {ELEMENT_DAY_LABELS[crop.element][lang]}: {w.recommendedDates.map(d => fmtDate(d, lang)).join(', ')}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -594,7 +625,7 @@ function CropCalendarWidget({ widget, slug, lang }: { widget: ManualAddToCalenda
   const [pickHere] = useState(() => !choice.crop);
   return (
     <>
-      {pickHere && <CropPickerWidget widget={{ type: 'cropPicker' }} slug={slug} lang={lang} />}
+      {pickHere && <CropPickerWidget widget={{ type: 'cropPicker', mode: widget.cropActivity === 'TRANSPLANT' ? 'transplant' : 'pick' }} slug={slug} lang={lang} />}
       {choice.crop
         ? <AddToCalendarWidget key={`${choice.crop.id}:${choice.date ?? ''}`} widget={widget} slug={slug} lang={lang} crop={choice.crop} chosenDate={choice.date} />
         : (
@@ -671,7 +702,7 @@ function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
           ))}
         </ul>
       )}
-      {crop && timing.data && date && !isCropInSeason(crop, date, timing.data.hemisphere) && (
+      {widget.cropActivity === 'SOWING' && crop && timing.data && date && !isCropInSeason(crop, date, timing.data.hemisphere) && (
         <p className="mp-note">{he ? 'שימו לב: התאריך מחוץ לחודשי הזריעה המקובלים של הגידול.' : "Note: this date is outside the crop's usual sowing months."}</p>
       )}
       {!timing.signedIn && <SignInPrompt lang={lang} />}
@@ -699,6 +730,7 @@ function AddToCalendarWidget({ widget, slug, lang, crop, chosenDate }: {
                   ? <>✓ {goodDayLabel(day, lang)}</>
                   : <>⏳ {he ? 'יום פחות מתאים' : 'Not an ideal day'}{firstProblem && <span> · {firstProblem[lang]}</span>}</>}
               {day?.good && day.hours && <div className="mp-day-hours">{describePrepDayHours(day.hours)[lang]}</div>}
+              {day?.good && day.afternoon && <div className="mp-day-hours">{describeAfternoonWindow(day.afternoon)[lang]}</div>}
             </div>
           )}
           {notGood && (

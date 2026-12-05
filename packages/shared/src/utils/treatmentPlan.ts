@@ -38,12 +38,18 @@ export function groupTreatmentPlan(entries: TreatmentPlanEntry[]): Array<{ date:
   return out;
 }
 
+/** The windows a slot line reads (the slot's own is enough). */
+export type SlotHours = Partial<Pick<DayHours, 'morning' | 'afternoon'>>;
+/** A heat limit adds "not above N°C" to the line. */
+export type SlotRule = Partial<Pick<ManualSprayHours, 'maxTempC'>>;
+
 /** "בוקר 06:20–08:20. לא בחום של מעל 30 מעלות." for a plan task's slot. */
-export function slotHoursLine(slot: ManualTaskTemplate['slot'], hours: DayHours | null, rule: ManualSprayHours | undefined): LocalizedText | null {
+export function slotHoursLine(slot: ManualTaskTemplate['slot'], hours: SlotHours | null, rule: SlotRule | undefined): LocalizedText | null {
   if (!slot) return null;
-  const range = hours ? (slot === 'morning' ? hours.morning : hours.afternoon) : null;
-  const heat = rule ? { he: ` לא בחום של מעל ${rule.maxTempC} מעלות.`, en: ` Not above ${rule.maxTempC}°C.` } : { he: '', en: '' };
-  if (!range) return rule ? { he: heat.he.trim(), en: heat.en.trim() } : null;
+  const range = (slot === 'morning' ? hours?.morning : hours?.afternoon) ?? null;
+  const max = rule?.maxTempC;
+  const heat = max != null ? { he: ` לא בחום של מעל ${max} מעלות.`, en: ` Not above ${max}°C.` } : { he: '', en: '' };
+  if (!range) return max != null ? { he: heat.he.trim(), en: heat.en.trim() } : null;
   const span = `${range.start}–${range.end}`;
   return slot === 'morning'
     ? { he: `בוקר ${span}.${heat.he}`, en: `Morning ${span}.${heat.en}` }
@@ -63,7 +69,7 @@ export function treatmentPlanRows(
   tasks: ManualTaskTemplate[],
   start: string,
   lang: 'he' | 'en',
-  opts: { link: string; hoursOn?: (date: string) => DayHours | null; hoursRule?: ManualSprayHours; note?: LocalizedText },
+  opts: { link: string; hoursOn?: (date: string) => SlotHours | null; hoursRule?: SlotRule; note?: LocalizedText },
 ): TreatmentPlanRow[] {
   return buildTreatmentPlan(tasks, start).map(({ date, template }) => {
     const lines = [

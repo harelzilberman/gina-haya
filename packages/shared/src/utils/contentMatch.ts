@@ -102,6 +102,8 @@ export interface ContentItem {
 
 /** The manual that sowing and crop tasks lead to. */
 export const SOWING_MANUAL_SLUG = 'sowing-calendar';
+/** The manual that planting-out tasks lead to. */
+export const TRANSPLANT_MANUAL_SLUG = 'transplanting';
 
 export interface ScoredContentItem extends ContentItem {
   score: number;
@@ -162,6 +164,8 @@ const SCORE = {
   categoryTag: 40,
   /** The sowing guide, for a title with a sowing word or a crop name (see sowingIntent). */
   sowingGuide: 60,
+  /** The transplanting guide, for a title with a planting-out word (see transplantIntent). */
+  transplantGuide: 60,
   /** A tag whose keywords appear in the text. */
   keywordTag: 12,
   titleToken: 3,
@@ -248,6 +252,13 @@ const PLANTING_WORDS = [...SOWING_WORDS, ...['לשתול', 'שתילה', 'שתי
 /** Care and harvest: a crop name next to these is not a sowing task. */
 const CARE_WORDS = ['קטיף', 'לקטוף', 'קציר', 'לקצור', 'השקיית', 'לטפל', 'טיפול', 'harvest', 'water'].flatMap(w => cleanWords(w));
 
+/** Planting out a seedling: these lead to the transplanting guide… */
+const TRANSPLANT_WORDS = ['שתילה', 'שתילת', 'לשתול', 'שתיל', 'שתילים', 'שתילי', 'transplant', 'transplanting', 'seedling', 'seedlings']
+  .flatMap(w => cleanWords(w));
+const TRANSPLANT_PHRASES = ['העברה לגינה', 'להעביר לגינה'].map(p => cleanWords(p));
+/** …unless the title also names the act of sowing (then the sowing guide). */
+const SOWING_ACTION_WORDS = ['זריעה', 'זריעת', 'זריעות', 'לזרוע', 'sow', 'sowing'].flatMap(w => cleanWords(w));
+
 /** A word as written, and without one or two Hebrew prefix letters (ולעגבניות → עגבניות). */
 function wordForms(word: string): string[] {
   const forms = [word];
@@ -269,6 +280,12 @@ function findTerm(words: string[], phrase: string[]): number {
   return -1;
 }
 
+function transplantIntent(title: string): boolean {
+  const words = cleanWords(title);
+  if (hasWord(words, SOWING_ACTION_WORDS)) return false;
+  return hasWord(words, TRANSPLANT_WORDS) || TRANSPLANT_PHRASES.some(p => findTerm(words, p) >= 0);
+}
+
 function sowingIntent(task: TaskForMatching, terms: CropTerm[], isPrepTask: boolean): boolean {
   const words = cleanWords(task.title);
   if (hasWord(words, SOWING_WORDS)) return true;
@@ -288,7 +305,7 @@ function sowingIntent(task: TaskForMatching, terms: CropTerm[], isPrepTask: bool
     if (phrase.length > 1) rest = [...rest.slice(0, at), ...rest.slice(at + phrase.length)];
   }
   if (!named) return false;
-  return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'calendar');
+  return tagsInText(normalizeForMatch(rest.join(' '))).every(t => t === 'sowing' || t === 'transplanting' || t === 'calendar');
 }
 
 /** The task fields the matcher reads (a garden_tasks row fits). */
@@ -306,7 +323,9 @@ export interface TaskForMatching {
  *   b) the task's prep (bd_prep / biodynamic + 500 / 501 / CPP in the title)
  *      and its category, matched to tags;
  *   c) keywords in title + notes vs. tag keywords, titles and summaries;
- *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent).
+ *   d) a sowing word or crop name in the title → the sowing guide (sowingIntent);
+ *   e) a planting-out word (שתילה, לשתול, שתילים …) with no sowing action →
+ *      the transplanting guide instead, when the viewer can see it.
  */
 export function relatedContentForTask(
   task: TaskForMatching,
@@ -325,13 +344,17 @@ export function relatedContentForTask(
   const prepTag = prep ? PREP_CONTENT_TAG[prep] : null;
   const categoryTag = task.category ? TASK_CATEGORY_TAG[task.category] ?? null : null;
 
+  const isTransplantGuide = (item: ContentItem) => item.type === 'manual' && item.slug === TRANSPLANT_MANUAL_SLUG;
+  const toTransplant = manuals.some(isTransplantGuide) && transplantIntent(task.title);
+
   const scored = [...manuals, ...articles].map(item => {
     const ix = indexItem(item);
     let score = textScore(ix, tokens, textTags, false);
     if (sourceManual && item.type === 'manual' && item.slug === sourceManual) score += SCORE.sourceManual;
     if (prepTag && item.tags.includes(prepTag)) score += SCORE.prepTag;
     if (categoryTag && item.tags.includes(categoryTag)) score += SCORE.categoryTag;
-    if (item.sowingTerms && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
+    if (item.sowingTerms && !toTransplant && sowingIntent(task, item.sowingTerms, isPrepTask)) score += SCORE.sowingGuide;
+    if (toTransplant && isTransplantGuide(item)) score += SCORE.transplantGuide;
     return { ix, score };
   });
   return rank(scored, max, MIN_RELATED_SCORE);
