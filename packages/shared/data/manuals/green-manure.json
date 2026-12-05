@@ -15,10 +15,10 @@
   "estimatedMinutes": 60,
   "ambience": { "music": "music-bed" },
   "review": {
-    "notes": "VALUES TO REVIEW: sowing rates (winter mix 12 g/m², summer mix 8 g/m²); sowing depth 1–3 cm; days to flowering (winter mix 90–120, summer mix 45–60); wait 2–3 weeks after cutting (the green-manure article says 3–4 weeks); summer watering once or twice a week; the two mixes; which garden seasons default to which mix; leaf days for sowing.",
+    "notes": "VALUES TO REVIEW: sowing rates (winter mix 12 g/m², summer mix 8 g/m²); sowing depth 1–3 cm; days to flowering (winter mix 90–120, summer mix 45–60); wait at least 3 weeks after cutting; summer watering once or twice a week; the two mixes; which months default to which mix; leaf days for sowing.",
     "sources": [
       "No published source yet: the quantities are the ones requested for this manual.",
-      "App article green-manure (דשן ירוק): general background; its plant list and waiting time differ."
+      "App article green-manure (דשן ירוק): general background; its plant list offers extra options."
     ]
   },
   "steps": [
@@ -61,7 +61,7 @@
           {
             "id": "winter",
             "label": { "he": "חורף-אביב", "en": "Winter–spring" },
-            "defaultInSeasons": ["autumn", "winter"],
+            "defaultInMonths": [9, 10, 11, 12, 1, 2, 3],
             "mix": [
               { "he": "בקיה", "en": "Vetch" },
               { "he": "שיבולת שועל", "en": "Oats" },
@@ -73,7 +73,7 @@
           {
             "id": "summer",
             "label": { "he": "קיץ", "en": "Summer" },
-            "defaultInSeasons": ["spring", "summer"],
+            "defaultInMonths": [4, 5, 6, 7, 8],
             "mix": [
               { "he": "לוביה", "en": "Cowpea" },
               { "he": "כוסמת", "en": "Buckwheat" },
@@ -82,7 +82,7 @@
             "daysToFlowering": { "min": 45, "max": 60 }
           }
         ],
-        "notes": "Values to review: the mixes, the days to flowering and the default months (northern hemisphere: September–February → winter–spring mix, March–August → summer mix; mirrored in the south)."
+        "notes": "Values to review: the mixes, the days to flowering and the default months (northern hemisphere: September–March → winter–spring mix, April–August → summer mix; mirrored in the south)."
       }
     },
     {
@@ -138,8 +138,8 @@
         "en": "Th... the right moment is the start of flowering! That's when the plants have the most strength."
       },
       "body": {
-        "he": "קצרו כשכמחצית מהצמחים מתחילים לפרוח, לפני שהם יוצרים זרעים. קצצו את הצמחים והשאירו אותם על הערוגה כחיפוי, או ערבבו קלות בשכבה העליונה, בלי להפוך את האדמה. חכו שבועיים-שלושה לפני שזורעים או שותלים בערוגה.",
-        "en": "Cut when about half the plants are starting to flower, before they set seed. Chop the plants and leave them on the bed as mulch, or mix them lightly into the top layer without turning the soil over. Wait two or three weeks before sowing or planting in the bed."
+        "he": "קצרו כשכמחצית מהצמחים מתחילים לפרוח, לפני שהם יוצרים זרעים. קצצו את הצמחים והשאירו אותם על הערוגה כחיפוי, או ערבבו קלות בשכבה העליונה, בלי להפוך את האדמה. חכו לפחות שלושה שבועות לפני שזורעים או שותלים בערוגה.",
+        "en": "Cut when about half the plants are starting to flower, before they set seed. Chop the plants and leave them on the bed as mulch, or mix them lightly into the top layer without turning the soil over. Wait at least three weeks before sowing or planting in the bed."
       },
       "sound": { "layer": "bees-garden" },
       "clip": "greenmanure-cut",

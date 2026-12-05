@@ -12,17 +12,18 @@
     "en": "Horsetail tea (BD 508)"
   },
   "summary": {
-    "he": "מבשלים שבטבט מיובש שעה, מצננים, מהלים ומרססים בבוקר, כדי לעזור לצמחים לעמוד מול מחלות פטרייתיות.",
-    "en": "Simmer dried horsetail for an hour, cool it, dilute it and spray in the morning, to help plants stand up to fungal diseases."
+    "he": "מבשלים שבטבט מיובש, משאירים 24 שעות, מסננים, מהלים, מערבבים ומרססים בבוקר, כדי לעזור לצמחים לעמוד מול מחלות פטרייתיות.",
+    "en": "Simmer dried horsetail, let it stand for 24 hours, strain, dilute, stir and spray in the morning, to help plants stand up to fungal diseases."
   },
-  "estimatedMinutes": 90,
+  "estimatedMinutes": 100,
   "ambience": {
     "music": "music-bed"
   },
   "review": {
-    "notes": "VALUES TO REVIEW: about 15 g of dried horsetail per liter of water (calculator default 2 L; grams round up to a whole gram); optional soak of about 24 hours; gentle simmer about 1 hour with the lid on; dilute 1 part tea to 5 parts water (default total 6 L); keep the concentrate closed and cool for up to 2 weeks; spray in the morning on a bright day, both sides of the leaves and the soil surface; in humid weather every 1-2 weeks; the next-spray task is 7 days later. Spraying hours: from sunrise to 90 minutes after it (timingCheck.sunriseHours). There is no 508 day rule in the calendar. Chupchu's prompts (api/services/claude.ts, plantVision.ts) give different 508 numbers (12 g/L, soak overnight, 3 hours or more of simmering, dilute to 0.3%, apply in the afternoon). Warnings: no spraying of edible leaves in the week before harvest; the hot pot.",
+    "notes": "VALUES TO REVIEW: 25 g of dried horsetail per liter of water (calculator default 2 L; grams round up to a whole gram); gentle simmer 30–60 minutes with the lid on; stand covered 24 hours, then strain; dilute 1 part tea to 10 parts water just before use (default total 6 L); stir 15–20 minutes (timer: 20); keep the concentrate closed and cool for up to 2 weeks; spray in the morning on a bright day, both sides of the leaves and the soil surface; in humid weather every 1-2 weeks; the next-spray task is 7 days later. Spraying hours: from sunrise to 90 minutes after it (timingCheck.sunriseHours). There is no 508 day rule in the calendar. Values confirmed by the owner from the two sources below. Warnings: no spraying of edible leaves in the week before harvest; the hot pot.",
     "sources": [
-      "No published source has been checked for these quantities and times."
+      "UK Biodynamic Association, 'Biodynamic Basics: Equisetum': 25 g dried in 1 L, simmer 30 min, stand 24 h, dilute just before use, stir 15–20 min.",
+      "JPI BD 508 fresh tea instructions: stir 20 min."
     ]
   },
   "steps": [
@@ -83,6 +84,13 @@
             }
           },
           {
+            "icon": "🪣",
+            "text": {
+              "he": "דלי ומקל ערבוב",
+              "en": "A bucket and a stirring stick"
+            }
+          },
+          {
             "icon": "💦",
             "text": {
               "he": "מרסס ייעודי שמעולם לא היה בו רעל",
@@ -99,12 +107,12 @@
         "en": "Simmer"
       },
       "chupchuLine": {
-        "he": "מבשלים לאט-לאט: שעה של רתיחה עדינה מוציאה מהשבטבט את הסיליקה.",
-        "en": "We cook it slow-slow: an hour of gentle simmering draws the silica out of the horsetail."
+        "he": "מבשלים לאט-לאט: חצי שעה עד שעה של רתיחה עדינה מוציאה מהשבטבט את הסיליקה.",
+        "en": "We cook it slow-slow: half an hour to an hour of gentle simmering draws the silica out of the horsetail."
       },
       "body": {
-        "he": "שימו כ-15 גרם שבטבט מיובש בכל ליטר מים. אפשר להשרות אותו במים כ-24 שעות לפני הבישול. הביאו לרתיחה ובשלו על אש קטנה כשעה, עם מכסה.",
-        "en": "Use about 15 grams of dried horsetail for every liter of water. You can soak it in the water for about 24 hours before cooking. Bring it to a boil and simmer on low heat for about an hour, with the lid on."
+        "he": "שימו כ-25 גרם שבטבט מיובש בכל ליטר מים. הביאו לרתיחה ובשלו על אש קטנה 30 עד 60 דקות, עם מכסה. השאירו את הסיר מכוסה 24 שעות, ואז סננו דרך בד. זה התה המרוכז.",
+        "en": "Use about 25 grams of dried horsetail for every liter of water. Bring it to a boil and simmer on low heat for 30 to 60 minutes, with the lid on. Leave the pot covered for 24 hours, then strain through a cloth. This is the concentrated tea."
       },
       "warning": {"he": "זהירות, הסיר והתה חמים מאוד: מסננים רק אחרי שהתה התקרר.", "en": "Careful, the pot and the tea are very hot: strain only after the tea has cooled."},
       "sound": {
@@ -116,23 +124,23 @@
         "kind": "horsetail-tea",
         "params": {
           "defaultWaterLiters": 2,
-          "gramsPerLiter": 15,
+          "gramsPerLiter": 25,
           "roundGramsTo": 1,
-          "notes": "VALUES TO REVIEW: 15 g of dried horsetail per liter of water; default 2 L. Grams round up to a whole gram."
+          "notes": "VALUES TO REVIEW: 25 g of dried horsetail per liter of water; default 2 L. Grams round up to a whole gram."
         }
       },
       "widgets": [
         {
           "type": "timer",
-          "durationSec": 3600,
+          "durationSec": 1800,
           "persistent": true,
           "label": {
             "he": "בישול",
             "en": "Simmering"
           },
           "doneText": {
-            "he": "עברה שעה! כבו את האש, ותנו לתה להתקרר בסיר סגור.",
-            "en": "An hour has passed! Turn off the heat and let the tea cool in the closed pot."
+            "he": "עברה חצי שעה! אפשר לכבות את האש או להמשיך עד שעה. אחר כך משאירים את הסיר מכוסה 24 שעות.",
+            "en": "Half an hour has passed! Turn off the heat, or keep simmering up to an hour. Then leave the pot covered for 24 hours."
           }
         }
       ]
@@ -148,8 +156,8 @@
         "en": "We wait for the tea to cool, strain it, and dilute it."
       },
       "body": {
-        "he": "צננו את התה בסיר סגור וסננו דרך בד. לפני היישום מהלו: חלק אחד של תה בחמישה חלקים של מים. אפשר לשמור את התה המרוכז בבקבוק סגור במקום קריר עד שבועיים.",
-        "en": "Let the tea cool in the closed pot and strain it through a cloth. Before applying, dilute it: one part tea to five parts water. You can keep the concentrated tea in a closed bottle in a cool place for up to two weeks."
+        "he": "אחרי 24 שעות סננו את התה דרך בד. לפני היישום מהלו: חלק אחד של תה בעשרה חלקים של מים. אפשר לשמור את התה המרוכז בבקבוק סגור במקום קריר עד שבועיים.",
+        "en": "After 24 hours, strain the tea through a cloth. Before applying, dilute it: one part tea to ten parts water. You can keep the concentrated tea in a closed bottle in a cool place for up to two weeks."
       },
       "sound": {
         "layer": "water-pour"
@@ -171,12 +179,50 @@
                 "en": "For spraying"
               },
               "concentrateParts": 1,
-              "waterParts": 5
+              "waterParts": 10
             }
           ],
           "defaultVolumeL": 6,
           "roundConcentrateTo": 0.01,
-          "notes": "VALUES TO REVIEW: 1 part tea to 5 parts water (the tea is 1/6 of the total); default total 6 L. The tea rounds down to 0.01 L."
+          "notes": "VALUES TO REVIEW: 1 part tea to 10 parts water (the tea is 1/11 of the total); default total 6 L. The tea rounds down to 0.01 L."
+        }
+      }
+    },
+    {
+      "id": "stir",
+      "title": {
+        "he": "מערבבים לפני הריסוס",
+        "en": "Stir before spraying"
+      },
+      "chupchuLine": {
+        "he": "ה... רגע לפני הריסוס: מערבבים רבע שעה, מערבולת לכאן ומערבולת לשם.",
+        "en": "Ah... one moment before spraying: we stir for a quarter of an hour, a vortex this way and a vortex that way."
+      },
+      "body": {
+        "he": "ערבבו את התה המהול 15 עד 20 דקות, כמו ב-500: מערבולת עמוקה, רגע של כאוס, ומערבולת לכיוון השני. רססו מיד בסיום.",
+        "en": "Stir the diluted tea for 15 to 20 minutes, as for the 500: a deep vortex, a moment of chaos, and a vortex the other way. Spray as soon as you finish."
+      },
+      "sound": {
+        "layer": "water-stir"
+      },
+      "clip": "bd500-stir",
+      "widget": {
+        "type": "timer",
+        "durationSec": 1200,
+        "alternateEverySec": 60,
+        "labels": {
+          "clockwise": {
+            "he": "עם כיוון השעון",
+            "en": "Clockwise"
+          },
+          "counterClockwise": {
+            "he": "נגד כיוון השעון",
+            "en": "Counter-clockwise"
+          }
+        },
+        "doneText": {
+          "he": "עברו עשרים דקות! רססו את התה מיד ✦",
+          "en": "Twenty minutes! Spray the tea right away ✦"
         }
       }
     },

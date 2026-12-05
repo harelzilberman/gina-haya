@@ -22,8 +22,6 @@ export interface BiodynamicDay {
    */
   nodeBlackoutToday?: boolean;
   perigeeActive: boolean;
-  /** The calendar's spaced CPP window (cpp_recommended); absent → not marked. */
-  cppRecommended?: boolean;
   prep500Recommended: boolean;
   prep501Recommended: boolean;
   // Thun

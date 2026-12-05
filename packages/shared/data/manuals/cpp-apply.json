@@ -22,7 +22,7 @@
     "music": "music-bed"
   },
   "review": {
-    "notes": "Values to review: dose 0.05 g/m² and 0.01 L/m², minimum batch 10 g in 4 L; 20 minutes of stirring; at least 21 days between applications; days: descending moon, no node (as BD 500); hours: the BD 500 windows, start stirring no later than 50 minutes before sunset.",
+    "notes": "Values to review: dose 0.05 g/m² and 0.01 L/m², minimum batch 10 g in 4 L; 20 minutes of stirring; at least 21 days between applications; days: descending moon, no node (as BD 500), root days marked recommended; hours: the BD 500 windows, start stirring no later than 50 minutes before sunset.",
     "sources": [
       "BioDynamie Services: 240 g/ha stirred 20 min in 35–50 L"
     ]
@@ -48,8 +48,8 @@
           {
             "icon": "🫙",
             "text": {
-              "he": "CPP",
-              "en": "CPP (cow pat pit)"
+              "he": "קומפוסט בור פרה (CPP)",
+              "en": "Cow pat pit (CPP)"
             }
           },
           {

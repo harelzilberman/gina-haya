@@ -1,6 +1,6 @@
 /**
- * The horsetail-tea manual: the real JSON, computeHorsetailTea, the 1:5
- * dilution, the morning-only hours, the next-spray task and related content.
+ * The horsetail-tea manual: the real JSON, computeHorsetailTea, the 1:10
+ * dilution, the stir, the morning-only hours, the next-spray task and related content.
  * Run with: npx tsx packages/shared/__tests__/horsetailTea.test.ts
  */
 import assert from 'assert';
@@ -37,14 +37,14 @@ const timing = manualWidgetsOfType(manual, 'timingCheck')[0];
 const calendar = manualWidgetsOfType(manual, 'addToCalendar')[0];
 
 // ── The manual ──────────────────────────────────────────────────────────────
-const IDS = ['gather', 'boil', 'cool', 'apply', 'done'];
+const IDS = ['gather', 'boil', 'cool', 'stir', 'apply', 'done'];
 assert.deepEqual(manual.steps.map(s => s.id), IDS);
-assert.deepEqual(manual.steps.map(s => s.clip), IDS.map(id => `horsetail-${id}`));
+assert.deepEqual(manual.steps.map(s => s.clip), IDS.map(id => (id === 'stir' ? 'bd500-stir' : `horsetail-${id}`)));
 const registry = fs.readFileSync(path.join(__dirname, '../../manual-studio/src/clips/index.ts'), 'utf8');
 for (const s of manual.steps) assert.ok(registry.includes(`'${s.clip}'`), `clip ${s.clip} is registered`);
 assert.equal(manual.needsReview, true);
 assert.equal(manual.category, bd500.category);
-assert.equal(manual.estimatedMinutes, 90);
+assert.equal(manual.estimatedMinutes, 100);
 assert.equal(manual.prepCode, undefined);
 assert.deepEqual(manual.tags, ['pests', 'bd508']);
 assert.ok(manual.tags.every(isContentTag));
@@ -61,22 +61,24 @@ assert.deepEqual(entry.title, manual.title);
 assert.equal(entry.category, manual.category);
 assert.equal(entry.stepCount, manual.steps.length);
 assert.equal(entry.estimatedMinutes, manual.estimatedMinutes);
+assert.equal((entry as { extraTime?: { he: string } }).extraTime!.he, '+ 24 שעות המתנה');
 assert.equal(new Set(manualsIndex.map(m => m.order)).size, manualsIndex.length, 'unique order');
 
 assert.equal(manual.ambience!.music, 'music-bed');
-assert.deepEqual(manual.steps.map(s => s.sound!.layer), ['birds-morning', 'pot-simmer', 'water-pour', 'fine-mist-spray', 'dawn-chorus']);
+assert.deepEqual(manual.steps.map(s => s.sound!.layer), ['birds-morning', 'pot-simmer', 'water-pour', 'water-stir', 'fine-mist-spray', 'dawn-chorus']);
 assert.ok(manual.steps.every(s => Object.keys(sounds).includes(s.sound!.layer!)));
-assert.deepEqual(manual.steps.map(s => s.sound!.oneShot ?? null), [null, null, null, null, 'chime']);
+assert.deepEqual(manual.steps.map(s => s.sound!.oneShot ?? null), [null, null, null, null, null, 'chime']);
 
 for (const s of manual.steps) {
   for (const text of [s.title, s.chupchuLine, ...(s.body ? [s.body] : []), ...(s.warning ? [s.warning] : [])]) assert.ok(text.he && text.en, s.id);
 }
 assert.ok(!/ץ'ופ|צופצו|צ׳ופצ׳ו/.test(JSON.stringify(manual)), "Chupchu spelled צ'ופצ'ו (medial צ)");
 assert.ok(manual.steps.at(-1)!.chupchuLine.he.endsWith("צ'יפ ✦"));
-assert.equal(manualWidgetsOfType(manual, 'equipment')[0].items.length, 6);
+assert.equal(manualWidgetsOfType(manual, 'equipment')[0].items.length, 7);
+assert.ok(manualWidgetsOfType(manual, 'equipment')[0].items.some(i => i.text.he === 'דלי ומקל ערבוב'));
 assert.deepEqual(
   manual.steps.map(s => stepWidgets(s).map(w => w.type)),
-  [['equipment'], ['calculator', 'timer'], ['calculator'], ['timingCheck'], ['addToCalendar']],
+  [['equipment'], ['calculator', 'timer'], ['calculator'], ['timer'], ['timingCheck'], ['addToCalendar']],
 );
 // The standard sprayer warning, word for word
 assert.deepEqual(manual.steps.find(s => s.id === 'apply')!.warning, garlicSpray.steps.find(s => s.id === 'spray')!.warning);
@@ -91,27 +93,30 @@ for (const bad of ['כימי', 'קוטל', 'herbicide', 'insecticide', 'pesticid
 // ── computeHorsetailTea ─────────────────────────────────────────────────────
 assert.equal(tea.kind, 'horsetail-tea');
 const p = tea.params;
-assert.equal(p.gramsPerLiter, 15);
+assert.equal(p.gramsPerLiter, 25);
 assert.ok(p.notes!.includes('VALUES TO REVIEW'));
 const grams = (l: number) => computeHorsetailTea(l, p).horsetailGrams;
-assert.equal(grams(1), 15);
-assert.equal(grams(2), 30);
-assert.equal(grams(10), 150);
-assert.equal(grams(0.5), 8, 'rounds up to a whole gram');
-assert.equal(grams(0.2), 3, 'no float noise');
-assert.equal(grams(1.4), 21, 'no float noise');
+assert.equal(grams(1), 25);
+assert.equal(grams(2), 50);
+assert.equal(grams(10), 250);
+assert.equal(grams(0.5), 13, 'rounds up to a whole gram');
+assert.equal(grams(0.2), 5, 'no float noise');
+assert.equal(grams(1.4), 35, 'no float noise');
 for (const bad of [0, -2, NaN, Infinity, null, undefined]) {
   assert.deepEqual(computeHorsetailTea(bad, p), { waterLiters: 0, horsetailGrams: 0 });
 }
 
-// ── The timer and the 1:5 dilution ──────────────────────────────────────────
-assert.deepEqual([timer.durationSec, timer.alternateEverySec, timer.persistent, timer.label!.he], [3600, undefined, true, 'בישול']);
+// ── The timers and the 1:10 dilution ──────────────────────────────────────────
+assert.deepEqual([timer.durationSec, timer.alternateEverySec, timer.persistent, timer.label!.he], [1800, undefined, true, 'בישול']);
+const stirTimer = manualWidgetsOfType(manual, 'timer')[1];
+const stir500 = stepWidgets((bd500 as unknown as Manual).steps.find(s => s.id === 'stir')!).find(w => w.type === 'timer') as typeof stirTimer;
+assert.deepEqual([stirTimer.durationSec, stirTimer.alternateEverySec, stirTimer.labels], [1200, stir500.alternateEverySec, stir500.labels]);
 assert.ok(timer.doneText!.he && !timer.doneText!.he.includes('הפרפרט'), 'not the stirring message');
 assert.equal(dilution.kind, 'dilution');
-assert.deepEqual(dilution.params.options.map(o => [o.concentrateParts, o.waterParts]), [[1, 5]]);
+assert.deepEqual(dilution.params.options.map(o => [o.concentrateParts, o.waterParts]), [[1, 10]]);
 const mix = computeDilution(6, dilution.params.options[0], dilution.params.roundConcentrateTo);
-assert.deepEqual([mix.concentrateLiters, mix.waterLiters], [1, 5]);
-assert.equal(computeDilution(10, dilution.params.options[0], dilution.params.roundConcentrateTo).concentrateLiters, 1.66);
+assert.deepEqual([mix.concentrateLiters, mix.waterLiters], [0.54, 5.46]);
+assert.equal(computeDilution(10, dilution.params.options[0], dilution.params.roundConcentrateTo).concentrateLiters, 0.9);
 
 // ── Morning hours, no day rule ──────────────────────────────────────────────
 assert.deepEqual([timing.prepCode, timing.activity], [undefined, undefined]);

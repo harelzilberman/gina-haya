@@ -131,8 +131,9 @@
       "en": "Horsetail tea (BD 508)"
     },
     "category": "bd-preps",
-    "stepCount": 5,
-    "estimatedMinutes": 90,
+    "stepCount": 6,
+    "estimatedMinutes": 100,
+    "extraTime": { "he": "+ 24 שעות המתנה", "en": "+ 24 h standing" },
     "order": 11
   },
   {

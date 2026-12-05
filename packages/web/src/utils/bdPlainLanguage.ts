@@ -55,8 +55,8 @@ export function getBDPlainSummary(
         en: 'Root day — great for soil work and planting',
       },
       goodFor: {
-        he: ['שתילת ירקות שורש (גזר, תפוח-אדמה, בצל, שום)', 'עידור וריכוך קרקע', 'דישון וקומפוסט', 'גיזום שורשים'],
-        en: ['Planting root vegetables (carrot, potato, onion, garlic)', 'Hoeing and loosening soil', 'Fertilising and compost application', 'Root pruning'],
+        he: ['שתילת ירקות שורש (גזר, תפוח-אדמה, בצל, שום)', 'עידור וריכוך קרקע', 'דישון וקומפוסט', 'השקיית האדמה בתה קומפוסט', 'גיזום שורשים'],
+        en: ['Planting root vegetables (carrot, potato, onion, garlic)', 'Hoeing and loosening soil', 'Fertilising and compost application', 'Watering the soil with compost tea', 'Root pruning'],
       },
       avoid: {
         he: ['קטיף עלים וצמחי תבלין'],
@@ -70,8 +70,8 @@ export function getBDPlainSummary(
         en: 'Leaf day — great for leafy plants and watering',
       },
       goodFor: {
-        he: ['קטיף חסה, תרד, עשבי תיבול', 'השקיית צמחים (מי יום-עלה נספגים טוב)', 'שתילת ירקות עלה', 'דישון נוזלי (תה קומפוסט, אצות)'],
-        en: ['Harvesting lettuce, spinach, herbs', 'Watering (leaf-day water absorbs well)', 'Planting leafy vegetables', 'Liquid fertilising (compost tea, seaweed)'],
+        he: ['קטיף חסה, תרד, עשבי תיבול', 'השקיית צמחים (מי יום-עלה נספגים טוב)', 'שתילת ירקות עלה', 'ריסוס עלים בתה קומפוסט או באצות'],
+        en: ['Harvesting lettuce, spinach, herbs', 'Watering (leaf-day water absorbs well)', 'Planting leafy vegetables', 'Foliar feeding (compost tea, seaweed)'],
       },
       avoid: {
         he: ['קטיף פירות וירקות לאחסון ארוך'],

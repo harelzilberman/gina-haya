@@ -16,8 +16,8 @@ export declare const CONTENT_TAGS: {
         readonly keywords: readonly ["508", "שבטבט", "טחב", "קימחון", "מחלות פטרייתיות", "מחלה פטרייתית", "bd508", "bd 508", "horsetail", "equisetum", "fungal disease", "fungal diseases"];
     };
     readonly cpp: {
-        readonly he: "CPP";
-        readonly en: "CPP";
+        readonly he: "קומפוסט בור פרה (CPP)";
+        readonly en: "Cow pat pit (CPP)";
         readonly keywords: readonly ["cpp", "פרפרט cpp", "בור זבל", "בור פרה", "קומפוסט חבית", "cow pat", "barrel compost"];
     };
     readonly compost: {

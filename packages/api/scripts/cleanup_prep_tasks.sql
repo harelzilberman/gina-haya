@@ -29,15 +29,16 @@ WHERE id IN (
    AND t2.id <> t1.id
 );
 
--- CPP: keep earliest, delete rows within 21 days of a prior row
+-- CPP: keep earliest, delete rows within 21 days of a prior row (real applications
+-- only: bookings of the cpp-apply manual, not tasks that merely mention CPP)
 DELETE FROM garden_tasks
 WHERE id IN (
   SELECT t2.id
   FROM garden_tasks t1
   JOIN garden_tasks t2
     ON t1.user_id = t2.user_id
-   AND (t1.title ILIKE '%cpp%' OR t1.title ILIKE '%cow pat%')
-   AND (t2.title ILIKE '%cpp%' OR t2.title ILIKE '%cow pat%')
+   AND t1.source_action = 'manual:cpp-apply' AND t1.type = 'biodynamic'
+   AND t2.source_action = 'manual:cpp-apply' AND t2.type = 'biodynamic'
    AND t2.date > t1.date
    AND (t2.date::date - t1.date::date) < 21
    AND t2.id <> t1.id

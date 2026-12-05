@@ -1,7 +1,8 @@
 import type { ManualTaskTemplate, SeasonOption } from '../types/manual';
 /**
- * The default option for the garden's current season. An unknown latitude is
- * read as the northern hemisphere. No option claims the season → the first one.
+ * The default option for the garden's local month. defaultInMonths are northern;
+ * a southern garden is read six months on. An unknown latitude is read as the
+ * northern hemisphere. No option claims the month → the first one.
  */
 export declare function defaultSeasonOption(options: SeasonOption[], latitude: number | null | undefined, date: Date, timezone?: string | null): SeasonOption | undefined;
 export declare function findSeasonOption(options: SeasonOption[], id: unknown): SeasonOption | undefined;

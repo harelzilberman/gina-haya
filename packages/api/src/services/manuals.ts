@@ -2,8 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import {
   normalizePrepCode,
-  CPP_NAMES,
-  CPP_APPLY_SLUG,
+  countedPrepCodeOfTask,
   prepEventsFromTasks,
   PREP_COUNTED_STATUSES,
   type PrepCountMode,
@@ -236,16 +235,6 @@ export function resolveManual(manual: Manual, sounds: SoundManifest = load().sou
 export const manualTaskSource = (slug: string) => `manual:${slug}`;
 
 /**
- * Prep history reads biodynamic tasks, and CPP tasks of any type (Chupchu's
- * are "custom"): booked from the cpp manual, or named for it in the title.
- */
-const PREP_TASK_FILTER = [
-  'type.eq.biodynamic',
-  `source_action.eq.manual:${CPP_APPLY_SLUG}`,
-  ...CPP_NAMES.map(n => `title.ilike.%${n}%`),
-].join(',');
-
-/**
  * A garden's BD prep events: applications logged in garden_timeline
  * (event_type 'bd_prep', the same rows Chupchu's log_bd_prep writes and
  * get_bd_prep_history reads) plus the user's biodynamic prep tasks
@@ -279,7 +268,7 @@ export async function getPrepHistory(
     db.from('garden_tasks')
       .select('id, title, date, type, source_action, status')
       .eq('user_id', userId)
-      .or(PREP_TASK_FILTER)
+      .eq('type', 'biodynamic')
       .in('status', [...PREP_COUNTED_STATUSES[mode]])
       .gte('date', from)
       .lte('date', to),
@@ -296,8 +285,8 @@ export async function getPrepHistory(
     const src = String(row.source_action ?? '');
     const fromManual = src.startsWith('manual:') ? load().bySlug.get(src.slice(7))?.prepCode ?? null : null;
     const code = fromManual ?? normalizePrepCode(src) ?? normalizePrepCode(row.title);
-    // outside the biodynamic type only CPP tasks count (PREP_TASK_FILTER)
-    return row.type === 'biodynamic' || code === 'CPP' ? code : null;
+    // CPP counts only when it is a real application (countedPrepCodeOfTask)
+    return code === 'CPP' ? countedPrepCodeOfTask(row) : code;
   }, mode, opts));
   return events;
 }

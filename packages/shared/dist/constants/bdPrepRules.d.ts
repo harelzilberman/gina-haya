@@ -9,8 +9,6 @@ export declare const PREP_LABELS: Record<PrepCode, {
     he: string;
     en: string;
 }>;
-/** The names CPP goes by in free text. "קומפוסט בחבית" (composting in a barrel) is not one. */
-export declare const CPP_NAMES: readonly ["cpp", "cow pat", "barrel compost", "בור פרה", "קומפוסט חבית"];
 /** Free-text prep names ("500", "bd500", "פרפרט 501", "cpp") → PrepCode, or null. */
 export declare function normalizePrepCode(name: string | null | undefined): PrepCode | null;
 export interface PrepEvent {
@@ -58,7 +56,7 @@ export declare function describePrepConflict(prep: PrepCode, c: PrepConflict): {
     he: string;
     en: string;
 };
-export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'> & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'cppRecommended'>> & {
+export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'> & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'dayType'>> & {
     nodeBlackoutToday?: boolean;
 };
 /**
@@ -67,6 +65,6 @@ export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActiv
  * day the calendar marks for 501), never on a node day; 501 also never at perigee.
  */
 export declare function isPrepAstroWindow(prep: PrepCode, day: PrepDayLike): boolean;
-/** The calendar's own spaced window flag for a prep, on a day that suits it. */
+/** The calendar's pick: 500 / 501 its spaced window flag, on a day that suits it; CPP a suiting root day. */
 export declare function isPrepCalendarRecommended(prep: PrepCode, day: PrepDayLike): boolean;
 //# sourceMappingURL=bdPrepRules.d.ts.map

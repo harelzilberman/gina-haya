@@ -5,9 +5,11 @@ exports.autoSkipCutoff = autoSkipCutoff;
 exports.shouldAutoSkip = shouldAutoSkip;
 exports.isAskableOverdue = isAskableOverdue;
 exports.prepCodeOfTask = prepCodeOfTask;
+exports.countedPrepCodeOfTask = countedPrepCodeOfTask;
 exports.dropRecreatedPrepTasks = dropRecreatedPrepTasks;
 exports.filterPlannablePrepTasks = filterPlannablePrepTasks;
 const calendarVariant_1 = require("./calendarVariant");
+const contentMatch_1 = require("./contentMatch");
 const bdPrepRules_1 = require("../constants/bdPrepRules");
 // ── Old overdue tasks ────────────────────────────────────────────────────────
 //
@@ -39,6 +41,19 @@ function prepCodeOfTask(task) {
     if (src.startsWith('manual:'))
         return (0, bdPrepRules_1.normalizePrepCode)(src.slice('manual:'.length));
     return (0, bdPrepRules_1.normalizePrepCode)(src) ?? (0, bdPrepRules_1.normalizePrepCode)(task.title ?? '');
+}
+/**
+ * The prep a task counts as for the SPACING history. CPP counts only as a real
+ * application: a booking from the cpp-apply manual (a biodynamic task), never a
+ * task that merely mentions CPP ("buy CPP"). Logged applications in
+ * garden_timeline count separately.
+ */
+function countedPrepCodeOfTask(task) {
+    const prep = prepCodeOfTask(task);
+    if (prep !== 'CPP')
+        return prep;
+    const booked = task.source_action === `manual:${contentMatch_1.CPP_APPLY_SLUG}` && (!task.type || task.type === 'biodynamic');
+    return booked ? prep : null;
 }
 /**
  * Drops candidate tasks that would recreate a prep task the user already
@@ -81,7 +96,8 @@ function filterPlannablePrepTasks(candidates, history) {
             blocked.push({ task, conflict });
             continue;
         }
-        events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
+        if (countedPrepCodeOfTask(task))
+            events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
         keptIdx.add(i);
     }
     candidates.forEach((t, i) => { if (keptIdx.has(i))

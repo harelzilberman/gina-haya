@@ -12,7 +12,7 @@
   "estimatedMinutes": 30,
   "ambience": {"music": "music-bed"},
   "review": {
-    "notes": "VALUES TO REVIEW: compost 1:10 by volume; 1 tablespoon of molasses per 10 L (optional); default 15 L of water in a 20 L bucket; tap water left open 24 hours; brewing 18–25 °C for 24–36 hours (timer: 24 h); use within 4 hours; soil: undiluted; leaves: 1 part tea to 3 parts water, strained; next brew after 14 days. The app's compost-tea article differs: 2–3 cups of compost and 1–2 tablespoons of molasses or honey per 10 L, soil diluted 1:5 (1:10 for seedlings). The apply step warns not to spray edible leaves in the week before harvest. Letting tap water stand removes chlorine but not chloramine.",
+    "notes": "VALUES TO REVIEW: compost 1:10 by volume; 1 tablespoon of molasses per 10 L (optional); default 15 L of water in a 20 L bucket; tap water left open 24 hours; brewing 18–25 °C for 24–36 hours (timer: 24 h); use within 4 hours; soil: undiluted; leaves: 1 part tea to 3 parts water, strained; next brew after 14 days. Seedlings 1:10; root days for the soil, leaf days for the leaves (a hint, not a rule). The app's compost-tea article gives the same values (its repeat is every 2–3 weeks). The apply step warns not to spray edible leaves in the week before harvest. Letting tap water stand removes chlorine but not chloramine.",
     "sources": [
       "The app's compost-tea article (agrees on brewing 24–36 hours, use within 4 hours, and fits the 14-day repeat). No published source has been checked for these quantities."
     ]
@@ -112,8 +112,8 @@
         "en": "The tea is alive! Use it within four hours of the end of brewing."
       },
       "body": {
-        "he": "הוציאו את השקית ושפכו את תוכנה לקומפוסט. ליישום על האדמה, השקו בלי מיהול סביב הצמחים. לריסוס על עלים, מהלו חלק אחד של תה בשלושה חלקים של מים וסננו היטב. יישמו בבוקר או לקראת ערב, לא בשמש חזקה.",
-        "en": "Take the bag out and empty it into the compost. For the soil, water it in undiluted around the plants. For spraying leaves, dilute one part tea with three parts water and strain well. Apply in the morning or toward evening, not in strong sun."
+        "he": "הוציאו את השקית ושפכו את תוכנה לקומפוסט. ליישום על האדמה, השקו בלי מיהול סביב הצמחים. לריסוס על עלים, מהלו חלק אחד של תה בשלושה חלקים של מים וסננו היטב. לשתילים צעירים מהלו חלק אחד בעשרה חלקים של מים. לפי הלוח: ימי שורש להשקיית האדמה, ימי עלה לריסוס על העלים. יישמו בבוקר או לקראת ערב, לא בשמש חזקה.",
+        "en": "Take the bag out and empty it into the compost. For the soil, water it in undiluted around the plants. For spraying leaves, dilute one part tea with three parts water and strain well. For young seedlings, dilute one part with ten parts water. By the calendar: root days for watering the soil, leaf days for spraying the leaves. Apply in the morning or toward evening, not in strong sun."
       },
       "warning": {
         "he": "אזהרה: אל תשתמשו במרסס שהיה בו פעם רעל (קוטל עשבים, קוטל חרקים, דשן כימי או כל חומר סינתטי). גם שאריות קטנות עלולות לפגוע בצמחים שאתם רוצים להגן עליהם. השתמשו במרסס ייעודי שמעולם לא היה בו כימיקל.",

@@ -41,7 +41,7 @@ exports.PREP_DOSE_INFO = {
     'bd500-dose': { name: { he: 'פרפרט 500', en: 'BD 500' }, stirNote: STIR_AN_HOUR },
     'bd501-dose': { name: { he: 'פרפרט 501', en: 'BD 501' }, gramDecimals: 1, stirNote: STIR_AN_HOUR },
     'cpp-dose': {
-        name: { he: 'CPP', en: 'CPP' },
+        name: { he: 'קומפוסט בור פרה (CPP)', en: 'cow pat pit (CPP)' },
         gramDecimals: 1,
         stirNote: { he: 'ערבוב: עשרים דקות, בכל גודל של מנה.', en: 'Stirring: twenty minutes, whatever the batch size.' },
     },

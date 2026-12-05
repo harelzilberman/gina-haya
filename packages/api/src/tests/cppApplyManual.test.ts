@@ -16,12 +16,10 @@ import assert from 'assert';
 const inserted: any[] = [];
 let prepTasks: any[] = [];
 
-let prepFilter = '';
-
 function query(table: string) {
   let row: any = null;
   const q: any = {
-    select: () => q, eq: () => q, or: (f: string) => { prepFilter = f; return q; }, is: () => q, order: () => q, in: () => q, gte: () => q, lte: () => q,
+    select: () => q, eq: () => q, is: () => q, order: () => q, in: () => q, gte: () => q, lte: () => q,
     insert: (r: any) => { inserted.push(r); row = { id: `t${inserted.length}`, ...r }; return q; },
     maybeSingle: async () => ({
       data: table === 'gardens' ? { id: 'g1', timezone: 'Asia/Jerusalem', latitude: 32, longitude: 35, location_region: null, location_name: 'Test' } : null,
@@ -88,10 +86,12 @@ async function main() {
   assert.equal(blocked.body.error, 'prep_cooldown');
   assert.equal(blocked.body.earliestAllowedDate, addDaysISO(date, 1));
   assert.equal(inserted.length, 1);
-  // CPP tasks of any type count (Chupchu's are "custom"); other custom tasks don't
-  assert.ok(prepFilter.includes('type.eq.biodynamic') && prepFilter.includes('title.ilike.%בור פרה%') && prepFilter.includes('source_action.eq.manual:cpp-apply'));
-  prepTasks = [{ id: 'p2', title: 'קומפוסט חבית בערוגות', date: addDaysISO(date, -5), type: 'custom', source_action: null, status: 'pending' }];
-  assert.equal((await call('post', '/:slug/schedule', { gardenId: 'g1', date, lang: 'he', force: true })).body.error, 'prep_cooldown');
+  // Only real applications count: a task that merely mentions CPP does not
+  prepTasks = [
+    { id: 'p2', title: 'קומפוסט חבית בערוגות', date: addDaysISO(date, -5), type: 'custom', source_action: null, status: 'pending' },
+    { id: 'p4', title: 'לקנות CPP', date: addDaysISO(date, -2), type: 'biodynamic', source_action: null, status: 'pending' },
+  ];
+  assert.equal((await call('post', '/:slug/schedule', { gardenId: 'g1', date, lang: 'he', force: true })).status, 201);
   prepTasks = [{ id: 'p3', title: 'להזמין פרפרט 500', date: addDaysISO(date, -1), type: 'custom', source_action: null, status: 'pending' }];
   assert.equal((await call('post', '/:slug/schedule', { gardenId: 'g1', date, lang: 'he', force: true })).status, 201);
   prepTasks = [];

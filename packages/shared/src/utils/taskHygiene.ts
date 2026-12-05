@@ -1,4 +1,5 @@
 import { addDaysISO } from './calendarVariant';
+import { CPP_APPLY_SLUG } from './contentMatch';
 import { normalizePrepCode, findPrepConflict, type PrepCode, type PrepConflict, type PrepEvent } from '../constants/bdPrepRules';
 
 // ── Old overdue tasks ────────────────────────────────────────────────────────
@@ -48,6 +49,19 @@ export function prepCodeOfTask(task: { title?: string | null; source_action?: st
 }
 
 /**
+ * The prep a task counts as for the SPACING history. CPP counts only as a real
+ * application: a booking from the cpp-apply manual (a biodynamic task), never a
+ * task that merely mentions CPP ("buy CPP"). Logged applications in
+ * garden_timeline count separately.
+ */
+export function countedPrepCodeOfTask(task: { title?: string | null; source_action?: string | null; type?: string | null }): PrepCode | null {
+  const prep = prepCodeOfTask(task);
+  if (prep !== 'CPP') return prep;
+  const booked = task.source_action === `manual:${CPP_APPLY_SLUG}` && (!task.type || task.type === 'biodynamic');
+  return booked ? prep : null;
+}
+
+/**
  * Drops candidate tasks that would recreate a prep task the user already
  * skipped or deleted for the same date and prep. Non-prep tasks pass through.
  */
@@ -94,7 +108,7 @@ export function filterPlannablePrepTasks<T extends { date: string; title?: strin
     if (!prep) { keptIdx.add(i); continue; }
     const conflict = findPrepConflict(prep, task.date, events);
     if (conflict) { blocked.push({ task, conflict }); continue; }
-    events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
+    if (countedPrepCodeOfTask(task)) events.push({ prepCode: prep, date: task.date, source: 'scheduled' });
     keptIdx.add(i);
   }
   candidates.forEach((t, i) => { if (keptIdx.has(i)) keep.push(t); });

@@ -1,15 +1,16 @@
 import type { ManualTaskTemplate, SeasonOption } from '../types/manual';
-import { getGardenSeason } from './season';
+import { localDateInZone } from './season';
 
 // ── Season mixes (seasonPicker, seed-rate calculator, season tasks) ─────────
 //
-// The options (mix, days to flowering, the garden seasons each is the default
+// The options (mix, days to flowering, the months each is the default
 // in) and the sowing rates live in the manual JSON
 // (packages/shared/data/manuals/green-manure.json).
 
 /**
- * The default option for the garden's current season. An unknown latitude is
- * read as the northern hemisphere. No option claims the season → the first one.
+ * The default option for the garden's local month. defaultInMonths are northern;
+ * a southern garden is read six months on. An unknown latitude is read as the
+ * northern hemisphere. No option claims the month → the first one.
  */
 export function defaultSeasonOption(
   options: SeasonOption[],
@@ -17,9 +18,10 @@ export function defaultSeasonOption(
   date: Date,
   timezone?: string | null,
 ): SeasonOption | undefined {
-  const known = latitude != null && Number.isFinite(Number(latitude));
-  const season = getGardenSeason(known ? latitude : 0, date, timezone)!.season;
-  return options.find(o => o.defaultInSeasons.includes(season)) ?? options[0];
+  const month = Number(localDateInZone(date, timezone).slice(5, 7)); // 1–12
+  const south = latitude != null && Number(latitude) < 0;
+  const northern = south ? ((month + 5) % 12) + 1 : month;
+  return options.find(o => o.defaultInMonths.includes(northern)) ?? options[0];
 }
 
 export function findSeasonOption(options: SeasonOption[], id: unknown): SeasonOption | undefined {

@@ -201,7 +201,12 @@ function prepDayReasons(prep, day, conflict, when = 'date', ctx = {}) {
                 en: `The moon is at perigee ${onDayEn} — better not to apply ${label.en}.`,
             });
         }
-        if (!node && (0, bdPrepRules_1.isPrepCalendarRecommended)(prep, day) && prep !== 'CPP') {
+        if (prep === 'CPP' && (0, bdPrepRules_1.isPrepCalendarRecommended)(prep, day)) {
+            reasons.push(today
+                ? { he: `היום יום שורש — מומלץ ל${label.he} ✓`, en: `Today is a root day — recommended for ${label.en} ✓` }
+                : { he: `זה יום שורש — מומלץ ל${label.he} ✓`, en: `This is a root day — recommended for ${label.en} ✓` });
+        }
+        if (!node && prep !== 'CPP' && (0, bdPrepRules_1.isPrepCalendarRecommended)(prep, day)) {
             reasons.push(today
                 ? { he: `הלוח מסמן את היום כחלון מומלץ ל${label.he}.`, en: `The calendar marks today as a recommended ${label.en} window.` }
                 : { he: `הלוח מסמן את היום הזה כחלון מומלץ ל${label.he}.`, en: `The calendar marks this day as a recommended ${label.en} window.` });

@@ -35,11 +35,10 @@ export const BD501_BUFFER_AFTER_500_DAYS = 7;
 export const PREP_LABELS: Record<PrepCode, { he: string; en: string }> = {
   BD500: { he: 'פרפרט 500', en: 'BD 500 (horn manure)' },
   BD501: { he: 'פרפרט 501', en: 'BD 501 (horn silica)' },
-  CPP:   { he: 'CPP',        en: 'CPP (cow pat pit)' },
+  CPP:   { he: 'קומפוסט בור פרה (CPP)', en: 'Cow pat pit (CPP)' },
 };
 
 /** The names CPP goes by in free text. "קומפוסט בחבית" (composting in a barrel) is not one. */
-export const CPP_NAMES = ['cpp', 'cow pat', 'barrel compost', 'בור פרה', 'קומפוסט חבית'] as const;
 const CPP_NAME = /cpp|cow\s*pat|barrel\s+compost|בור\s+פרה|קומפוסט\s+חבית/;
 
 /** Free-text prep names ("500", "bd500", "פרפרט 501", "cpp") → PrepCode, or null. */
@@ -187,7 +186,7 @@ export function describePrepConflict(prep: PrepCode, c: PrepConflict): { he: str
 }
 
 export type PrepDayLike = Pick<BiodynamicDay, 'ascendingDescending' | 'nodeActive' | 'prep500Recommended' | 'prep501Recommended'>
-  & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'cppRecommended'>> & {
+  & Partial<Pick<BiodynamicDay, 'perigeeActive' | 'dayType'>> & {
   nodeBlackoutToday?: boolean;
 };
 
@@ -203,9 +202,9 @@ export function isPrepAstroWindow(prep: PrepCode, day: PrepDayLike): boolean {
   return day.ascendingDescending === 'descending';
 }
 
-/** The calendar's own spaced window flag for a prep, on a day that suits it. */
+/** The calendar's pick: 500 / 501 its spaced window flag, on a day that suits it; CPP a suiting root day. */
 export function isPrepCalendarRecommended(prep: PrepCode, day: PrepDayLike): boolean {
   if (prep === 'BD500') return day.prep500Recommended;
   if (prep === 'BD501') return day.prep501Recommended && !day.perigeeActive;
-  return isPrepAstroWindow(prep, day) && day.cppRecommended === true;
+  return isPrepAstroWindow(prep, day) && day.dayType === 'root';
 }

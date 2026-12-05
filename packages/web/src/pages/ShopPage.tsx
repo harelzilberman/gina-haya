@@ -94,7 +94,7 @@ const TRACKER_PRODUCTS: ProductDef[] = [
 ];
 
 const COMING_SOON = [
-  { emoji: '📦', title: 'ערכת פרפרטים ביודינמיים', desc: 'מדריך מקיף לעבודה עם BD 500, BD 501 ו-CPP' },
+  { emoji: '📦', title: 'ערכת פרפרטים ביודינמיים', desc: 'מדריך מקיף לעבודה עם BD 500, BD 501 וקומפוסט בור פרה (CPP)' },
   { emoji: '📅', title: 'מנוי לוח שנה שנתי',        desc: 'לוח ביודינמי מודפס לשנת 2027' },
 ];
 

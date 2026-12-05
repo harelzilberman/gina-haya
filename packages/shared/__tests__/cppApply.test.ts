@@ -26,6 +26,7 @@ import {
   type ArticleSource,
 } from '../src/utils/contentMatch';
 import { normalizePrepCode } from '../src/constants/bdPrepRules';
+import { countedPrepCodeOfTask, filterPlannablePrepTasks } from '../src/utils/taskHygiene';
 import type { Manual, PrepDoseParams, SoundManifest } from '../src/types/manual';
 
 const manual = manualJson as unknown as Manual;
@@ -99,7 +100,7 @@ const allManuals = index.map(e => JSON.parse(fs.readFileSync(path.join(dir, `${e
   assert.deepEqual([d.grams, d.liters, d.buckets], [125, 25, 3]);
 
   // The calculator's wording
-  assert.equal(PREP_DOSE_INFO['cpp-dose'].name.he, 'CPP');
+  assert.equal(PREP_DOSE_INFO['cpp-dose'].name.he, 'קומפוסט בור פרה (CPP)');
   assert.ok(PREP_DOSE_INFO['cpp-dose'].stirNote.he.includes('עשרים דקות'));
   for (const m of [bd500, bd501]) {
     const kind = manualWidgetsOfType(m as unknown as Manual, 'calculator')[0].kind as 'bd500-dose' | 'bd501-dose';
@@ -142,9 +143,28 @@ const allManuals = index.map(e => JSON.parse(fs.readFileSync(path.join(dir, `${e
 // ── The calendar star, and the names CPP goes by ────────────────────────────
 {
   const day: PrepDayInput = { date: '2026-04-22', ascendingDescending: 'descending', nodeActive: false, prep500Recommended: false, prep501Recommended: false };
-  assert.equal(evaluatePrepDay('CPP', day.date, day, []).calendarRecommended, false, 'a suiting day the calendar does not mark');
-  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, cppRecommended: true }, []).calendarRecommended, true);
-  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, cppRecommended: true, nodeActive: true }, []).calendarRecommended, false);
+  assert.equal(evaluatePrepDay('CPP', day.date, day, []).calendarRecommended, false, 'day type unknown');
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, dayType: 'leaf' }, []).calendarRecommended, false, 'good, not a root day');
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, dayType: 'leaf' }, []).good, true, 'root days are preferred, not required');
+  const root = evaluatePrepDay('CPP', day.date, { ...day, dayType: 'root' }, []);
+  assert.equal(root.calendarRecommended, true);
+  assert.ok(root.reasons.some(r => r.he.includes('יום שורש — מומלץ')), JSON.stringify(root.reasons));
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, dayType: 'root', nodeActive: true }, []).calendarRecommended, false);
+  assert.equal(evaluatePrepDay('CPP', day.date, { ...day, dayType: 'root', ascendingDescending: 'ascending' }, []).calendarRecommended, false);
+
+  // 21 days: only real applications count
+  assert.equal(countedPrepCodeOfTask({ title: 'יישום קומפוסט בור פרה (CPP)', source_action: 'manual:cpp-apply', type: 'biodynamic' }), 'CPP');
+  for (const task of [
+    { title: 'לקנות CPP', type: 'custom', source_action: null },
+    { title: 'קומפוסט חבית בערוגות', type: 'biodynamic', source_action: null },
+    { title: 'CPP', type: 'maintenance', source_action: 'manual:cpp-apply' },
+  ]) assert.equal(countedPrepCodeOfTask(task), null, task.title);
+  assert.equal(countedPrepCodeOfTask({ title: 'להזמין פרפרט 500', type: 'custom' }), 'BD500', 'other preps unchanged');
+  const batch = filterPlannablePrepTasks(
+    [{ title: 'לקנות CPP', date: '2026-04-22' }, { title: 'להכין אזור ל-CPP', date: '2026-04-24' }],
+    [day, { ...day, date: '2026-04-24' }], [],
+  );
+  assert.equal(batch.keep.length, 2, 'a task that only mentions CPP does not start the 21 days');
   for (const name of ['CPP', 'cow pat pit', 'barrel compost', 'יישום קומפוסט בור פרה', 'קומפוסט חבית']) assert.equal(normalizePrepCode(name), 'CPP', name);
   assert.notEqual(normalizePrepCode('קומפוסט בחבית'), 'CPP', 'composting in a barrel');
 }

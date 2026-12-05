@@ -17,7 +17,7 @@
 // (The generator's per-season / per-month caps only thin out the calendar's
 // suggested windows; they are not applied to user scheduling.)
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.PREP_COUNTED_STATUSES = exports.CPP_NAMES = exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
+exports.PREP_COUNTED_STATUSES = exports.PREP_LABELS = exports.BD501_BUFFER_AFTER_500_DAYS = exports.PREP_MIN_INTERVAL_DAYS = exports.PREP_CODES = void 0;
 exports.normalizePrepCode = normalizePrepCode;
 exports.prepEventsFromTasks = prepEventsFromTasks;
 exports.findPrepConflict = findPrepConflict;
@@ -37,10 +37,9 @@ exports.BD501_BUFFER_AFTER_500_DAYS = 7;
 exports.PREP_LABELS = {
     BD500: { he: 'פרפרט 500', en: 'BD 500 (horn manure)' },
     BD501: { he: 'פרפרט 501', en: 'BD 501 (horn silica)' },
-    CPP: { he: 'CPP', en: 'CPP (cow pat pit)' },
+    CPP: { he: 'קומפוסט בור פרה (CPP)', en: 'Cow pat pit (CPP)' },
 };
 /** The names CPP goes by in free text. "קומפוסט בחבית" (composting in a barrel) is not one. */
-exports.CPP_NAMES = ['cpp', 'cow pat', 'barrel compost', 'בור פרה', 'קומפוסט חבית'];
 const CPP_NAME = /cpp|cow\s*pat|barrel\s+compost|בור\s+פרה|קומפוסט\s+חבית/;
 /** Free-text prep names ("500", "bd500", "פרפרט 501", "cpp") → PrepCode, or null. */
 function normalizePrepCode(name) {
@@ -162,12 +161,12 @@ function isPrepAstroWindow(prep, day) {
         return !day.perigeeActive && (day.ascendingDescending === 'ascending' || day.prep501Recommended);
     return day.ascendingDescending === 'descending';
 }
-/** The calendar's own spaced window flag for a prep, on a day that suits it. */
+/** The calendar's pick: 500 / 501 its spaced window flag, on a day that suits it; CPP a suiting root day. */
 function isPrepCalendarRecommended(prep, day) {
     if (prep === 'BD500')
         return day.prep500Recommended;
     if (prep === 'BD501')
         return day.prep501Recommended && !day.perigeeActive;
-    return isPrepAstroWindow(prep, day) && day.cppRecommended === true;
+    return isPrepAstroWindow(prep, day) && day.dayType === 'root';
 }
 //# sourceMappingURL=bdPrepRules.js.map

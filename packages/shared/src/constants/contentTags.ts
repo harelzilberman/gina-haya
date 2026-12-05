@@ -23,7 +23,7 @@ export const CONTENT_TAGS = {
       'fungal disease', 'fungal diseases'],
   },
   cpp: {
-    he: 'CPP', en: 'CPP',
+    he: 'קומפוסט בור פרה (CPP)', en: 'Cow pat pit (CPP)',
     keywords: ['cpp', 'פרפרט cpp', 'בור זבל', 'בור פרה', 'קומפוסט חבית', 'cow pat', 'barrel compost'],
   },
   compost: {

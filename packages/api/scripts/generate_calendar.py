@@ -293,16 +293,17 @@ def calculate_planting_score(
 # ═══════════════════════════════════════════════════════
 
 def prep_recommendations(ascending, is_node, is_full_moon,
-                          is_pre_full_moon, moon_opposite_saturn):
+                          is_pre_full_moon, moon_opposite_saturn, is_perigee):
     """
     BD-500 (Horn Manure): Descending moon, afternoon soil application.
     BD-501 (Horn Silica): Ascending moon, early morning foliar spray.
                           Also: full moon and moon-opposite-saturn days (BDI).
+                          Never on a perigee day (twin of isPrepAstroWindow).
     CPP (Cow Pat Pit):    Descending moon, soil application (BDI).
     Returns raw astronomical conditions only — cooldown is applied separately.
     """
     prep500 = not ascending and not is_node
-    prep501 = (ascending or is_full_moon or moon_opposite_saturn) and not is_node
+    prep501 = (ascending or is_full_moon or moon_opposite_saturn) and not is_node and not is_perigee
     cpp     = not ascending and not is_node
 
     return prep500, prep501, cpp
@@ -558,6 +559,7 @@ def generate_calendar_data(start_date, days, utc_hour_for=israel_noon_utc_hour,
             is_full_moon         = moon_phase['is_full_moon'],
             is_pre_full_moon     = moon_phase['is_pre_full_moon'],
             moon_opposite_saturn = saturn_data['moon_opposite_saturn'],
+            is_perigee           = perigee_data['is_perigee'],
         )
 
         prep500, prep501, cpp = apply_prep_cooldowns(
@@ -683,15 +685,16 @@ WHERE id IN (
    AND t2.id <> t1.id
 );
 
--- CPP: keep earliest, delete rows within 21 days of a prior row
+-- CPP: keep earliest, delete rows within 21 days of a prior row (real applications
+-- only: bookings of the cpp-apply manual, not tasks that merely mention CPP)
 DELETE FROM garden_tasks
 WHERE id IN (
   SELECT t2.id
   FROM garden_tasks t1
   JOIN garden_tasks t2
     ON t1.user_id = t2.user_id
-   AND (t1.title ILIKE '%cpp%' OR t1.title ILIKE '%cow pat%')
-   AND (t2.title ILIKE '%cpp%' OR t2.title ILIKE '%cow pat%')
+   AND t1.source_action = 'manual:cpp-apply' AND t1.type = 'biodynamic'
+   AND t2.source_action = 'manual:cpp-apply' AND t2.type = 'biodynamic'
    AND t2.date > t1.date
    AND (t2.date::date - t1.date::date) < 21
    AND t2.id <> t1.id

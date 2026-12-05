@@ -30,6 +30,17 @@ export declare function prepCodeOfTask(task: {
     source_action?: string | null;
 }): PrepCode | null;
 /**
+ * The prep a task counts as for the SPACING history. CPP counts only as a real
+ * application: a booking from the cpp-apply manual (a biodynamic task), never a
+ * task that merely mentions CPP ("buy CPP"). Logged applications in
+ * garden_timeline count separately.
+ */
+export declare function countedPrepCodeOfTask(task: {
+    title?: string | null;
+    source_action?: string | null;
+    type?: string | null;
+}): PrepCode | null;
+/**
  * Drops candidate tasks that would recreate a prep task the user already
  * skipped or deleted for the same date and prep. Non-prep tasks pass through.
  */

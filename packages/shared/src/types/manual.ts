@@ -274,8 +274,8 @@ export interface ManualFermentTrackerWidget {
 export interface SeasonOption {
   id: string;
   label: LocalizedText;
-  /** The garden seasons (utils/season.ts) in which this option is the default. */
-  defaultInSeasons: Season[];
+  /** The months (1–12) in which this option is the default, in the northern hemisphere; mirrored by six months in the south. */
+  defaultInMonths: number[];
   mix: LocalizedText[];
   /** Typical days from sowing to the start of flowering. */
   daysToFlowering: { min: number; max: number };

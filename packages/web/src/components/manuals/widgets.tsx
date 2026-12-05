@@ -12,7 +12,7 @@ import type {
   ManualScheduleConflict,
   LocalizedText,
 } from '@gina-haya/shared';
-import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type FermentRange, type SeasonOption,computePrepDose, PREP_DOSE_INFO, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, type PrepDayHours } from '@gina-haya/shared';
+import { IDLE_RUN, buildTreatmentPlan,isCropInSeason, resolveCropTasks, resolveSeasonTasks, type Crop, type DayType, type FermentRange, type SeasonOption,computePrepDose, PREP_DOSE_INFO, formatTimerClock, describeDuration, isLongTimer, describePrepDayHours, describePrepStirHint, describeAfternoonWindow, activityNeedsCrop, ELEMENT_DAY_LABELS, MANUAL_ACTIVITY_LABELS, PREP_LABELS, type PrepDayHours } from '@gina-haya/shared';
 import { SoilTestWidget, CompostCalculatorWidget } from './soilWidgets';
 import { CompostRatioWidget, PrepPlacementWidget, CompostDiagnoseWidget } from './compostWidgets';
 import { ManualLinkView, ArticleLinkView } from './linkWidgets';
@@ -562,9 +562,9 @@ function TimingCheckWidget({ slug, lang, crop, element: fixed }: { slug: string;
                       </span>
                       {w.calendarRecommended && (
                         <span className="mp-star">
-                          ★ {data.prepCode
+                          ★ {data.prepCode && data.prepCode !== 'CPP'
                             ? (lang === 'he' ? 'מומלץ בלוח' : 'calendar pick')
-                            : element
+                            : element || data.prepCode
                               ? (lang === 'he' ? 'מומלץ' : 'recommended')
                               : (lang === 'he' ? 'יום שורש' : 'root day')}
                         </span>
@@ -572,9 +572,9 @@ function TimingCheckWidget({ slug, lang, crop, element: fixed }: { slug: string;
                     </div>
                     {w.hours && <div className="mp-window-hours">{describePrepDayHours(w.hours)[lang]}</div>}
                     {w.afternoon && <div className="mp-window-hours">{describeAfternoonWindow(w.afternoon)[lang]}</div>}
-                    {element && w.recommendedDates.length > 0 && (
+                    {(element || data.prepCode === 'CPP') && w.recommendedDates.length > 0 && (
                       <div className="mp-window-hours">
-                        {ELEMENT_DAY_LABELS[element][lang]}: {w.recommendedDates.map(d => fmtDate(d, lang)).join(', ')}
+                        {ELEMENT_DAY_LABELS[element ?? 'root'][lang]}: {w.recommendedDates.map(d => fmtDate(d, lang)).join(', ')}
                       </div>
                     )}
                   </div>
@@ -606,6 +606,7 @@ function shortPrep(code: string): string {
 /** "A good day for …" on the live day badge. */
 function goodDayLabel(data: { activity: ManualTimingResponse['activity']; prepCode: string | null } | undefined, lang: Lang): string {
   if (!data || data.prepCode) {
+    if (data?.prepCode === 'CPP') return lang === 'he' ? `יום טוב ל${PREP_LABELS.CPP.he}` : `A good day for ${PREP_LABELS.CPP.en}`;
     const prep = shortPrep(data?.prepCode ?? 'BD500');
     return lang === 'he' ? `יום טוב ל-${prep}` : `A good ${prep} day`;
   }

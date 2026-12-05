@@ -50,7 +50,7 @@ const VIDEOS: Video[] = [
   // BD preparations
   { id: 'bd1', titleHe: 'פרפרט 500', descHe: 'הכנה ושימוש בפרפרט ביודינמי 500', category: 'bd', format: 'yt', duration: '12:00', comingSoon: true },
   { id: 'bd2', titleHe: 'פרפרט 501', descHe: 'הכנה ושימוש בפרפרט ביודינמי 501', category: 'bd', format: 'yt', duration: '8:00', comingSoon: true },
-  { id: 'bd3', titleHe: 'CPP — תמצית גללים', descHe: 'הכנת ושימוש ב-CPP לחיזוק החיות בקרקע', category: 'bd', format: 'reel', duration: '1:00', comingSoon: true },
+  { id: 'bd3', titleHe: 'קומפוסט בור פרה (CPP)', descHe: 'הכנת ושימוש ב-CPP לחיזוק החיות בקרקע', category: 'bd', format: 'reel', duration: '1:00', comingSoon: true },
   { id: 'bd4', titleHe: 'הלוח הביודינמי — איך קוראים', descHe: 'מדריך מעשי לקריאת הלוח הביודינמי', category: 'bd', format: 'both', duration: '4:00', comingSoon: true },
 
   // Companions

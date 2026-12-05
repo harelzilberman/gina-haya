@@ -85,26 +85,20 @@ assert.deepEqual(picker.options.map(o => [o.id, o.label.he, o.mix.map(m => m.he)
   ['summer', 'קיץ', ['לוביה', 'כוסמת', 'סורגום'], { min: 45, max: 60 }],
 ]);
 assert.ok(picker.options.every(o => o.label.en && o.mix.every(m => m.en)) && picker.notes);
-// every garden season has exactly one default
-for (const season of ['winter', 'spring', 'summer', 'autumn'] as const) {
-  assert.equal(picker.options.filter(o => o.defaultInSeasons.includes(season)).length, 1, season);
+// every month has exactly one default
+for (let month = 1; month <= 12; month++) {
+  assert.equal(picker.options.filter(o => o.defaultInMonths.includes(month)).length, 1, `month ${month}`);
 }
 const defaultOn = (lat: number | null, iso: string, tz = 'Asia/Jerusalem') => defaultSeasonOption(picker.options, lat, new Date(iso), tz)!.id;
-assert.equal(defaultOn(32, '2026-12-05T10:00:00Z'), 'winter');
-assert.equal(defaultOn(32, '2026-10-15T10:00:00Z'), 'winter', 'autumn: the winter mix');
-// by month, northern: Sep–Feb winter–spring, Mar–Aug summer; mirrored in the south
+// northern: April–August summer, September–March winter–spring; six months on in the south
 for (let month = 1; month <= 12; month++) {
   const iso = `2026-${String(month).padStart(2, '0')}-15T10:00:00Z`;
-  const northern = month >= 3 && month <= 8 ? 'summer' : 'winter';
-  assert.equal(defaultOn(32, iso), northern, `north, month ${month}`);
-  assert.equal(defaultOn(-33, iso, 'Australia/Sydney'), northern === 'summer' ? 'winter' : 'summer', `south, month ${month}`);
+  assert.equal(defaultOn(32, iso), month >= 4 && month <= 8 ? 'summer' : 'winter', `north, month ${month}`);
+  assert.equal(defaultOn(-33, iso, 'Australia/Sydney'), month >= 10 || month <= 2 ? 'summer' : 'winter', `south, month ${month}`);
 }
-assert.equal(defaultOn(32, '2026-07-15T10:00:00Z'), 'summer');
-assert.equal(defaultOn(-33, '2026-12-05T10:00:00Z', 'Australia/Sydney'), 'summer', 'southern hemisphere');
-assert.equal(defaultOn(-33, '2026-07-15T10:00:00Z', 'Australia/Sydney'), 'winter');
 assert.equal(defaultOn(null, '2026-07-15T10:00:00Z'), 'summer', 'unknown latitude → northern');
-// the garden's LOCAL month decides: 31 May 22:00 UTC is already June in Israel
-assert.equal(defaultOn(32, '2026-05-31T22:00:00Z'), 'summer');
+// the garden's LOCAL month decides: 31 March 22:00 UTC is already April in Israel
+assert.equal(defaultOn(32, '2026-03-31T22:00:00Z'), 'summer');
 assert.equal(findSeasonOption(picker.options, 'summer')!.id, 'summer');
 assert.equal(findSeasonOption(picker.options, 'monsoon'), undefined);
 assert.equal(findSeasonOption(picker.options, undefined), undefined);
